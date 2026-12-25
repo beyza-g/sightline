@@ -6,6 +6,9 @@ export const RIBBON = 'Bağımsız tasarım konsepti · Biletix ile bağlantıl�
 /** For boxes of 400 px and less, where it stays on one line. */
 export const RIBBON_SHORT = 'Bağımsız konsept · Demo veriler'
 
+/** new: while the pictures of the venue are on their way (spec §9, gap 5). */
+export const LOADING = 'Yükleniyor…'
+
 export const event = {
   wordmark: 'biletix',
   tag: 'Konsept',

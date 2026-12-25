@@ -74,7 +74,7 @@ describe('shared components', () => {
     const to = engine.standingGroup(2, 1.4, 5)
     const view = mount(SeatViewCanvas, { props: { place: from, label: 'Ayakta' } })
     const plan = mount(PlanInset, { props: { place: from } })
-    expect(view.attributes('aria-label')).toBe('Ayakta')
+    expect(view.get('canvas').attributes('aria-label')).toBe('Ayakta')
     await view.setProps({ place: to })
     await plan.setProps({ place: to })
     expect(frames.size).toBeGreaterThan(0)

@@ -7,9 +7,14 @@ import { useInView } from '@/composables/useInView'
 import { useScrollScene } from '@/composables/useScrollScene'
 import { event } from '@/copy'
 import { useUiStore } from '@/stores/ui'
+import LoadingNote from './LoadingNote.vue'
 import { captionAt } from './timeline'
 
-const JourneyCanvas = defineAsyncComponent(() => import('./JourneyCanvas.vue'))
+const JourneyCanvas = defineAsyncComponent({
+  loader: () => import('./JourneyCanvas.vue'),
+  loadingComponent: LoadingNote, // the engine comes with it
+  delay: 0, // the note waits by itself
+})
 /** A place in each caption's stretch, for the still pictures. */
 const STILLS = [0, 0.42, 1]
 
@@ -123,6 +128,7 @@ p {
     gap: var(--space-24);
   }
   .still {
+    position: relative;
     aspect-ratio: 16 / 10;
     margin-bottom: var(--space-14);
     overflow: clip;
