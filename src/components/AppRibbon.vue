@@ -8,6 +8,10 @@ import { RIBBON } from '@/copy'
 
 <style scoped>
 .ribbon {
+  /* It stays on screen while the event page scrolls. */
+  position: sticky;
+  top: 0;
+  z-index: var(--z-ribbon);
   display: flex;
   flex: none;
   align-items: center;

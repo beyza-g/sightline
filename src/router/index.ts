@@ -1,5 +1,7 @@
 import { createRouter, createWebHistory, type RouteRecordRaw, type RouterHistory } from 'vue-router'
 
+import { addCrossFade } from './crossFade'
+
 declare module 'vue-router' {
   interface RouteMeta {
     /** The spec §3 "step": the route is its only source. */
@@ -34,7 +36,12 @@ export const routes: RouteRecordRaw[] = [
 ]
 
 export function createAppRouter(history: RouterHistory) {
-  const router = createRouter({ history, routes })
+  const router = createRouter({
+    history,
+    routes,
+    // Back to the event page returns to the same point of the story.
+    scrollBehavior: (_to, _from, saved) => saved ?? { top: 0 },
+  })
 
   // The store brings the engine with it, so it is imported only when a route needs it.
   router.beforeEach(async (to) => {
@@ -43,6 +50,7 @@ export function createAppRouter(history: RouterHistory) {
     return useFlowStore().selection ? true : '/mekan'
   })
 
+  addCrossFade(router)
   return router
 }
 

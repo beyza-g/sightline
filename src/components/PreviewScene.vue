@@ -1,0 +1,137 @@
+<script setup lang="ts">
+// "Almadan önce, koltuğundan bak.": scrolling walks from the top row down to the standing area.
+// With reduced motion the three places are three still pictures.
+import { computed, defineAsyncComponent, ref, useTemplateRef, watch } from 'vue'
+
+import { useInView } from '@/composables/useInView'
+import { useScrollScene } from '@/composables/useScrollScene'
+import { event } from '@/copy'
+import { useUiStore } from '@/stores/ui'
+import { captionAt } from './timeline'
+
+const JourneyCanvas = defineAsyncComponent(() => import('./JourneyCanvas.vue'))
+/** A place in each caption's stretch, for the still pictures. */
+const STILLS = [0, 0.42, 1]
+
+const ui = useUiStore()
+const section = useTemplateRef('section')
+const progress = ref(0)
+const caption = computed(() => captionAt(progress.value))
+useScrollScene(section, (value) => (progress.value = value))
+
+const visible = useInView(section)
+// The engine and its images start to load one screen ahead.
+const near = useInView(section, '100% 0px')
+const load = ref(false)
+watch(near, (value) => (load.value ||= !!value))
+</script>
+
+<template>
+  <section ref="section" class="preview" aria-labelledby="preview-title">
+    <div class="stage">
+      <template v-if="!ui.reducedMotion">
+        <JourneyCanvas
+          v-if="load"
+          class="journey"
+          :progress="progress"
+          :paused="!visible"
+          :label="event.previewCanvas"
+        />
+        <div class="shade"></div>
+      </template>
+      <h2 id="preview-title" class="wide">{{ event.previewTitle }}</h2>
+      <ol class="captions">
+        <li v-for="(text, i) in event.previewCaptions" :key="text" :class="{ on: i === caption }">
+          <div v-if="ui.reducedMotion" class="still">
+            <JourneyCanvas v-if="load" :progress="STILLS[i]!" :label="text" />
+          </div>
+          <p>{{ text }}</p>
+        </li>
+      </ol>
+    </div>
+  </section>
+</template>
+
+<style scoped>
+h2 {
+  max-width: 11em;
+  margin: 0;
+  font-size: var(--size-scene-title);
+  font-weight: 800;
+  line-height: 1.02;
+  text-wrap: balance;
+}
+.captions {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+p {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .preview {
+    height: 300vh;
+  }
+  .stage {
+    position: sticky;
+    top: var(--ribbon-height);
+    height: calc(100vh - var(--ribbon-height));
+    height: calc(100lvh - var(--ribbon-height));
+    overflow: clip;
+  }
+  .journey,
+  .shade {
+    position: absolute;
+    inset: 0;
+  }
+  .shade {
+    background:
+      linear-gradient(rgba(4, 8, 24, 0.78), rgba(4, 8, 24, 0) 38%),
+      linear-gradient(transparent 62%, rgba(4, 8, 24, 0.86) 88%);
+  }
+  h2 {
+    position: absolute;
+    top: var(--space-40);
+    left: var(--pad-event);
+    right: var(--pad-event);
+  }
+  .captions li {
+    position: absolute;
+    bottom: calc(100lvh - 100svh + 124px);
+    left: var(--pad-event);
+    right: var(--pad-event);
+    opacity: 0;
+    transition: opacity 250ms ease;
+  }
+  .captions .on {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stage {
+    display: grid;
+    gap: var(--space-40);
+    padding: 112px var(--pad-event);
+  }
+  .captions {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+    gap: var(--space-24);
+  }
+  .still {
+    aspect-ratio: 16 / 10;
+    margin-bottom: var(--space-14);
+    overflow: clip;
+    border-radius: var(--radius-card);
+  }
+}
+@container app (max-width: 760px) {
+  p {
+    font-size: 17px;
+  }
+}
+</style>

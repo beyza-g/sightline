@@ -62,7 +62,7 @@ Short ADRs for the Sightline build. Status is "Accepted" unless noted. Reference
 
 **Context.** The prototype loads Archivo from Google Fonts. The map draws its labels on a canvas, so the font is also part of visual parity.
 **Decision.** Ship the files of `@fontsource-variable/archivo` with the app; no request goes to Google. `src/styles/fonts.css` declares them as `Archivo`, the name the engine asks for, with the weight and width axes (display text uses `font-stretch: 125%`). Subsets: latin, latin-ext (Turkish letters, ₺) and the two arrows ← → from the extra file. The parity harness and the dev pages use the same file.
-**Consequences.** No third-party request, and the same font in tests and production. A character outside these ranges falls back to Helvetica or Arial; a new one needs its range added. Archivo's OFL must be listed in `ASSETS-LICENSE.md` (plan, task P).
+**Consequences.** No third-party request, and the same font in tests and production. A character outside these ranges falls back to Helvetica or Arial; a new one needs its range added. The six characters the app uses from latin-ext (Ğ ğ İ Ş ş ₺) are a file of their own, `src/assets/fonts/archivo-turkish-wdth.woff2`, made with `pyftsubset --unicodes=U+11E-11F,U+130,U+15E-15F,U+20BA --layout-features='*'`; the full file loads only for other letters. Archivo's OFL must be listed in `ASSETS-LICENSE.md` (plan, task P).
 
 ## ADR-9: Performance budget of 250 KB initial JavaScript
 
@@ -79,3 +79,16 @@ Short ADRs for the Sightline build. Status is "Accepted" unless noted. Reference
 - In the grid the arrow keys move between seats. Anywhere else on the page they move the selected group. Enter in the standing area places the group 5 m from the stage; the arrow keys move it from there.
 
 **Consequences.** The overview differs from the oracle on purpose. The parity test blanks those eight label boxes and compares the rest as before. `mapView.spec.ts` checks the label texts.
+
+## ADR-11: The event page scrolls natively, and loads the engine late
+
+**Context.** The scroll story and the preview scene follow the scroll position. They must not stutter on touch, and the event page must stay fast (ADR-9).
+**Decision.**
+- The stages stick with CSS (`position: sticky`). ScrollTrigger only reports the progress; it pins nothing. On phones the stages are as tall as the screen without the browser bars (`lvh`) and their text stays inside the smaller height (`svh`), so nothing resizes when the bars move.
+- The engine loads when the preview scene is one screen away. Off screen, the scene draws nothing.
+- With reduced motion there are no sticky scenes: four plain steps and three still previews. Spec §2 let the story follow the scroll in that case.
+- The HTML preloads the hero photo and the code of the event page, on `/` only (`scripts/preload-event-page.ts`). The timeline photos wait for the hero photo, and ScrollTrigger loads after the first render.
+- The photos are WebP versions of `design/assets`. Phones get portrait crops, cut at each photo's `object-position`. The 20.00 photo is the exception, and differs from the spec (`design/assets.md`: `50% 78%`, mobile `50% 50%`): a centred crop cuts the support act off the stage, so its phone crop is 778×1145 from x = 720 of the 1800 px original, around the guitarist. Screens of 760 px and less held sideways get the full photo, as before.
+- The event page and the other screens cross-fade with the View Transitions API. Without it, or with reduced motion, the next screen appears at once.
+
+**Consequences.** The "from" prices are written in `copy.ts`; a unit test compares them with the geometry. A changed photo needs its WebP files made again.

@@ -103,6 +103,12 @@ body {
   }
 }
 
+/* The cross-fade between the event page and the venue (router/crossFade.ts). */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--time-page);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
