@@ -41,7 +41,7 @@ Short ADRs for the Sightline build. Status is "Accepted" unless noted. Reference
 - The arc loops end at `0, 7` instead of `2π`.
 - One seeded random stream shared by the pit crowd, the seat crowd and the trees, so the order of creation is fixed.
 - `#0066FF` in the geometry for Ayakta is unused; the code uses `#0A4BE0`.
-- Spec §9 gaps 1, 4 and 5: angle-only "Kısıtlı" seats at full price, the Detaylar suffix ("%100'i"), and no loading state.
+- Spec §9 gaps 1 and 5: angle-only "Kısıtlı" seats at full price, and no loading state.
 
 **Paid off (2026-12-25, session 5).** On the overview, wheel and pinch opened a sold-out section, while a click only reported it. Now click, wheel, pinch and the keyboard list all enter it and show the same toast, which suggests the section opposite (B → D: same price and distance). When the group does not fit there, it suggests the section of the nearest place. No seat of a sold-out section can be chosen. `MapView` has no `soldOut` handler any more; the oracle test maps the oracle's `soldOut` to entering the section.
 

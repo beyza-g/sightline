@@ -157,16 +157,25 @@ export const seatLabel = (seat: Seat, isSelected: boolean, price: string) =>
 export const placeTitle = (group: Group, label: string) =>
   group.pit ? `${label}, ${venue.people(group.size)}` : label
 
+/**
+ * The possessive ending of a number from 0 to 100, as it is read: "%100'ü", "%96'sı". It follows
+ * the last word: the unit, else the ten, else "yüz" or "sıfır".
+ */
+export function possessive(n: number) {
+  if (n % 10) return ['i', 'si', 'ü', 'ü', 'i', 'sı', 'si', 'i', 'u'][(n % 10) - 1]!
+  if (n % 100) return ['u', 'si', 'u', 'ı', 'si', 'ı', 'i', 'i', 'ı'][(n % 100) / 10 - 1]!
+  return n ? 'ü' : 'ı'
+}
+
 export const panel = {
   region: 'Seçili yer',
   lines: 'Çizim',
   close: 'Seçimi kapat',
   details: 'Detaylar',
-  /** The suffix is always "'i" (spec §9, gap 4). */
   detailsText: (distance: number, height: number, angle: number, share: number) =>
     `Sahneye ${distance} m, sahneden ${Math.abs(height).toLocaleString('tr-TR')} m ${
       height < 0 ? 'aşağıda' : 'yukarıda'
-    }, açı ${angle}°, sahnenin %${share}'i açık`,
+    }, açı ${angle}°, sahnenin %${share}'${possessive(share)} açık`,
   perPerson: (price: string) => `Kişi başı ${price}, hizmet dahil`,
   feeIncluded: 'Hizmet bedeli dahil',
   compare: 'Karşılaştır',
