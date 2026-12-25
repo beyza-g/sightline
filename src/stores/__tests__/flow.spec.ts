@@ -203,3 +203,18 @@ describe('useFlowStore', () => {
     })
   })
 })
+
+describe('seat panel and compare', () => {
+  it('openCompare puts the current place first, and closeSelection clears it', () => {
+    const flow = useFlowStore()
+    flow.setSize(3)
+    flow.pick(place('D7-4', 3))
+    flow.openCompare()
+    expect(flow.compare).toHaveLength(3)
+    expect(flow.compare![0]).toBe(flow.selection)
+    expect(isProxy(flow.compare![1])).toBe(false)
+    flow.compare = null
+    flow.closeSelection()
+    expect(flow).toMatchObject({ selection: null, changed: [], sectionId: 'D' })
+  })
+})

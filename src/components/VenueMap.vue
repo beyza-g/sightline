@@ -12,6 +12,9 @@ import SeatGrid, { type Spot } from './SeatGrid.vue'
 /** Where Enter puts the group in the standing area: in the middle, 5 m from the stage. */
 const STANDING_START = [0, 5] as const
 
+/** The box of the seat panel, while it is open. */
+const props = defineProps<{ panel?: { width: number; height: number } | null }>()
+
 const flow = useFlowStore()
 const ui = useUiStore()
 const engine = useEngine()
@@ -27,12 +30,14 @@ const standing = computed(() =>
   flow.selection?.pit ? flow.selection : engine.standingGroup(flow.size, ...STANDING_START),
 )
 
-// The header, and the actions and the key at the bottom, as in design/screens. The seat panel
-// (session 6) adds its own.
+// The header, the actions and the key at the bottom, as in design/screens, and the seat panel: on
+// the right on desktop, at the bottom on mobile.
 const insets = computed<MapInsets>(() => {
   const side = ui.isMobile ? 6 : 0
   const bottom = flow.sectionId ? 90 : ui.isMobile ? 204 : 20
-  return { left: side, right: side, top: 64, bottom }
+  const { panel } = props
+  if (panel && ui.isMobile) return { left: side, right: side, top: 64, bottom: panel.height + 40 }
+  return { left: side, right: side + (panel?.width ?? 0), top: 64, bottom }
 })
 
 let map: MapView | null = null

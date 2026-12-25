@@ -51,7 +51,7 @@ jobs:
       # The system libraries are not part of the cache.
       - if: steps.browsers.outputs.cache-hit == 'true'
         run: npx playwright install-deps chromium
-      - run: npm run build-only
+      # Builds the app first (playwright.config.ts).
       - run: npm run test:e2e -- --project=chromium
       # Oracle and port are drawn live on this machine, so no Linux baselines are needed.
       - run: npm run test:parity

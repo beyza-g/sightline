@@ -1,19 +1,31 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue'
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  shallowRef,
+  useTemplateRef,
+  watch,
+} from 'vue'
+import { useRouter } from 'vue-router'
 
 import AppToast from '@/components/AppToast.vue'
 import BottomActions from '@/components/BottomActions.vue'
+import CompareOverlay from '@/components/CompareOverlay.vue'
 import GroupSizeDialog from '@/components/GroupSizeDialog.vue'
 import MapKey from '@/components/MapKey.vue'
 import SeatLegend from '@/components/SeatLegend.vue'
 import SectionList from '@/components/SectionList.vue'
-import SelectedPlace from '@/components/SelectedPlace.vue'
+import SeatPanel from '@/components/SeatPanel.vue'
+import SuggestionsSheet from '@/components/SuggestionsSheet.vue'
 import VenueHeader from '@/components/VenueHeader.vue'
 import VenueMap from '@/components/VenueMap.vue'
 import { useEngine } from '@/composables/useEngine'
-import { venue } from '@/copy'
-import type { Direction } from '@/engine'
+import { panel as panelCopy, placeTitle, venue } from '@/copy'
+import type { Direction, Group } from '@/engine'
 import { useFlowStore } from '@/stores/flow'
+import { useUiStore } from '@/stores/ui'
 
 const DIRECTIONS: Record<string, Direction> = {
   ArrowLeft: 'left',
@@ -23,7 +35,9 @@ const DIRECTIONS: Record<string, Direction> = {
 }
 
 const flow = useFlowStore()
-const { geometry, sectionsById } = useEngine()
+const ui = useUiStore()
+const router = useRouter()
+const { geometry, sectionsById, describeView, formatPrice, placeLabel } = useEngine()
 const map = useTemplateRef('map')
 const list = useTemplateRef('list')
 
@@ -33,6 +47,29 @@ const sectionName = computed(() => {
 })
 const seatsOpen = computed(() => !!flow.sectionId && flow.sectionId !== 'P')
 
+const panel = useTemplateRef('panel')
+const actions = useTemplateRef('actions')
+const place = computed(() => (flow.sectionId ? flow.selection : null))
+const panelBox = shallowRef<{ width: number; height: number } | null>(null)
+
+/** For screen readers: the selected place after each change, with the chips that differ. */
+const announcement = computed(() => {
+  const group = place.value
+  if (!group) return ''
+  const chips = describeView(group)
+    .chips.filter((chip) => flow.changed.includes(chip.key))
+    .map((chip) => chip.text)
+  const text = `${venue.selected}: ${placeTitle(group, placeLabel(group))}, ${formatPrice(group.total)}`
+  return chips.length ? `${text}. ${panelCopy.changed(chips)}` : text
+})
+
+/** A place from the suggestions or Compare: the map flies there and the focus goes to the panel. */
+async function choose(group: Group) {
+  flow.pick(group)
+  await nextTick()
+  panel.value?.focus()
+}
+
 /** From the keyboard list: the focus goes on to the seats, which exist after the next render. */
 async function openFromList(id: string) {
   flow.openSection(id)
@@ -41,6 +78,17 @@ async function openFromList(id: string) {
 async function focusPlace() {
   await nextTick()
   map.value?.focusPlace()
+}
+
+function afterToast(placed: boolean) {
+  if (placed) void nextTick(() => panel.value?.focus())
+  else void focusPlace()
+}
+
+/** The panel closed with the focus inside: on to the seats, or the section in the list. */
+function refocus(id: string) {
+  if (flow.sectionId && !sectionsById[flow.sectionId]?.soldOut) map.value?.focusPlace()
+  else list.value?.button(id)?.focus()
 }
 
 // The seats disappear with their section. When they held the focus, it goes to the new seats, or
@@ -59,6 +107,7 @@ watch(
 function onKeydown(e: KeyboardEvent) {
   if (!flow.asked || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return
   if (e.key === 'Escape') return flow.closeLayer()
+  if (flow.suggestions || flow.compare) return
   const direction = DIRECTIONS[e.key]
   if (!direction || !flow.selection || flow.selection.section.id !== flow.sectionId) return
   e.preventDefault()
@@ -72,7 +121,14 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   <main class="venue">
     <h1 class="sr-only">{{ venue.title }}</h1>
     <!-- Before the dialog: when it closes, this must be usable again before it gets the focus. -->
-    <div class="layer" :inert="!flow.asked">
+    <div
+      class="layer"
+      :inert="!flow.asked"
+      :style="{
+        '--panel-width': `${ui.isMobile ? 0 : (panelBox?.width ?? 0)}px`,
+        '--sheet-height': `${ui.isMobile ? (panelBox?.height ?? 0) : 0}px`,
+      }"
+    >
       <VenueHeader
         :section="sectionName"
         :size="flow.size"
@@ -80,15 +136,29 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
         @size="flow.setSize"
       />
       <SectionList ref="list" :current="flow.sectionId" @open="openFromList" />
-      <VenueMap ref="map" />
-      <AppToast @acted="focusPlace" />
+      <VenueMap ref="map" :panel="panelBox" />
+      <AppToast @acted="afterToast" />
       <template v-if="flow.asked">
         <MapKey v-if="!flow.sectionId" />
-        <SeatLegend v-else-if="seatsOpen" />
+        <SeatLegend v-else-if="seatsOpen && !place" />
       </template>
-      <SelectedPlace />
-      <BottomActions @overview="flow.openSection(null)" />
+      <div class="sr-only" role="status" data-testid="selected-place">{{ announcement }}</div>
+      <SeatPanel
+        v-if="place"
+        ref="panel"
+        :place="place"
+        @box="panelBox = $event"
+        :lost-focus="refocus"
+        @proceed="router.push('/ozet')"
+      />
+      <BottomActions ref="actions" @overview="flow.openSection(null)" />
+      <SuggestionsSheet
+        v-if="flow.suggestions"
+        :return-focus="() => actions?.suggestButton()"
+        @choose="choose"
+      />
     </div>
+    <CompareOverlay v-if="flow.compare" :groups="flow.compare" @choose="choose" />
     <GroupSizeDialog
       v-if="!flow.asked"
       :return-focus="() => list?.button()"
