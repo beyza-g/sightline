@@ -1,12 +1,11 @@
-import { readFileSync } from 'node:fs'
-
+import source from '../../../design/engine.js?raw'
 import geometryJson from '../../../design/venue-geometry.json'
 import { createVenueEngine, type VenueEngine, type VenueGeometry } from '..'
 import type { Bounds, Blocker, Category } from '../types'
 
 export const geometry = geometryJson as unknown as VenueGeometry
 
-type Drawing = 'loadImages' | 'whenReady' | 'SeatView' | 'drawPlan'
+type Drawing = 'whenReady' | 'SeatView' | 'drawPlan'
 
 type OracleEngine = Omit<VenueEngine, 'scene' | Drawing> & {
   internals: VenueEngine['scene'] & {
@@ -21,7 +20,6 @@ type OracleEngine = Omit<VenueEngine, 'scene' | Drawing> & {
  * (crowd, trees, blockers) can be compared too. The file itself is not changed.
  */
 function loadOracle(): (g: VenueGeometry) => OracleEngine {
-  const source = readFileSync(new URL('../../../design/engine.js', import.meta.url), 'utf8')
   const marker = 'return {\n    // data\n'
   const patched = source
     .replace(/\r\n/g, '\n')
