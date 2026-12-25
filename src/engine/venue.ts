@@ -49,3 +49,10 @@ export function createVenue(source: VenueGeometry) {
 }
 
 export type Venue = ReturnType<typeof createVenue>
+
+/** The price of the restricted-view seats on sale in a section, or null when it has none. */
+export function restrictedFrom(section: Section): number | null {
+  if (section.soldOut) return null
+  const onSale = section.rows.some((row) => row.seats.some((seat) => seat.state === 'restricted'))
+  return onSale ? section.restrictedPrice : null
+}

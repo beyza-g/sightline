@@ -10,8 +10,14 @@ const FOCUSABLE = [
   '[tabindex]:not([tabindex="-1"])',
 ].join(',')
 
-/** Active while `container` is in the DOM. The container needs tabindex="-1". */
-export function useFocusTrap(container: Ref<HTMLElement | null>) {
+/**
+ * Active while `container` is in the DOM. The container needs tabindex="-1".
+ * `fallback` gets the focus on close when nothing had it before, as after opening a page.
+ */
+export function useFocusTrap(
+  container: Ref<HTMLElement | null>,
+  fallback?: () => HTMLElement | null | undefined,
+) {
   let active: HTMLElement | null = null
   let returnTo: HTMLElement | null = null
 
@@ -38,7 +44,8 @@ export function useFocusTrap(container: Ref<HTMLElement | null>) {
     if (!active) return
     document.removeEventListener('keydown', onKeydown)
     active = null
-    returnTo?.focus()
+    const hadFocus = returnTo?.isConnected && returnTo !== document.body
+    ;(hadFocus ? returnTo : fallback?.())?.focus()
   }
 
   watch(

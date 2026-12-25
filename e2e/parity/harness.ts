@@ -3,6 +3,7 @@ import geometry from '../../design/venue-geometry.json'
 import { venueImageUrls } from '../../src/assets/venue'
 import { createVenueEngine, type ImageUrls, type VenueGeometry } from '../../src/engine'
 import '../../src/styles/fonts.css'
+import type { MapHandlers } from '../../src/engine'
 import type { Camera, MapCamera, PlaceRef } from './cameras'
 
 const originals = import.meta.glob<string>('../../design/assets/*.{jpg,webp}', {
@@ -61,14 +62,24 @@ const resolvePlace = (engine: Engine, ref: PlaceRef) =>
     ? engine.standingGroup(...ref.standing)
     : engine.fitGroup(findSeat(engine, ref.seat), ref.size)!
 
+/** Label boxes of the last map, in CSS pixels, that may differ from the oracle (ADR-10). */
+export interface Box {
+  id: string
+  x: number
+  y: number
+  width: number
+  height: number
+}
+let larger: Box[] = []
+
 async function renderMap(engine: Engine, camera: MapCamera, canvas: HTMLCanvasElement) {
   const ignore = () => {}
   const map = new engine.MapView(canvas, {
     section: ignore,
     pick: ignore,
     fail: ignore,
-    soldOut: ignore,
-  })
+    soldOut: ignore, // the oracle's own; the port has no such handler
+  } as MapHandlers)
   map.set({
     sectionId: camera.sectionId ?? null,
     selection: camera.place ? resolvePlace(engine, camera.place) : null,
@@ -86,6 +97,12 @@ async function renderMap(engine: Engine, camera: MapCamera, canvas: HTMLCanvasEl
     await nextFrame()
   }
   const url = canvas.toDataURL()
+  // Only the port has restrictedFrom(): the labels with that extra line are larger on purpose.
+  // The oracle keeps its labels elsewhere.
+  larger = (map['hits']?.labels ?? []).filter(({ id }) => {
+    const section = engine.sectionsById[id]
+    return section && engine.restrictedFrom?.(section)
+  })
   map.destroy()
   return url
 }
@@ -115,11 +132,12 @@ async function render(engine: Engine, camera: Camera) {
 
 declare global {
   interface Window {
-    renderCamera: (camera: Camera) => Promise<{ oracle: string; port: string }>
+    renderCamera: (camera: Camera) => Promise<{ oracle: string; port: string; larger: Box[] }>
   }
 }
 
 window.renderCamera = async (camera) => {
   const { oracle, port } = await engines
-  return { oracle: await render(oracle, camera), port: await render(port, camera) }
+  const urls = { oracle: await render(oracle, camera), port: await render(port, camera) }
+  return { ...urls, larger: camera.kind === 'map' ? larger : [] }
 }

@@ -13,6 +13,8 @@ body {
   display: flex;
   flex-direction: column;
   min-height: max(100vh, var(--app-min-height));
+  /* Mobile browsers: the part between their bars, so the bottom actions stay on screen. */
+  min-height: max(100dvh, var(--app-min-height));
   background: var(--night);
   color: var(--white);
   font-family: var(--font);
@@ -29,6 +31,16 @@ body {
 .wide {
   font-stretch: 125%;
   letter-spacing: -0.03em;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 :focus-visible {

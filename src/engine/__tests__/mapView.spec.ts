@@ -2,7 +2,7 @@
 // jsdom has no canvas, so paths are kept as polygons; the drawing is covered by the parity e2e.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { MapCamera, MapHandlers, MapPoint, MapState, MapView, VenueEngine } from '..'
+import type { MapCamera, MapHandlers, MapPoint, MapState, MapView, Section, VenueEngine } from '..'
 import { createPair } from './oracle'
 
 const WIDTH = 1440
@@ -47,7 +47,7 @@ const gradient = { addColorStop: () => {} }
 const methods: Record<string, unknown> = {
   createRadialGradient: () => gradient,
   createLinearGradient: () => gradient,
-  measureText: (text: string) => ({ width: text.length * 8 }),
+  measureText: (text: string) => ({ width: text.length * 4.5 }), // as Archivo at 9 px
   isPointInPath: (path: PolygonPath, x: number, y: number) => path.contains(x, y),
 }
 const context = new Proxy(
@@ -110,9 +110,14 @@ function createMap(engine: Engine, width = WIDTH, height = HEIGHT) {
     section: vi.fn<MapHandlers['section']>(),
     pick: vi.fn<MapHandlers['pick']>(),
     fail: vi.fn<MapHandlers['fail']>(),
-    soldOut: vi.fn<MapHandlers['soldOut']>(),
   }
-  return { canvas, handlers, map: new engine.MapView(canvas, handlers) }
+  // Intended difference: a click on a sold-out section enters it, where the oracle only reports it.
+  const soldOut = (section: Section) => handlers.section(section.id)
+  return {
+    canvas,
+    handlers,
+    map: new engine.MapView(canvas, { ...handlers, soldOut } as MapHandlers),
+  }
 }
 
 /** The handler calls, without links into the venue graph. */
@@ -120,7 +125,6 @@ const plainCalls = ({ handlers }: ReturnType<typeof createMap>) => ({
   section: handlers.section.mock.calls,
   pick: handlers.pick.mock.calls.map(([group]) => [group.key, group.x, group.y]),
   fail: handlers.fail.mock.calls.map(([seat, group, sold]) => [seat.id, group?.key, sold]),
-  soldOut: handlers.soldOut.mock.calls.map(([section]) => section.id),
 })
 
 describe('hit tests match the oracle', () => {
@@ -152,10 +156,22 @@ describe('hit tests match the oracle', () => {
         ...map.pitPointAt(point),
       ]
     }
+    // Intended difference: labels with a restricted price are larger, and open their section there.
+    const larger = b.map['hits']!.labels.filter(
+      ({ id }) => port.sectionsById[id] && port.restrictedFrom(port.sectionsById[id]),
+    )
     const found = new Set<unknown>()
     const mismatches: unknown[] = []
     for (let x = 3; x < width; x += 13) {
       for (let y = 3; y < height; y += 11) {
+        const label = larger.find(
+          (l) => x >= l.x && x <= l.x + l.width && y >= l.y && y <= l.y + l.height,
+        )
+        if (label) {
+          // The first of two overlapping labels wins, as in sectionAt().
+          if (picks(b, [x, y])[0] !== label.id) mismatches.push({ x, y, label: label.id })
+          continue
+        }
         const expected = picks(a, [x, y])
         const actual = picks(b, [x, y])
         if (JSON.stringify(actual) !== JSON.stringify(expected)) {
@@ -336,6 +352,86 @@ describe('wheel input', () => {
   })
 })
 
+describe('sold-out section B', () => {
+  it('is entered by click, wheel and pinch alike', () => {
+    const { canvas, handlers, pointer, pointOfSeat } = open()
+    const [x, y] = pointOfSeat('B5-8')
+    pointer('pointerdown', [x, y])
+    pointer('pointerup', [x, y])
+    canvas.dispatchEvent(
+      new WheelEvent('wheel', { deltaY: -100, clientX: x, clientY: y, cancelable: true }),
+    )
+    const touch = (pointerId: number) => ({ pointerId, pointerType: 'touch' })
+    pointer('pointerdown', [x - 30, y], touch(1))
+    pointer('pointerdown', [x + 30, y], touch(2))
+    pointer('pointermove', [x + 90, y], touch(2))
+    expect(handlers.section.mock.calls).toEqual([['B'], ['B'], ['B']])
+  })
+
+  it('never lets a seat be picked', () => {
+    const { engine, handlers, map } = open({ sectionId: 'B', groupSize: 1 })
+    for (const seat of engine.sectionsById.B!.rows.flatMap((row) => row.seats)) {
+      const [x, y] = map.projection()(seat.x, seat.y, seat.z + 0.1)
+      map.click([x, y])
+    }
+    expect(handlers.pick).not.toHaveBeenCalled()
+    expect(handlers.fail).toHaveBeenCalled()
+  })
+})
+
+describe('labels', () => {
+  const texts = (width: number, height: number) => {
+    const { port } = createPair()
+    const { map } = createMap(port, width, height)
+    const fillText = vi.fn<(text: string) => void>()
+    methods.fillText = fillText
+    map.set({ duration: 0 })
+    tick()
+    delete methods.fillText
+    return { engine: port, drawn: fillText.mock.calls.map(([text]) => text) }
+  }
+  const RESTRICTED = ['A', 'C', 'D', 'E', 'F', 'K', 'L', 'R']
+
+  it('add the restricted price only where such seats are on sale', () => {
+    const { engine, drawn } = texts(WIDTH, HEIGHT)
+    const withPrice = engine.geometry.sections.filter((s) => engine.restrictedFrom(s))
+    expect(withPrice.map((s) => s.id)).toEqual(RESTRICTED)
+    // The line follows the name and the price of its section.
+    const names = drawn.flatMap((text, i) => (text.startsWith('Kısıtlı') ? [drawn[i - 2]] : []))
+    expect(names).toEqual(['A', 'C', 'D', 'E', 'F', 'K', 'Sol Yan', 'Sağ Yan'])
+    expect(drawn[drawn.indexOf('F') + 2]).toBe("Kısıtlı 1.150 ₺'den")
+  })
+
+  it('break it into two lines on mobile', () => {
+    const { drawn } = texts(390, 844)
+    const f = drawn.indexOf('F')
+    expect(drawn.slice(f, f + 4)).toEqual(['F', '1.450 ₺', 'Kısıtlı', "1.150'den"])
+  })
+})
+
+describe('previewSeat', () => {
+  it('pans a seat outside the free part into view, also after a glide', () => {
+    const { engine, map } = open({ sectionId: 'D' })
+    const row = engine.sectionsById.D!.rows[6]!.seats
+    const selection = engine.fitGroup(row[3]!, 3)
+    const insets = { left: 0, right: 1050, top: 64, bottom: 90 }
+    const xOf = (seat: (typeof row)[number]) => map.projection()(seat.x, seat.y, seat.z)[0]
+    map.set({ selection, insets, duration: 0 })
+    tick()
+    const last = row.at(-1)!
+    expect(xOf(last)).toBeGreaterThan(390)
+    map.previewSeat(last)
+    expect(xOf(last)).toBeLessThan(390)
+
+    map.set({ selection: null, duration: 0 })
+    map.set({ selection })
+    tick(200)
+    finishGlide()
+    expect(xOf(last)).toBeLessThan(390)
+    expect(frames.size).toBe(0)
+  })
+})
+
 describe('MapView frames', () => {
   it('asks for no frames once a glide is over or a hover is drawn', () => {
     const { map, pointer, pointOfSeat } = open()
@@ -385,7 +481,6 @@ describe('MapView frames', () => {
       section: () => {},
       pick: () => {},
       fail: () => {},
-      soldOut: () => {},
     })
     map.destroy()
     port.loadImages(NO_IMAGES)

@@ -152,7 +152,25 @@ export function createGroups(
     return picks.flatMap(([title, option]) => (option ? [{ title, group: option.group }] : []))
   }
 
-  return { allGroups, nearestGroup, standingGroup, recommend }
+  /**
+   * Where to send a group from a sold-out section: the section opposite it, with the same price and
+   * distance, or the section of the nearest place when the group does not fit there.
+   */
+  function alternativeTo(section: Section, size: number): Section | null {
+    const span = (s: Section) => s.angle ?? s.x!
+    const opposite = geometry.sections.find(
+      (s) =>
+        s !== section &&
+        s.category === section.category &&
+        span(s)[0] === -span(section)[1] &&
+        span(s)[1] === -span(section)[0],
+    )
+    if (opposite && allGroups(size).some((g) => g.section === opposite)) return opposite
+    const { x0, x1, y0, y1 } = section.bounds
+    return nearestGroup({ x: (x0 + x1) / 2, y: (y0 + y1) / 2 }, size)?.section ?? null
+  }
+
+  return { allGroups, nearestGroup, standingGroup, recommend, alternativeTo }
 }
 
 export type Groups = ReturnType<typeof createGroups>
