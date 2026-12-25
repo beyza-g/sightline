@@ -2,9 +2,8 @@ import { CROWD_SPRITES, type Images } from '../images'
 import { DEG, clamp, lerp } from '../math'
 import type { createScene } from '../scene'
 import type { Box, LinkedGeometry } from '../types'
-import { createBandFigures } from './figures'
 import { NEAR, createProjector, type Vec2, type Vec3 } from './project3d'
-import { drawScreenFeed } from './screenFeed'
+import type { StageSprites } from './stageSprites'
 
 export const AMBER = '#FFB224' // the selected group, everywhere
 const WHITE = 'rgba(255,255,255,' // completed with an alpha value where it is used
@@ -31,6 +30,7 @@ export interface ViewDeps {
   geometry: LinkedGeometry
   crowd: ReturnType<typeof createScene>['crowd']
   images: Images
+  sprites: StageSprites
 }
 
 // Draws one frame, from back to front:
@@ -42,13 +42,9 @@ export interface ViewDeps {
 //       side screens, sound desk (screens from a photo)
 //    6  distance haze and vignette
 //    7  the outline drawing, through the same camera
-export function createViewRenderer({ geometry, crowd, images: imageStore }: ViewDeps) {
+export function createViewRenderer({ geometry, crowd, images: imageStore, sprites }: ViewDeps) {
   const { desk } = geometry
-  const bandFigures = createBandFigures()
-  // Drawn once, when the haze image has settled.
-  let screenFeed: HTMLCanvasElement | null = null
-  imageStore.whenReady(() => (screenFeed = drawScreenFeed(imageStore.loaded.haze)))
-  const getScreenFeed = () => screenFeed ?? undefined
+  const { bandFigures, getScreenFeed } = sprites
 
   function renderView(
     ctx: CanvasRenderingContext2D,

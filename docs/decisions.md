@@ -17,7 +17,8 @@ Short ADRs for the Sightline build. Status is "Accepted" unless noted. Reference
 ## ADR-3: The prototype engine is the test oracle
 
 **Context.** The handoff says `design/engine.js` matches the running prototype exactly. It imports in Node with no shim (checked): browser APIs are used only inside the drawing code.
-**Decision.** Tests import `design/engine.js` and compare the TS port with it. Logic must match **exactly**: an every-seat × N 1–8 sweep and the spec §8 tables. Drawings must match **within tolerance**: 12 key cameras, pixelmatch threshold 0.1, ≤ 0.5% differing pixels.
+**Decision.** Tests import `design/engine.js` and compare the TS port with it. Logic must match **exactly**: an every-seat × N 1–8 sweep and the spec §8 tables. Drawings must match **within tolerance**: 12 key cameras, pixelmatch threshold 0.1, ≤ 0.05% differing pixels.
+**Change (2026-12-25, session 3b).** The limit was 0.5%. Every camera, the map included, differs by 0.000%, because the port makes the same canvas calls in the same browser. At 0.5%, a 1440×900 map could differ by 6,480 pixels, enough to hide a missing label or tooltip; at 0.05% it is 648. The pixelmatch threshold stays at 0.1: it sets how different one pixel's colour may be, not how many pixels may differ.
 **Consequences.** `design/engine.js` is read-only. A deliberate change in behaviour updates the oracle expectation in the same PR and is listed as an intended difference (the first is the restricted-price label line).
 
 ## ADR-4: Breakpoints follow container width
@@ -40,6 +41,18 @@ Short ADRs for the Sightline build. Status is "Accepted" unless noted. Reference
 - The arc loops end at `0, 7` instead of `2π`.
 - One seeded random stream shared by the pit crowd, the seat crowd and the trees, so the order of creation is fixed.
 - `#0066FF` in the geometry for Ayakta is unused; the code uses `#0A4BE0`.
+- On the map overview, wheel and pinch open a sold-out section; a click reports it as sold out instead.
 - Spec §9 gaps 1, 4 and 5: angle-only "Kısıtlı" seats at full price, the Detaylar suffix ("%100'i"), and no loading state.
 
 **Consequences.** `grep TECH-DEBT` lists the debt. Paying an item off changes the oracle expectation (ADR-3) and needs its own PR.
+
+## ADR-7: Map input differs from the prototype where it got stuck
+
+**Context.** The map's drawing, camera targets and hit tests match the prototype exactly. Its input handling was written for a mouse. On a trackpad, the wheel events that follow a swipe stopped the glide into a section halfway. So did any redraw during a glide, such as the pointer leaving the canvas. There was no pinch.
+**Decision.** `MapView` keeps the spec's rules (5 px drag start, 74 px per metre, wheel in opens, wheel out returns) and changes these:
+- A redraw never stops a glide. A resize during a glide jumps to the new target.
+- The wheel is ignored during a glide, and until a 200 ms pause after a gesture that opened or closed a section.
+- Two fingers pinch: around the fingers inside a section, and to open or close one. A trackpad pinch (wheel with Ctrl) zooms faster than a scroll.
+- A drag captures the pointer, so it continues over the panel. Only the main mouse button counts. A swipe on the overview is not a click.
+
+**Consequences.** Unit tests in `mapView.spec.ts` cover these rules, because the oracle cannot. Safari reports a trackpad pinch through its own gesture events, which are not handled; scrolling with two fingers works there.
