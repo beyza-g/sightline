@@ -1,3 +1,4 @@
+import { azimuthOf, isRestrictedView } from './sight'
 import type { Bounds, Category, LinkedGeometry, Section, VenueGeometry } from './types'
 
 export const PIT_BOUNDS: Bounds = { x0: -14, x1: 14, y0: -1, y1: 14.5, z: 0 }
@@ -28,6 +29,12 @@ export function createVenue(source: VenueGeometry) {
     seat.rowIndex = rowIndex
     seat.index = row.seats.length
     seat.z = seat.elevation
+    // Not in the prototype (ADR-13): the data restricts hidden views only, not the side angles.
+    if (isRestrictedView(seat.visibleShare, Math.abs(azimuthOf(seat.x, seat.y)))) {
+      seat.restricted = true
+      seat.price = section.restrictedPrice!
+      if (seat.state === 'available') seat.state = 'restricted'
+    }
     row.seats.push(seat)
   }
 

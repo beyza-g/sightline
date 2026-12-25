@@ -19,7 +19,7 @@ Short ADRs for the Sightline build. Status is "Accepted" unless noted. Reference
 **Context.** The handoff says `design/engine.js` matches the running prototype exactly. It imports in Node with no shim (checked): browser APIs are used only inside the drawing code.
 **Decision.** Tests import `design/engine.js` and compare the TS port with it. Logic must match **exactly**: an every-seat × N 1–8 sweep and the spec §8 tables. Drawings must match **within tolerance**: 12 key cameras, pixelmatch threshold 0.1, ≤ 0.05% differing pixels.
 **Change (2026-12-25, session 3b).** The limit was 0.5%. Every camera, the map included, differs by 0.000%, because the port makes the same canvas calls in the same browser. At 0.5%, a 1440×900 map could differ by 6,480 pixels, enough to hide a missing label or tooltip; at 0.05% it is 648. The pixelmatch threshold stays at 0.1: it sets how different one pixel's colour may be, not how many pixels may differ.
-**Consequences.** `design/engine.js` is read-only. A deliberate change in behaviour updates the oracle expectation in the same PR and is listed as an intended difference (the first is the restricted-price label line).
+**Consequences.** `design/engine.js` is read-only. A deliberate change in behaviour updates the oracle expectation in the same PR and is listed as an intended difference (the first is the restricted-price label line; ADR-13 changes prices).
 
 ## ADR-4: Breakpoints follow container width
 
@@ -41,9 +41,10 @@ Short ADRs for the Sightline build. Status is "Accepted" unless noted. Reference
 - The arc loops end at `0, 7` instead of `2π`.
 - One seeded random stream shared by the pit crowd, the seat crowd and the trees, so the order of creation is fixed.
 - `#0066FF` in the geometry for Ayakta is unused; the code uses `#0A4BE0`.
-- Spec §9 gap 1: angle-only "Kısıtlı" seats at full price.
 
 **Paid off (2026-12-25, session 5).** On the overview, wheel and pinch opened a sold-out section, while a click only reported it. Now click, wheel, pinch and the keyboard list all enter it and show the same toast, which suggests the section opposite (B → D: same price and distance). When the group does not fit there, it suggests the section of the nearest place. No seat of a sold-out section can be chosen. `MapView` has no `soldOut` handler any more; the oracle test maps the oracle's `soldOut` to entering the section.
+
+**Paid off (2026-12-26, session 8).** Angle-only "Kısıtlı" seats were sold at full price (spec §9, gap 1); see ADR-13.
 
 **Paid off (2026-12-26, session 8).** Toggling "Çizim" during a camera move cancelled it, and left the preview between two seats. The move now goes on. Drawings are unchanged.
 
@@ -100,3 +101,17 @@ Short ADRs for the Sightline build. Status is "Accepted" unless noted. Reference
 **Context.** Sightline is an unofficial concept that uses another company's brand name, with a fictional event and demo prices. A search result could pass for a real ticket page.
 **Decision.** `public/robots.txt` disallows everything, and `index.html` carries `<meta name="robots" content="noindex, nofollow">`. The meta description stays, for the preview of a shared link.
 **Consequences.** `indexing.spec.ts` checks both. A crawler that obeys `robots.txt` never reads the `noindex`, so an address linked from elsewhere can still be listed, without a text from the page. An `X-Robots-Tag` header would not change that; only letting crawlers in to read the `noindex` would.
+
+## ADR-13: Every "Kısıtlı" seat has the restricted price
+
+**Context.** The prototype lowers the price of a seat only when part of the stage is hidden. Seats rated "Kısıtlı görüş" for their angle alone (over 78°, in Sol Yan and Sağ Yan) cost the full price (spec §9, gap 1).
+**Decision.** Every seat rated "Kısıtlı" costs the section's `restrictedPrice` (80%) and is a restricted seat. `createVenue` applies this with the same rule as the rating. `design/venue-geometry.json` and `design/engine.js` are unchanged.
+**Intended difference from the prototype.** 132 seats in Sol Yan and Sağ Yan change, 91 of them on sale: 1.450 ₺ becomes 1.150 ₺.
+- Counts: 901 available and 187 restricted become 810 and 278. Accessible (12) and sold (912) are unchanged.
+- The map draws them as restricted seats, and the seat grid calls them "Kısıtlı görüş".
+- Group totals, the summary split and the compare differences follow: `L4-6` for two is 2.300 ₺, not 2.900 ₺.
+- "En uygun fiyat" moves from F Blok, row 11, to row 1 of a side section for 1–3 people (the same total, a better score). For 8 it is 9.200 ₺ in Sağ Yan, not 10.100 ₺ in Sol Yan. Other suggestions and compare columns can differ too.
+- The view cache quirk (ADR-6: the key ignores `visibleShare`) can now reach that suggestion. After the suggestions for 1 person, the pick for 3 is Sol Yan seats 10–12 instead of 9–11, and its view reads as unblocked although seat 12's is not. The price and the rating are right. Fixing the cache is its own change.
+- The "Kısıtlı … 'den" lines are on the same sections with the same prices, because Sol Yan and Sağ Yan already had restricted seats.
+
+**Consequences.** The oracle gets the same difference in its data: `repriced.ts` reprices the seats that `design/engine.js` itself rates "Kısıtlı", so the unit and drawing parity stay exact for everything else. A group is rated from its middle, so a group rated "İyi" can hold a seat at the restricted price.

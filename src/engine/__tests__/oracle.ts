@@ -2,6 +2,7 @@ import source from '../../../design/engine.js?raw'
 import geometryJson from '../../../design/venue-geometry.json'
 import { createVenueEngine, type VenueEngine, type VenueGeometry } from '..'
 import type { Bounds, Blocker, Category } from '../types'
+import { reprice } from './repriced'
 
 export const geometry = geometryJson as unknown as VenueGeometry
 
@@ -33,9 +34,10 @@ function loadOracle(): (g: VenueGeometry) => OracleEngine {
 }
 
 const createOracle = loadOracle()
+const repriced = reprice(createOracle, geometry)
 
 /** A fresh pair: both caches start empty, so paired calls stay in step. */
 export const createPair = () => ({
-  oracle: createOracle(geometry),
+  oracle: createOracle(repriced),
   port: createVenueEngine(geometry),
 })

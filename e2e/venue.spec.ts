@@ -285,7 +285,7 @@ test.describe('panel, suggestions, compare', () => {
     await expect(columns.locator('h3')).toHaveText([
       'D Blok, sıra 7, koltuk 3–5',
       'H Blok, sıra 11, koltuk 11–13',
-      'F Blok, sıra 11, koltuk 3–5',
+      'Sol Yan, sıra 1, koltuk 9–11',
     ])
     await expect(columns.nth(0).locator('.differences li')).toHaveText(['Şu anki seçimin'])
     await expect(columns.nth(1).locator('.differences li')).toHaveText([
@@ -294,7 +294,7 @@ test.describe('panel, suggestions, compare', () => {
       '1.500 ₺ daha uygun',
     ])
     await expect(columns.nth(2).locator('.differences li')).toHaveText([
-      'daha uzak',
+      'daha yakın',
       'daha açılı',
       '3.900 ₺ daha uygun',
     ])
@@ -325,8 +325,8 @@ test.describe('panel, suggestions, compare', () => {
       .getByRole('button', { name: /^Bunu seç/ })
       .click()
     await expect(compare(page)).toHaveCount(0)
-    await expect(title(page)).toHaveText('F Blok, sıra 11, koltuk 3–5')
-    await expect(panel(page)).toContainText('Kule sahneyi kesiyor')
+    await expect(title(page)).toHaveText('Sol Yan, sıra 1, koltuk 9–11')
+    await expect(panel(page)).toContainText('3.450 ₺')
     await expect(panel(page)).toBeFocused()
   })
 

@@ -2,6 +2,7 @@
 import geometry from '../../design/venue-geometry.json'
 import { venueImageUrls } from '../../src/assets/venue'
 import { createVenueEngine, type ImageUrls, type VenueGeometry } from '../../src/engine'
+import { reprice } from '../../src/engine/__tests__/repriced'
 import '../../src/styles/fonts.css'
 import type { MapHandlers } from '../../src/engine'
 import type { Camera, MapCamera, PlaceRef } from './cameras'
@@ -41,7 +42,8 @@ async function createEngines() {
   const path = '/design/engine.js'
   const oracleModule = await import(/* @vite-ignore */ path)
   const data = geometry as unknown as VenueGeometry
-  const oracle = oracleModule.createVenueEngine(data) as Engine
+  const prototype = oracleModule.createVenueEngine
+  const oracle = prototype(reprice(prototype, data)) as Engine
   const port = createVenueEngine(data)
   oracle.loadImages(oracleUrls)
   port.loadImages(venueImageUrls)
