@@ -1,0 +1,57 @@
+<script setup lang="ts">
+// The total, split into the tickets and the service fee that the prices include (spec §6).
+import { computed } from 'vue'
+
+import { useEngine } from '@/composables/useEngine'
+import { summary as copy } from '@/copy'
+import type { Group } from '@/engine'
+
+const props = defineProps<{ place: Group }>()
+
+const engine = useEngine()
+const rows = computed(() => {
+  const { tickets, serviceFee, total } = engine.priceBreakdown(props.place)
+  return [
+    [copy.tickets(props.place.size), engine.formatPrice(tickets)],
+    [copy.fee, engine.formatPrice(serviceFee)],
+    [copy.total, engine.formatPrice(total)],
+  ]
+})
+</script>
+
+<template>
+  <dl class="price">
+    <div v-for="[name, value] in rows" :key="name">
+      <dt>{{ name }}</dt>
+      <dd>{{ value }}</dd>
+    </div>
+  </dl>
+</template>
+
+<style scoped>
+.price {
+  display: grid;
+  gap: var(--space-4);
+  margin-bottom: 0;
+}
+.price > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-12);
+  color: var(--mute);
+}
+dd {
+  margin: 0;
+}
+.price > div:last-child {
+  color: var(--ink);
+  font-size: 25px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+@container app (max-width: 760px) {
+  .price > div:last-child {
+    font-size: 22px;
+  }
+}
+</style>
