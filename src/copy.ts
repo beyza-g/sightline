@@ -213,3 +213,45 @@ export const compare = {
   keep: 'Bununla kal',
   choose: 'Bunu seç',
 }
+
+export const summary = {
+  change: 'Yeri değiştir',
+  title: 'Her şey tamam mı?',
+  event: 'NOVA ECHO',
+  when: '12 Haziran 2027, Cumartesi · Yamaç Açıkhava',
+  /** new, for screen readers */
+  hoursTitle: 'Gecenin saatleri',
+  hours: [
+    ['19.00', 'Kapılar'],
+    ['20.00', 'Ön grup'],
+    ['21.15', 'NOVA ECHO'],
+    ['~23.00', 'Bitiş'],
+  ],
+  tickets: (size: number) => `${size} bilet`,
+  fee: 'Hizmet bedeli',
+  total: 'Toplam',
+  complete: 'Demoyu tamamla',
+  note: 'Ödeme alınmaz, gerçek bilet düzenlenmez.',
+}
+
+export const confirmation = {
+  title: 'Artık ne göreceğini biliyorsun.',
+  text: 'Bu bir tasarım demosu. Gerçek bir bilet düzenlenmedi, ödeme alınmadı.',
+  restart: 'Baştan başla',
+  /** new, the name of the ticket for screen readers */
+  ticket: 'Demo bilet',
+  event: 'NOVA ECHO',
+  note: 'Demo bilet, girişte geçerli değildir',
+  /** The label and value of each field on the ticket. */
+  fields: (group: Group): [string, string][] => {
+    const numbers = group.pit ? [] : group.seats.map((seat) => seat.number)
+    return [
+      ['Tarih', '12 Haziran 2027'],
+      ['Sahnede', '21.15'],
+      ['Yer', group.pit ? 'Ayakta alan' : `${group.section.name}, sıra ${group.row.row}`],
+      group.pit
+        ? ['Kişi', String(group.size)]
+        : ['Koltuk', numbers.length > 1 ? `${numbers[0]}–${numbers.at(-1)}` : `${numbers[0]}`],
+    ]
+  },
+}

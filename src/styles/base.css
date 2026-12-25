@@ -117,18 +117,3 @@ body {
     transition: none !important;
   }
 }
-
-.screen {
-  flex: 1;
-  padding: var(--pad-event);
-}
-
-.screen h1 {
-  font-size: var(--size-section);
-  font-weight: 800;
-  line-height: 1;
-}
-
-.screen a {
-  color: var(--white);
-}
