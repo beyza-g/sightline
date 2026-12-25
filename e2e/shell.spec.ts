@@ -1,0 +1,52 @@
+import { expect, test } from '@playwright/test'
+
+const RIBBON = 'Biletix ile bağlantılı değildir'
+
+for (const [path, heading] of [
+  ['/', 'NOVA ECHO'],
+  ['/mekan', 'Mekân'],
+] as const) {
+  test(`${path} opens directly and on reload, with the ribbon`, async ({ page }) => {
+    await page.goto(path)
+    await page.reload()
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(heading)
+    await expect(page.getByText(RIBBON)).toBeVisible()
+  })
+}
+
+for (const path of ['/ozet', '/onay']) {
+  test(`${path} without a selection goes to /mekan`, async ({ page }) => {
+    await page.goto(path)
+    await expect(page).toHaveURL('/mekan')
+    await expect(page.getByText(RIBBON)).toBeVisible()
+  })
+}
+
+// The breakpoints follow the container, not the window (ADR-4), so the container is resized.
+test('the layout switches at 1180 and 760', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/')
+  const app = page.locator('.app')
+  const ribbon = page.getByText(RIBBON)
+  for (const [width, layout, size] of [
+    [1181, 'wide', '12.5px'],
+    [1180, 'narrow', '12.5px'],
+    [761, 'narrow', '12.5px'],
+    [760, 'mobile', '10.6px'],
+  ] as const) {
+    await app.evaluate((element, w) => (element.style.width = `${w}px`), width)
+    await expect(app).toHaveAttribute('data-layout', layout)
+    await expect(ribbon).toHaveCSS('font-size', size)
+  }
+})
+
+test('Archivo comes from our own server', async ({ page, baseURL }) => {
+  const elsewhere: string[] = []
+  page.on('request', (request) => {
+    if (!request.url().startsWith(baseURL!)) elsewhere.push(request.url())
+  })
+  await page.goto('/')
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  expect(await page.evaluate(() => document.fonts.check('800 40px Archivo'))).toBe(true)
+  expect(elsewhere).toEqual([])
+})
