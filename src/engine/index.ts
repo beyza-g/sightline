@@ -1,8 +1,11 @@
 import { createGroups, fitGroup, groupAt } from './groups'
 import { createImages } from './images'
+import { createMapView } from './MapView'
 import { formatPrice, prefersReducedMotion } from './math'
 import { createMoves, stepRow, stepSideways } from './moves'
+import { createMapRenderer } from './render/map'
 import { createPlanRenderer } from './render/plan'
+import { createStageSprites } from './render/stageSprites'
 import { createViewRenderer } from './render/view'
 import { createScene } from './scene'
 import { createSeatView } from './SeatView'
@@ -11,6 +14,7 @@ import type { VenueGeometry } from './types'
 import { createVenue } from './venue'
 
 export type { ImageUrls } from './images'
+export type { MapCamera, MapHandlers, MapInsets, MapPoint, MapState, MapView } from './MapView'
 export type { PlanPlace } from './render/plan'
 export type { SeatView, SeatViewOptions, ViewPlace } from './SeatView'
 export type * from './types'
@@ -23,11 +27,14 @@ export function createVenueEngine(source: VenueGeometry) {
   const moves = createMoves(venue, describeView, groups)
   const scene = createScene(venue)
   const images = createImages()
+  const sprites = createStageSprites(images)
   const renderView = createViewRenderer({
     geometry: venue.geometry,
     crowd: scene.crowd,
     images,
+    sprites,
   })
+  const drawMap = createMapRenderer({ geometry: venue.geometry, scene, images, sprites })
 
   return {
     geometry: venue.geometry,
@@ -46,6 +53,7 @@ export function createVenueEngine(source: VenueGeometry) {
     loadImages: images.loadImages,
     whenReady: images.whenReady,
     SeatView: createSeatView(images, describeView, renderView),
+    MapView: createMapView(venue, groups, images, drawMap),
     drawPlan: createPlanRenderer(venue.geometry),
     formatPrice,
     prefersReducedMotion,
