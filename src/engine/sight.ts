@@ -43,6 +43,16 @@ export function segmentHitsBox(from: Point, to: Point, box: Box): boolean {
   return true
 }
 
+/**
+ * A seat or group with this view is rated "Kısıtlı": part of the stage is hidden, or it is seen
+ * from more than 78 degrees to the side.
+ */
+export const isRestrictedView = (visibleShare: number, angle: number) =>
+  visibleShare < 95 || angle > 78
+
+/** Degrees from straight ahead, measured to the singer's spot, 2.5 m behind the stage edge. */
+export const azimuthOf = (x: number, y: number) => Math.atan2(x, y + 2.5) * DEG // + = right side
+
 export function createSight(geometry: LinkedGeometry) {
   const blockers = createBlockers(geometry)
 
@@ -113,7 +123,7 @@ export function createSight(geometry: LinkedGeometry) {
 
     // Measured to a point 2.5 m behind the stage edge, where the singer stands.
     const distance = Math.hypot(place.x, place.y + 2.5)
-    const azimuth = Math.atan2(place.x, place.y + 2.5) * DEG // 0 = straight on, + = right side
+    const azimuth = azimuthOf(place.x, place.y) // 0 = straight on
     const angle = Math.abs(azimuth)
     const sight = lineOfSight([place.x, place.y, place.eye])
     const visibleShare = place.visibleShare == null ? sight.stageShare : place.visibleShare
@@ -160,7 +170,7 @@ export function createSight(geometry: LinkedGeometry) {
 
     // Rating
     let rating: Rating = 'İyi'
-    if (visibleShare < 95 || angle > 78) rating = 'Kısıtlı'
+    if (isRestrictedView(visibleShare, angle)) rating = 'Kısıtlı'
     else if (angle < 30 && distance < 33 && visibleShare >= 98) rating = 'Mükemmel'
 
     // Score, used only to rank the suggestions: near, central, unblocked, both screens, a little height.

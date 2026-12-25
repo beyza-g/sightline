@@ -70,11 +70,12 @@ describe('shared components', () => {
 
   it('SeatViewCanvas and PlanInset leave no frame behind', async () => {
     const engine = useEngine()
+    frames.clear() // the one that waits for the first paint to load the pictures
     const from = engine.standingGroup(2, 0, 5)
     const to = engine.standingGroup(2, 1.4, 5)
     const view = mount(SeatViewCanvas, { props: { place: from, label: 'Ayakta' } })
     const plan = mount(PlanInset, { props: { place: from } })
-    expect(view.attributes('aria-label')).toBe('Ayakta')
+    expect(view.get('canvas').attributes('aria-label')).toBe('Ayakta')
     await view.setProps({ place: to })
     await plan.setProps({ place: to })
     expect(frames.size).toBeGreaterThan(0)

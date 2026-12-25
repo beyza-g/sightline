@@ -52,3 +52,23 @@ test('Archivo comes from our own server', async ({ page, baseURL }) => {
   expect(await page.evaluate(() => document.fonts.check('800 40px Archivo'))).toBe(true)
   expect(elsewhere).toEqual([])
 })
+
+test('the page describes itself and has a robots.txt', async ({ page, request }) => {
+  await page.goto('/')
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /demo veriler/)
+  const robots = await request.get('/robots.txt')
+  expect(await robots.text()).toMatch(/^User-agent: \*$/m)
+})
+
+test('at 400 px and less the ribbon is short and on one line', async ({ page }) => {
+  await page.goto('/')
+  const ribbon = page.locator('.ribbon')
+  for (const width of [400, 390, 320]) {
+    await page.setViewportSize({ width, height: 800 })
+    await expect(ribbon).toHaveText('Bağımsız konsept · Demo veriler', { useInnerText: true })
+    expect((await ribbon.boundingBox())!.height).toBe(32)
+    expect(await ribbon.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0)
+  }
+  await page.setViewportSize({ width: 401, height: 800 })
+  await expect(ribbon).toContainText(RIBBON, { useInnerText: true })
+})

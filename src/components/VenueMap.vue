@@ -3,10 +3,12 @@
 import { computed, onBeforeUnmount, onMounted, shallowRef, useTemplateRef, watch } from 'vue'
 
 import { useEngine } from '@/composables/useEngine'
+import { useImagesReady } from '@/composables/useImagesReady'
 import { placeTitle, venue } from '@/copy'
 import type { MapInsets, MapView, Seat } from '@/engine'
 import { useFlowStore } from '@/stores/flow'
 import { useUiStore } from '@/stores/ui'
+import LoadingNote from './LoadingNote.vue'
 import SeatGrid, { type Spot } from './SeatGrid.vue'
 
 /** Where Enter puts the group in the standing area: in the middle, 5 m from the stage. */
@@ -18,6 +20,7 @@ const props = defineProps<{ panel?: { width: number; height: number } | null }>(
 const flow = useFlowStore()
 const ui = useUiStore()
 const engine = useEngine()
+const ready = useImagesReady()
 const canvas = useTemplateRef('canvas')
 const grid = useTemplateRef('grid')
 const standingButton = useTemplateRef('standing')
@@ -95,6 +98,7 @@ defineExpose({ holdsFocus, focusPlace })
 <template>
   <div class="map">
     <canvas ref="canvas" role="img" :aria-label="venue.map(ui.isMobile)"></canvas>
+    <LoadingNote v-if="!ready" />
     <SeatGrid
       v-if="section"
       ref="grid"

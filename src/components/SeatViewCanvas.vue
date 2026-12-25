@@ -3,7 +3,9 @@
 import { onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue'
 
 import { useEngine } from '@/composables/useEngine'
+import { useImagesReady } from '@/composables/useImagesReady'
 import type { SeatView, ViewPlace } from '@/engine'
+import LoadingNote from './LoadingNote.vue'
 
 type SectionPlace = ViewPlace & { section?: { id: string } }
 
@@ -17,6 +19,9 @@ const props = defineProps<{
   label?: string
 }>()
 
+defineOptions({ inheritAttrs: false })
+
+const ready = useImagesReady()
 const canvas = useTemplateRef('canvas')
 let view: SeatView | null = null
 let observer: ResizeObserver | null = null
@@ -48,7 +53,9 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <canvas ref="canvas" role="img" :aria-label="label"></canvas>
+  <canvas ref="canvas" v-bind="$attrs" role="img" :aria-label="label"></canvas>
+  <!-- Not on the small cards: several would be announced at once. -->
+  <LoadingNote v-if="!ready && !thumb" />
 </template>
 
 <style scoped>

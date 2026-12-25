@@ -103,17 +103,16 @@ export function createSeatView(
 
     redraw() {
       // The images can settle after destroy(); no frame may be scheduled then.
-      if (this.dead) return
-      // TECH-DEBT(ADR-6): this also cancels a running move, so toggling "Çizim" or resizing
-      // during a move leaves the camera between the two places.
+      // A running move draws every frame, with the current "Çizim" and size, so it is left alone:
+      // cancelling it would leave the camera between the two places.
+      if (this.dead || this.moving) return
       cancelAnimationFrame(this.raf)
-      this.moving = false
       this.raf = requestAnimationFrame(() => this.draw())
     }
 
-    /** The box changed. A running move draws every frame at the new size, so it is left alone. */
+    /** The box changed. */
     resize() {
-      if (!this.moving) this.redraw()
+      this.redraw()
     }
 
     private draw() {

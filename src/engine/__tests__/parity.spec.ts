@@ -46,6 +46,8 @@ describe('oracle parity', () => {
     expect(port.scene.trees).toStrictEqual(internals.trees)
     expect(createBlockers(port.geometry)).toStrictEqual(internals.blockers)
     expect(PIT_BOUNDS).toStrictEqual(internals.PIT_BOUNDS)
+    const sale = (s: (typeof port.allSeats)[number]) => [s.id, s.state, s.restricted, s.price]
+    expect(port.allSeats.map(sale)).toStrictEqual(oracle.allSeats.map(sale))
     expect(port.geometry.sections.map((s) => [s.bounds, s.categoryInfo])).toStrictEqual(
       oracle.geometry.sections.map((s) => [s.bounds, s.categoryInfo]),
     )

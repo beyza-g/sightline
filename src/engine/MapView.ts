@@ -36,6 +36,9 @@ export interface MapState {
   duration?: number
 }
 
+/** Safari's trackpad pinch. Not in the DOM types: no other browser has it. */
+type GestureEvent = MouseEvent & { scale: number }
+
 /** Canvas position in CSS pixels. */
 export type MapPoint = [x: number, y: number]
 
@@ -86,6 +89,8 @@ export function createMapView(
     private press: { start: MapPoint; last: MapPoint; moved: boolean } | null = null
     private pinch: { distance: number; middle: MapPoint; spread: number; done: boolean } | null =
       null
+    /** A trackpad pinch in Safari, which sends no pointers and no wheel events for it. */
+    private gesture: { scale: number; spread: number; done: boolean } | null = null
     private lastWheel = -Infinity
     private wheelSpent = false
 
@@ -442,6 +447,9 @@ export function createMapView(
       canvas.addEventListener('pointercancel', (e) => this.pointerEnd(e, false), { signal })
       canvas.addEventListener('pointerleave', (e) => this.pointerLeave(e), { signal })
       canvas.addEventListener('wheel', (e) => this.wheel(e), { signal, passive: false })
+      for (const type of ['gesturestart', 'gesturechange', 'gestureend']) {
+        canvas.addEventListener(type, (e) => this.trackpadPinch(e as GestureEvent), { signal })
+      }
     }
 
     private positionOf(e: MouseEvent): MapPoint {
@@ -532,12 +540,36 @@ export function createMapView(
       pinch.distance = distance
       pinch.middle = middle
       if (pinch.done) return
-      if (this.sectionId) {
-        this.pan(dx, dy)
-        pinch.done = this.zoomBy(factor, middle)
-      } else if (pinch.spread > PINCH_OPEN) {
-        pinch.done = this.openAt(middle)
+      if (this.sectionId) this.pan(dx, dy)
+      pinch.done = this.zoomOrOpen(factor, pinch.spread, middle)
+    }
+
+    /**
+     * One step of a pinch: zooms inside a section, or opens one from the overview. True when it
+     * has opened or closed a section, so the rest of the gesture is ignored.
+     */
+    private zoomOrOpen(factor: number, spread: number, middle: MapPoint) {
+      if (this.sectionId) return this.zoomBy(factor, middle)
+      return spread > PINCH_OPEN && this.openAt(middle)
+    }
+
+    // iOS sends these events too, along with its touch pointers; there the pointers do the pinch.
+    private trackpadPinch(e: GestureEvent) {
+      e.preventDefault() // or Safari zooms the page
+      if (e.type === 'gestureend' || this.pointers.size) {
+        this.gesture = null
+        return
       }
+      if (e.type === 'gesturestart') {
+        this.gesture = { scale: e.scale, spread: 1, done: false }
+        return
+      }
+      const { gesture } = this
+      if (!gesture || gesture.done || this.flying || !this.cam) return
+      const factor = e.scale / gesture.scale
+      gesture.scale = e.scale
+      gesture.spread *= factor
+      gesture.done = this.zoomOrOpen(factor, gesture.spread, this.positionOf(e))
     }
 
     private pan(dx: number, dy: number) {

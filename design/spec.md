@@ -291,7 +291,7 @@ Differences are worded against the first column: more than 2.5 m, more than 9°,
 ## 6. Price rules
 
 - All prices are per person in TRY and **include the service fee**.
-- A seat with `restricted: true` costs `restrictedPrice` = 80% of the category price, rounded to 50 ₺.
+- A seat rated "Kısıtlı" (section 5), by hidden stage or by angle alone, costs `restrictedPrice` = 80% of the category price, rounded to 50 ₺. It is drawn and named as a restricted seat. `venue-geometry.json` marks only the hidden-stage seats; the engine adds the others (ADR-13).
 
 | Category | Price | Restricted |
 |---|---|---|
@@ -335,18 +335,18 @@ Use these as test cases. Your build should give the same values.
 | `fitGroup(D7-4, 3)` | D Blok, sıra 7, koltuk 3–5 | 25.85 | 19.3 | 100 | Mükemmel | Orta mesafe · Hafif sağdan · Sol ekran kısmen | 7.350 ₺ |
 | `fitGroup(H11-12, 3)` | H Blok, sıra 11, koltuk 11–13 | 31.47 | -8.3 | 100 | Mükemmel | Orta mesafe · Tam karşıdan · Ekranlar net | 5.850 ₺ |
 | `fitGroup(F11-4, 3)` | F Blok, sıra 11, koltuk 3–5 | 30.03 | -63.4 | 89 | Kısıtlı | Orta mesafe · Tam sol yandan · Kule sahneyi kesiyor | 3.450 ₺ |
-| `fitGroup(L4-6, 2)` | Sol Yan, sıra 4, koltuk 5–6 | 23.35 | -91.0 | 100 | Kısıtlı | Sahneye yakın · Tam sol yandan · Ekranlar görünmüyor | 2.900 ₺ |
+| `fitGroup(L4-6, 2)` | Sol Yan, sıra 4, koltuk 5–6 | 23.35 | -91.0 | 100 | Kısıtlı | Sahneye yakın · Tam sol yandan · Ekranlar görünmüyor | 2.300 ₺ |
 | `standingGroup(2, 0, 5)` | Ayakta alan | 7.50 | 0.0 | 100 | Mükemmel | Sahnenin dibinde · Tam karşıdan · Ekranlar kısmen | 3.300 ₺ |
 | `fitGroup(D4-7, 3)` | `null`; nearest: D Blok, sıra 6, koltuk 7–9 | | | | | | |
 
 | N | Possible groups | En iyi görüş | Dengeli | En uygun fiyat |
 |---|---|---|---|---|
-| 1 | 1088 | C, sıra 7, 8 · 2.450 ₺ | H, sıra 11, 18 · 1.950 ₺ | F, sıra 11, 5 · 1.150 ₺ |
-| 2 | 621 | C, sıra 8, 11–12 · 4.900 ₺ | H, sıra 11, 15–16 · 3.900 ₺ | F, sıra 11, 4–5 · 2.300 ₺ |
-| 3 | 367 | C, sıra 8, 5–7 · 7.350 ₺ | H, sıra 11, 11–13 · 5.850 ₺ | F, sıra 11, 3–5 · 3.450 ₺ |
-| 8 | 27 | I, sıra 12, 5–12 · 15.600 ₺ | F, sıra 15, 15–22 · 11.600 ₺ | Sol Yan, sıra 5, 7–14 · 10.100 ₺ |
+| 1 | 1088 | C, sıra 7, 8 · 2.450 ₺ | H, sıra 11, 18 · 1.950 ₺ | Sol Yan, sıra 1, 11 · 1.150 ₺ |
+| 2 | 621 | C, sıra 8, 11–12 · 4.900 ₺ | H, sıra 11, 15–16 · 3.900 ₺ | Sol Yan, sıra 1, 10–11 · 2.300 ₺ |
+| 3 | 367 | C, sıra 8, 5–7 · 7.350 ₺ | H, sıra 11, 11–13 · 5.850 ₺ | Sol Yan, sıra 1, 9–11 · 3.450 ₺ |
+| 8 | 27 | I, sıra 12, 5–12 · 15.600 ₺ | F, sıra 15, 15–22 · 11.600 ₺ | Sağ Yan, sıra 1, 3–10 · 9.200 ₺ |
 
-Seats: 2012 in 13 sections. 901 available, 187 restricted, 12 accessible, 912 sold.
+Seats: 2012 in 13 sections. 810 available, 278 restricted, 12 accessible, 912 sold.
 
 ---
 
@@ -354,7 +354,7 @@ Seats: 2012 in 13 sections. 901 available, 187 restricted, 12 accessible, 912 so
 
 Found while preparing this package. The design was not changed. Decide on each before or while building.
 
-1. **Low rating at full price.** 91 available seats in the side sections are rated "Kısıtlı görüş" only because of their angle (> 78°), and cost the full 1.450 ₺. Their data says `restricted: false`, so the map draws them as normal seats.
+1. **Low rating at full price.** 91 available seats in the side sections are rated "Kısıtlı görüş" only because of their angle (> 78°), and cost the full 1.450 ₺. Their data says `restricted: false`, so the map draws them as normal seats. **Decided:** they get the restricted price (ADR-13).
 2. **Map labels show only the category price.** Cheaper restricted seats are not mentioned on the overview.
 3. **Keyboard.** Sections can be reached with Tab, but the standing area is missing from that list. A first seat cannot be chosen by keyboard on the map, only through "Bana öner". After that the arrow keys work.
 4. **Turkish suffix in "Detaylar".** The text always ends in `%…'i açık`. With 100 it should read `%100'ü açık`, and other numbers need their own suffix.
