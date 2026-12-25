@@ -52,3 +52,10 @@ test('Archivo comes from our own server', async ({ page, baseURL }) => {
   expect(await page.evaluate(() => document.fonts.check('800 40px Archivo'))).toBe(true)
   expect(elsewhere).toEqual([])
 })
+
+test('the page describes itself and has a robots.txt', async ({ page, request }) => {
+  await page.goto('/')
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /demo veriler/)
+  const robots = await request.get('/robots.txt')
+  expect(await robots.text()).toMatch(/^User-agent: \*$/m)
+})
