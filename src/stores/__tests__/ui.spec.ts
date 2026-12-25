@@ -39,7 +39,11 @@ describe('useUiStore', () => {
   })
 
   it('follows the motion setting and lets go of its listeners', () => {
-    const query = { matches: true, addEventListener: vi.fn<() => void>(), removeEventListener: vi.fn<() => void>() }
+    const query = {
+      matches: true,
+      addEventListener: vi.fn<() => void>(),
+      removeEventListener: vi.fn<() => void>(),
+    }
     vi.stubGlobal('matchMedia', () => query)
     const ui = useUiStore()
     const stop = ui.observe(document.createElement('div'))
