@@ -94,3 +94,9 @@ Short ADRs for the Sightline build. Status is "Accepted" unless noted. Reference
 - The event page and the other screens cross-fade with the View Transitions API. Without it, or with reduced motion, the next screen appears at once.
 
 **Consequences.** The "from" prices are written in `copy.ts`; a unit test compares them with the geometry. A changed photo needs its WebP files made again.
+
+## ADR-12: The site is not indexed
+
+**Context.** Sightline is an unofficial concept that uses another company's brand name, with a fictional event and demo prices. A search result could pass for a real ticket page.
+**Decision.** `public/robots.txt` disallows everything, and `index.html` carries `<meta name="robots" content="noindex, nofollow">`. The meta description stays, for the preview of a shared link.
+**Consequences.** `indexing.spec.ts` checks both. A crawler that obeys `robots.txt` never reads the `noindex`, so an address linked from elsewhere can still be listed, without a text from the page. An `X-Robots-Tag` header would not change that; only letting crawlers in to read the `noindex` would.
