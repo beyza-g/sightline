@@ -53,10 +53,7 @@ npm run test:unit
 # Install browsers for the first run
 npx playwright install
 
-# When testing on CI, must build the project first
-npm run build
-
-# Runs the end-to-end tests
+# Builds the app, serves it with `vite preview` on port 4173 and runs the end-to-end tests
 npm run test:e2e
 # Runs the tests only on Chromium
 npm run test:e2e -- --project=chromium

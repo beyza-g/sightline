@@ -127,10 +127,9 @@ test.describe('desktop', () => {
 
     await page.keyboard.press('Enter')
     await expect(place(page)).toContainText('Seçili yer: D Blok, sıra 7, koltuk 3–5')
-    await expect(focused(page)).toHaveAttribute('aria-selected', 'true')
+    await expect(page.getByRole('region', { name: 'Seçili yer' })).toBeFocused()
 
     // Outside the grid the arrow keys move the group.
-    await tab(page)
     await page.keyboard.press('ArrowRight')
     await expect(place(page)).toContainText('D Blok, sıra 7, koltuk 4–6')
   })
@@ -160,7 +159,7 @@ test.describe('desktop', () => {
     await expect(focused(page)).toHaveText('Oraya yerleştir')
     await page.keyboard.press('Enter')
     await expect(place(page)).toContainText('D Blok')
-    await expect(focused(page)).toHaveAttribute('aria-selected', 'true')
+    await expect(page.getByRole('region', { name: 'Seçili yer' })).toBeFocused()
   })
 
   test('the standing area by keyboard', async ({ page }) => {
@@ -239,3 +238,212 @@ test.describe('touch', () => {
     await expect(toast(page)).toContainText('B Blok tükendi')
   })
 })
+
+// Session 6: seat panel, suggestions, compare.
+const panel = (page: Page) => page.getByRole('region', { name: 'Seçili yer' })
+const sheet = (page: Page) => page.getByRole('dialog', { name: 'Öneriler' })
+const compare = (page: Page) => page.getByRole('dialog', { name: 'Karşılaştırma' })
+const title = (page: Page) => panel(page).getByRole('heading', { level: 2 })
+
+test.describe('panel, suggestions, compare', () => {
+  test.use({ viewport: DESKTOP })
+
+  test('a suggestion flies there and is selected', async ({ page }) => {
+    await openVenue(page)
+    await page.getByRole('button', { name: 'Bana öner' }).click()
+    await expect(sheet(page).getByRole('heading')).toHaveText('3 kişi, yan yana')
+    await expect(sheet(page).getByRole('listitem')).toHaveCount(3)
+    await expect(sheet(page).getByRole('img').first()).toHaveAccessibleName(
+      /^C Blok, sıra 8, koltuk 5–7 konumundan sahne görünümü: Mükemmel görüş, /,
+    )
+    await sheet(page)
+      .getByRole('button', { name: /^Dengeli/ })
+      .click()
+
+    await expect(sheet(page)).toHaveCount(0)
+    await expect(crumbs(page)).toContainText('H Blok')
+    await expect(title(page)).toHaveText('H Blok, sıra 11, koltuk 11–13')
+    await expect(panel(page)).toContainText('5.850 ₺')
+    await expect(panel(page)).toContainText('Kişi başı 1.950 ₺, hizmet dahil')
+    await expect(panel(page)).toBeFocused()
+
+    await panel(page).getByRole('button', { name: 'Bu 3 yerle devam et' }).click()
+    await expect(page).toHaveURL('/ozet')
+  })
+
+  test('compare three places, then choose one', async ({ page }) => {
+    await openVenue(page)
+    await openD(page)
+    await page.mouse.click(SEAT_D7_4.x, SEAT_D7_4.y)
+    const open = panel(page).getByRole('button', { name: 'Karşılaştır' })
+    // From the keyboard: Safari does not focus a button on a mouse click.
+    await open.focus()
+    await page.keyboard.press('Enter')
+
+    const columns = compare(page).locator('.column')
+    await expect(columns).toHaveCount(3)
+    await expect(columns.locator('h3')).toHaveText([
+      'D Blok, sıra 7, koltuk 3–5',
+      'H Blok, sıra 11, koltuk 11–13',
+      'F Blok, sıra 11, koltuk 3–5',
+    ])
+    await expect(columns.nth(0).locator('.differences li')).toHaveText(['Şu anki seçimin'])
+    await expect(columns.nth(1).locator('.differences li')).toHaveText([
+      'daha uzak',
+      'daha karşıdan',
+      '1.500 ₺ daha uygun',
+    ])
+    await expect(columns.nth(2).locator('.differences li')).toHaveText([
+      'daha uzak',
+      'daha açılı',
+      '3.900 ₺ daha uygun',
+    ])
+
+    // The parts line up across the columns, although their chips wrap differently.
+    for (const width of [1440, 900]) {
+      await page.setViewportSize({ width, height: 900 })
+      for (const part of ['h3', '.chips', '.differences', 'button', '.preview']) {
+        const boxes = await columns
+          .locator(part)
+          .evaluateAll((all) => all.map((e) => e.getBoundingClientRect()))
+        expect(new Set(boxes.map((box) => Math.round(box.top))).size, `${part}, ${width}`).toBe(1)
+      }
+    }
+    const sizes = await columns
+      .locator('.preview')
+      .evaluateAll((all) => all.map((e) => `${e.clientWidth}×${e.clientHeight}`))
+    expect(new Set(sizes).size).toBe(1)
+    await page.setViewportSize(DESKTOP)
+
+    await page.keyboard.press('Escape')
+    await expect(compare(page)).toHaveCount(0)
+    await expect(open).toBeFocused()
+
+    await open.click()
+    await columns
+      .nth(2)
+      .getByRole('button', { name: /^Bunu seç/ })
+      .click()
+    await expect(compare(page)).toHaveCount(0)
+    await expect(title(page)).toHaveText('F Blok, sıra 11, koltuk 3–5')
+    await expect(panel(page)).toContainText('Kule sahneyi kesiyor')
+    await expect(panel(page)).toBeFocused()
+  })
+
+  test('Esc closes one layer at a time and gives the focus back', async ({ page }) => {
+    await openVenue(page)
+    const suggest = page.getByRole('button', { name: 'Bana öner' })
+    await suggest.focus()
+    await page.keyboard.press('Enter')
+    const inner = sheet(page).getByRole('button', { name: 'Karşılaştır' })
+    await expect(inner).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(compare(page).getByRole('button', { name: 'Kapat' })).toBeFocused()
+    await expect(compare(page)).toContainText('Karşılaştırma buna göre')
+    // Trapped, although the sheet is still open under it.
+    for (let i = 0; i < 6; i++) await tab(page)
+    await expect(compare(page).locator(':focus')).toHaveCount(1)
+
+    await page.keyboard.press('Escape')
+    await expect(inner).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(sheet(page)).toHaveCount(0)
+    await expect(suggest).toBeFocused()
+  })
+
+  test('stepping with the keyboard only', async ({ page }) => {
+    await openVenue(page)
+    await page.getByRole('button', { name: /^D Blok/ }).focus()
+    await page.keyboard.press('Enter')
+    await expect(focused(page)).toHaveRole('gridcell')
+    await page.keyboard.press('Home')
+    const row = Number(/Sıra (\d+)/.exec((await focused(page).getAttribute('aria-label'))!)![1])
+    for (let i = row; i < 7; i++) await page.keyboard.press('ArrowDown')
+    for (let i = 1; i < 4; i++) await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('Enter')
+    await expect(panel(page)).toBeFocused()
+    await expect(title(page)).toHaveText('D Blok, sıra 7, koltuk 3–5')
+
+    // Çizim and ✕, then the four steps.
+    const lines = panel(page).getByRole('button', { name: 'Çizim' })
+    await tab(page)
+    await expect(lines).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(lines).toHaveAttribute('aria-pressed', 'true')
+    await tab(page)
+    await tab(page)
+    await expect(focused(page)).toHaveAccessibleName('Yan koltuk, sola')
+    await tab(page)
+    await expect(focused(page)).toHaveAccessibleName('Öne, bir sıra')
+    await tab(page)
+    await expect(focused(page)).toHaveAccessibleName('Arkaya, bir sıra')
+    await expect(focused(page)).toHaveAttribute('aria-disabled', 'true')
+    await page.keyboard.press('Enter')
+    await expect(title(page)).toHaveText('D Blok, sıra 7, koltuk 3–5')
+    await tab(page)
+    await expect(focused(page)).toHaveAccessibleName('Yan koltuk, sağa')
+
+    await page.keyboard.press('Enter')
+    await expect(title(page)).toHaveText('D Blok, sıra 7, koltuk 4–6')
+    await expect(focused(page)).toHaveAccessibleName('Yan koltuk, sağa')
+    await page.keyboard.press('ArrowUp')
+    await expect(title(page)).toContainText('D Blok, sıra 6')
+    await expect(place(page)).toContainText('D Blok, sıra 6')
+
+    // To the end of the row: the button is disabled and keeps the focus.
+    const right = focused(page)
+    for (let i = 0; i < 12; i++) await page.keyboard.press('Enter')
+    await expect(right).toHaveAttribute('aria-disabled', 'true')
+    await expect(right).toBeFocused()
+
+    await page.keyboard.press('Shift+Tab')
+    await page.keyboard.press('Escape')
+    await expect(panel(page)).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /^D Blok/ })).toBeFocused()
+  })
+
+  test('a changed chip flashes and is announced; ✕ clears the selection', async ({ page }) => {
+    await openVenue(page)
+    await page.getByRole('button', { name: 'Bana öner' }).click()
+    await sheet(page)
+      .getByRole('button', { name: /^En iyi görüş/ })
+      .click()
+    await panel(page).getByRole('button', { name: 'Detaylar' }).click()
+    await expect(panel(page)).toContainText(/Sahneye \d+ m, sahneden .+ açı \d+°/)
+    await page.getByRole('button', { name: 'Bana öner' }).click()
+    await sheet(page)
+      .getByRole('button', { name: /^En uygun fiyat/ })
+      .click()
+    await expect(panel(page).locator('.chips li.changed').first()).toBeVisible()
+    await expect(place(page)).toContainText('Değişen: ')
+    await panel(page).getByRole('button', { name: 'Seçimi kapat' }).click()
+    await expect(panel(page)).toHaveCount(0)
+    await expect(place(page)).toBeEmpty()
+  })
+})
+
+for (const width of [390, 320]) {
+  test.describe(`sheets, ${width} px`, () => {
+    test.use({ viewport: { width, height: 844 }, hasTouch: true })
+
+    test('the panel and the suggestions are bottom sheets without overflow', async ({ page }) => {
+      await openVenue(page)
+      await page.getByRole('button', { name: 'Bana öner' }).click()
+      const overflow = (selector: string) =>
+        page.locator(selector).evaluate((e) => e.scrollWidth - e.clientWidth)
+      expect(await overflow('.sheet')).toBe(0)
+      await sheet(page)
+        .getByRole('button', { name: /^Dengeli/ })
+        .click()
+      await glide(page)
+      expect(await overflow('.panel')).toBe(0)
+
+      const box = (await panel(page).boundingBox())!
+      expect(box.width).toBe(width)
+      expect(Math.round(box.y + box.height)).toBe(844)
+      // The actions sit above the sheet.
+      const actions = (await page.getByRole('button', { name: 'Tüm mekân' }).boundingBox())!
+      expect(actions.y + actions.height).toBeLessThanOrEqual(box.y)
+    })
+  })
+}

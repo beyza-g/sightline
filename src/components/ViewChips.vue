@@ -1,18 +1,22 @@
 <script setup lang="ts">
-import type { Chip } from '@/engine'
+import { panel } from '@/copy'
+import type { Chip, Rating } from '@/engine'
+import RatingChip from './RatingChip.vue'
 
-defineProps<{ chips: Chip[]; changed?: Chip['key'][] }>()
+/** With a rating, it is the first chip of the row. */
+defineProps<{ chips: Chip[]; changed?: Chip['key'][]; rating?: Rating }>()
 </script>
 
 <template>
-  <ul class="chips">
+  <ul class="chips" :aria-label="panel.view">
+    <li v-if="rating" class="first"><RatingChip :rating="rating" /></li>
     <!-- A new text is a new element, so the flash starts again. -->
     <li
       v-for="chip in chips"
       :key="chip.key + chip.text"
       :class="{ warn: chip.warn, changed: changed?.includes(chip.key) }"
     >
-      {{ chip.text }}
+      <span v-if="chip.warn" class="sr-only">{{ panel.warning }}</span>{{ chip.text }}
     </li>
   </ul>
 </template>

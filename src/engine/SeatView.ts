@@ -28,6 +28,7 @@ export function createSeatView(
     private lineOpacity = 0
     private showLines = false
     private raf = 0
+    private moving = false
     private dead = false
 
     constructor(canvas: HTMLCanvasElement, options: SeatViewOptions = {}) {
@@ -59,6 +60,7 @@ export function createSeatView(
       const target = { x: place.x, y: place.y, eye: place.eye, nearLimit: place.nearLimit }
       this.blockedBy = describeView(place).blockedBy
       cancelAnimationFrame(this.raf)
+      this.moving = false
       const from = this.cam && { ...this.cam }
       if (!from || !duration || prefersReducedMotion()) {
         this.cam = target
@@ -85,8 +87,10 @@ export function createSeatView(
             ? Math.min(1, u * 5)
             : clamp(1 - (after - 420) / 420, 0, 1)
         this.draw()
-        if (u < 1 || (!this.showLines && after < 860)) this.raf = requestAnimationFrame(frame)
+        this.moving = u < 1 || (!this.showLines && after < 860)
+        if (this.moving) this.raf = requestAnimationFrame(frame)
       }
+      this.moving = true
       this.raf = requestAnimationFrame(frame)
     }
 
@@ -103,7 +107,13 @@ export function createSeatView(
       // TECH-DEBT(ADR-6): this also cancels a running move, so toggling "Çizim" or resizing
       // during a move leaves the camera between the two places.
       cancelAnimationFrame(this.raf)
+      this.moving = false
       this.raf = requestAnimationFrame(() => this.draw())
+    }
+
+    /** The box changed. A running move draws every frame at the new size, so it is left alone. */
+    resize() {
+      if (!this.moving) this.redraw()
     }
 
     private draw() {

@@ -8,6 +8,8 @@ for (const [path, heading] of [
 ] as const) {
   test(`${path} opens directly and on reload, with the ribbon`, async ({ page }) => {
     await page.goto(path)
+    // The route's code is loaded lazily. A reload while it is on its way aborts the import.
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(heading)
     await page.reload()
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(heading)
     await expect(page.getByText(RIBBON)).toBeVisible()

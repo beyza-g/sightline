@@ -9,7 +9,7 @@ import AppButton from './AppButton.vue'
 const STAY = 7000
 
 /** After the button, which disappears with the toast: the focus needs a new place. */
-const emit = defineEmits<{ acted: [] }>()
+const emit = defineEmits<{ acted: [placed: boolean] }>()
 
 const flow = useFlowStore()
 const card = useTemplateRef('card')
@@ -38,7 +38,7 @@ function act() {
   const { group, section } = flow.message!
   if (group) flow.pick(group)
   else if (section) flow.openSection(section.id)
-  emit('acted')
+  emit('acted', !!group)
 }
 function onLeave() {
   if (!card.value?.contains(document.activeElement)) release()
@@ -69,7 +69,7 @@ function onLeave() {
 <style scoped>
 .place {
   position: absolute;
-  inset: 84px var(--pad-venue) auto;
+  inset: 84px calc(var(--panel-width, 0px) + var(--pad-venue)) auto var(--pad-venue);
   z-index: var(--z-toast);
   display: flex;
   justify-content: center;

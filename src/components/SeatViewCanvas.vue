@@ -25,7 +25,7 @@ onMounted(() => {
   view = new (useEngine().SeatView)(canvas.value!, { thumb: props.thumb })
   view.setShowLines(!!props.showLines)
   view.go(props.place)
-  observer = new ResizeObserver(() => view?.redraw())
+  observer = new ResizeObserver(() => view?.resize())
   observer.observe(canvas.value!)
 })
 

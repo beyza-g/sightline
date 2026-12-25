@@ -112,6 +112,21 @@ export const useFlowStore = defineStore('flow', () => {
     message.value = { text: toast.movedForSize(value, engine.placeLabel(nearest)) }
   }
 
+  /** The ✕ of the seat panel. */
+  function closeSelection() {
+    selection.value = null
+    changed.value = []
+    message.value = null
+  }
+
+  /** The current place next to the suggestions (spec §5 "Compare"). */
+  function openCompare() {
+    message.value = null
+    compare.value = useEngine()
+      .compareList(selection.value, size.value)
+      .map((group) => markRaw(group))
+  }
+
   /** One step button or arrow key. Does nothing where the step is disabled. */
   function move(direction: Direction) {
     if (!selection.value) return
@@ -173,6 +188,8 @@ export const useFlowStore = defineStore('flow', () => {
     fail,
     setSize,
     move,
+    closeSelection,
+    openCompare,
     openSection,
     closeLayer,
     reset,

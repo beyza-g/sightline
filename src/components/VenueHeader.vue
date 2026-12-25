@@ -28,9 +28,11 @@ defineEmits<{ overview: []; size: [size: number] }>()
 /* The box lets clicks through to the map; its controls do not. */
 .header {
   position: absolute;
-  inset: 0 0 auto;
+  /* Left of the seat panel; the controls wrap when the map is narrow. */
+  inset: 0 var(--panel-width, 0px) auto 0;
   z-index: var(--z-header);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 22px;
   padding: 12px var(--pad-venue) 20px;

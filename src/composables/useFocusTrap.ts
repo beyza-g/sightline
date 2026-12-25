@@ -10,6 +10,9 @@ const FOCUSABLE = [
   '[tabindex]:not([tabindex="-1"])',
 ].join(',')
 
+/** The open traps, newest last: only that one holds Tab, as with Compare over the suggestions. */
+const stack: symbol[] = []
+
 /**
  * Active while `container` is in the DOM. The container needs tabindex="-1".
  * `fallback` gets the focus on close when nothing had it before, as after opening a page.
@@ -20,11 +23,12 @@ export function useFocusTrap(
 ) {
   let active: HTMLElement | null = null
   let returnTo: HTMLElement | null = null
+  const id = Symbol()
 
   const focusable = () => [...active!.querySelectorAll<HTMLElement>(FOCUSABLE)]
 
   function onKeydown(e: KeyboardEvent) {
-    if (e.key !== 'Tab' || !active) return
+    if (e.key !== 'Tab' || !active || stack.at(-1) !== id) return
     const items = focusable()
     const first = items[0]
     const last = items[items.length - 1]
@@ -44,6 +48,7 @@ export function useFocusTrap(
     if (!active) return
     document.removeEventListener('keydown', onKeydown)
     active = null
+    stack.splice(stack.indexOf(id), 1)
     const hadFocus = returnTo?.isConnected && returnTo !== document.body
     ;(hadFocus ? returnTo : fallback?.())?.focus()
   }
@@ -55,6 +60,7 @@ export function useFocusTrap(
       if (!element) return
       returnTo = document.activeElement as HTMLElement | null
       active = element
+      stack.push(id)
       document.addEventListener('keydown', onKeydown)
       await nextTick()
       if (active === element) (focusable()[0] ?? element).focus()
