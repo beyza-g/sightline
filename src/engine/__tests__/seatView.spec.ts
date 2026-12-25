@@ -78,6 +78,24 @@ describe('SeatView frames', () => {
     expect(frames.size).toBe(0)
   })
 
+  it.each([
+    ['"Çizim" on', (view: ReturnType<typeof createView>['view']) => view.setShowLines(true)],
+    ['"Çizim" off', (view: ReturnType<typeof createView>['view']) => view.setShowLines(false)],
+    ['a resize', (view: ReturnType<typeof createView>['view']) => view.resize()],
+    ['a redraw', (view: ReturnType<typeof createView>['view']) => view.redraw()],
+  ])('finishes a move after %s in the middle of it', (_name, interrupt) => {
+    const { engine, view, place, next } = createView()
+    loadImages(engine)
+    view.go(place)
+    tick(0)
+    view.go(next, 480)
+    tick(200)
+    interrupt(view)
+    for (let now = 216; now <= 2000 && frames.size; now += 16) tick(now)
+    expect(view['cam']).toMatchObject({ x: next.x, y: next.y, eye: next.eye })
+    expect(frames.size).toBe(0)
+  })
+
   it('has no frame scheduled after destroy() during a move', () => {
     const { engine, view, place, next } = createView()
     loadImages(engine)

@@ -45,6 +45,8 @@ Short ADRs for the Sightline build. Status is "Accepted" unless noted. Reference
 
 **Paid off (2026-12-25, session 5).** On the overview, wheel and pinch opened a sold-out section, while a click only reported it. Now click, wheel, pinch and the keyboard list all enter it and show the same toast, which suggests the section opposite (B → D: same price and distance). When the group does not fit there, it suggests the section of the nearest place. No seat of a sold-out section can be chosen. `MapView` has no `soldOut` handler any more; the oracle test maps the oracle's `soldOut` to entering the section.
 
+**Paid off (2026-12-26, session 8).** Toggling "Çizim" during a camera move cancelled it, and left the preview between two seats. The move now goes on. Drawings are unchanged.
+
 **Consequences.** `grep TECH-DEBT` lists the debt. Paying an item off changes the oracle expectation (ADR-3) and needs its own PR.
 
 ## ADR-7: Map input differs from the prototype where it got stuck
