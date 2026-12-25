@@ -1,0 +1,141 @@
+<script setup lang="ts">
+// The map canvas, driven by the flow store, with its keyboard controls on top.
+import { computed, onBeforeUnmount, onMounted, shallowRef, useTemplateRef, watch } from 'vue'
+
+import { useEngine } from '@/composables/useEngine'
+import { placeTitle, venue } from '@/copy'
+import type { MapInsets, MapView, Seat } from '@/engine'
+import { useFlowStore } from '@/stores/flow'
+import { useUiStore } from '@/stores/ui'
+import SeatGrid, { type Spot } from './SeatGrid.vue'
+
+/** Where Enter puts the group in the standing area: in the middle, 5 m from the stage. */
+const STANDING_START = [0, 5] as const
+
+const flow = useFlowStore()
+const ui = useUiStore()
+const engine = useEngine()
+const canvas = useTemplateRef('canvas')
+const grid = useTemplateRef('grid')
+const standingButton = useTemplateRef('standing')
+
+const section = computed(() => {
+  const open = engine.sectionsById[flow.sectionId ?? '']
+  return open?.soldOut ? null : open // no seat of a sold-out section can be chosen
+})
+const standing = computed(() =>
+  flow.selection?.pit ? flow.selection : engine.standingGroup(flow.size, ...STANDING_START),
+)
+
+// The header, and the actions and the key at the bottom, as in design/screens. The seat panel
+// (session 6) adds its own.
+const insets = computed<MapInsets>(() => {
+  const side = ui.isMobile ? 6 : 0
+  const bottom = flow.sectionId ? 90 : ui.isMobile ? 204 : 20
+  return { left: side, right: side, top: 64, bottom }
+})
+
+let map: MapView | null = null
+let focusedSeat: Seat | null = null
+const spot = shallowRef<Spot | null>(null)
+
+/** Keeps the focus ring on its seat, or on the standing point, while the camera moves. */
+function placeSpot() {
+  if (!map?.camera) return
+  const at = focusedSeat ?? (flow.sectionId === 'P' ? standing.value : null)
+  if (!at) return
+  const [x, y, metre] = map.projection()(at.x, at.y, at.z + 0.1)
+  spot.value = { x, y, size: Math.max(24, metre * 0.6) }
+}
+
+function preview(seat: Seat | null) {
+  focusedSeat = seat
+  map?.previewSeat(seat)
+  placeSpot()
+}
+
+const state = () => ({
+  sectionId: flow.sectionId,
+  selection: flow.selection,
+  groupSize: flow.size,
+  insets: insets.value,
+})
+
+onMounted(() => {
+  map = new engine.MapView(canvas.value!, {
+    section: flow.openSection,
+    pick: flow.pick,
+    fail: flow.fail,
+    drawn: placeSpot,
+  })
+  map.set({ ...state(), duration: 0 })
+})
+// One set() for all changes of a tick, so they share one glide.
+watch(state, (next) => map?.set(next), { flush: 'post' })
+onBeforeUnmount(() => map?.destroy())
+
+const holdsFocus = () =>
+  !!grid.value?.$el.contains(document.activeElement) ||
+  (!!standingButton.value && standingButton.value === document.activeElement)
+
+/** Moves the focus to the seats or the standing point. Nothing happens in a sold-out section. */
+function focusPlace() {
+  if (grid.value) void grid.value.focus()
+  else standingButton.value?.focus({ preventScroll: true })
+}
+
+defineExpose({ holdsFocus, focusPlace })
+</script>
+
+<template>
+  <div class="map">
+    <canvas ref="canvas" role="img" :aria-label="venue.map(ui.isMobile)"></canvas>
+    <SeatGrid
+      v-if="section"
+      ref="grid"
+      :section="section"
+      :selection="flow.selection"
+      :size="flow.size"
+      :spot="spot"
+      @preview="preview"
+      @choose="flow.chooseSeat"
+    />
+    <button
+      v-else-if="flow.sectionId === 'P'"
+      ref="standing"
+      type="button"
+      class="standing"
+      :aria-label="`${placeTitle(standing, engine.placeLabel(standing))}, ${engine.formatPrice(standing.total)}`"
+      :aria-pressed="!!flow.selection?.pit"
+      :style="spot ? { transform: `translate(${spot.x - 22}px, ${spot.y - 22}px)` } : undefined"
+      @click="flow.pick(standing)"
+    ></button>
+  </div>
+</template>
+
+<style scoped>
+.map {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-map);
+  /* clip and not hidden: focusing a control must not scroll the box. */
+  overflow: clip;
+}
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.standing {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  pointer-events: none;
+}
+</style>

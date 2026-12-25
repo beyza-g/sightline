@@ -2,6 +2,7 @@ import type { Images } from '../images'
 import { ARC_DEG, DEG, clamp, formatPrice, lerp } from '../math'
 import type { createScene } from '../scene'
 import type { Group, LinkedGeometry, Seat, SeatGroup, SeatState, Section } from '../types'
+import { restrictedFrom } from '../venue'
 import type { Vec3 } from './project3d'
 import type { StageSprites } from './stageSprites'
 import { AMBER } from './view'
@@ -658,6 +659,8 @@ export function createMapRenderer({ geometry, scene, images, sprites }: MapDeps)
       const narrow = width - insets.left - insets.right < 700
       const nameFont = `800 ${narrow ? 12 : 16}px Archivo, sans-serif`
       const priceFont = `600 ${narrow ? 10 : 14}px Archivo, sans-serif`
+      const extraFont = `600 ${narrow ? 8.5 : 12}px Archivo, sans-serif`
+      const extraLine = narrow ? 9 : 18
 
       const drawLabel = (
         id: string,
@@ -666,6 +669,7 @@ export function createMapRenderer({ geometry, scene, images, sprites }: MapDeps)
         price: string,
         color: string,
         off = false,
+        extra: string[] = [],
       ) => {
         const [x, y] = project(...position)
         ctx.globalAlpha = opacity
@@ -675,8 +679,15 @@ export function createMapRenderer({ geometry, scene, images, sprites }: MapDeps)
         const nameWidth = ctx.measureText(name).width
         ctx.font = priceFont
         const priceWidth = ctx.measureText(price).width
-        const w = Math.max(nameWidth, priceWidth) + (narrow ? 7 : 24)
-        const h = narrow ? 29 : 46
+        ctx.font = extraFont
+        const extraWidth = Math.max(0, ...extra.map((line) => ctx.measureText(line).width))
+        const w = Math.max(
+          Math.max(nameWidth, priceWidth) + (narrow ? 7 : 24),
+          extraWidth + (narrow ? 4 : 20),
+        )
+        const base = narrow ? 29 : 46 // name and price
+        const h = base + extra.length * extraLine
+        const top = y - h / 2
         // A click on a label opens its section, while the label is still easy to see.
         if (opacity > 0.5) {
           hits.labels.push({ id, x: x - w / 2, y: y - h / 2, width: w, height: h })
@@ -689,15 +700,26 @@ export function createMapRenderer({ geometry, scene, images, sprites }: MapDeps)
         ctx.stroke()
         ctx.fillStyle = off ? '#9aa6c6' : '#fff'
         ctx.font = nameFont
-        ctx.fillText(name, x, y - h * 0.2)
+        ctx.fillText(name, x, top + base * 0.3)
         ctx.fillStyle = off ? '#9aa6c6' : color
         ctx.font = priceFont
-        ctx.fillText(price, x, y + h * 0.22)
+        ctx.fillText(price, x, top + base * 0.72)
+        ctx.font = extraFont
+        extra.forEach((line, i) => ctx.fillText(line, x, top + base + extraLine * (i + 0.3)))
         ctx.globalAlpha = 1
       }
 
       for (const section of geometry.sections) {
         const side = narrow ? (section.id === 'L' ? 'Sol' : 'Sağ') : section.name
+        // Not in the prototype (spec §9, gap 2). On mobile the labels nearly touch, so the line
+        // breaks in two and leaves the ₺ to the price above it.
+        const price = restrictedFrom(section)
+        const full = price && formatPrice(price)
+        const extra = !full
+          ? []
+          : narrow
+            ? ['Kısıtlı', `${full.replace(' ₺', '')}'den`]
+            : [`Kısıtlı ${full}'den`]
         drawLabel(
           section.id,
           labelPosition(section),
@@ -705,6 +727,7 @@ export function createMapRenderer({ geometry, scene, images, sprites }: MapDeps)
           section.soldOut ? 'Tükendi' : formatPrice(section.price),
           section.categoryInfo.color,
           section.soldOut,
+          extra,
         )
       }
       drawLabel('P', [0, 6.4, 0], 'Ayakta', formatPrice(pit.price), '#A9CBFF')

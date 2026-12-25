@@ -5,13 +5,15 @@ import { defineStore } from 'pinia'
 
 import { useEngine } from '@/composables/useEngine'
 import { toast } from '@/copy'
-import type { Chip, Direction, Group } from '@/engine'
+import type { Chip, Direction, Group, Seat, SeatGroup, Section } from '@/engine'
 import { useUiStore } from './ui'
 
 export interface Message {
   text: string
   /** Offered as "Oraya yerleştir". */
   group?: Group
+  /** Offered as "{bölüm}'a git". */
+  section?: Section
 }
 
 export const MIN_SIZE = 1
@@ -54,9 +56,30 @@ export const useFlowStore = defineStore('flow', () => {
     message.value = null
   }
 
+  /** A click or Enter on a seat: places the group there, or says why it cannot. */
+  function chooseSeat(seat: Seat) {
+    const engine = useEngine()
+    const group = engine.fitGroup(seat, size.value)
+    if (group) pick(group)
+    else fail(seat, engine.nearestGroup(seat, size.value, seat.sectionRef), seat.state === 'sold')
+  }
+
+  /** No room at this seat, or it is sold. The current selection stays. */
+  function fail(seat: Seat, nearest: SeatGroup | null, isSold: boolean) {
+    if (seat.sectionRef.soldOut) return reportSoldOut(seat.sectionRef)
+    if (!nearest) return
+    const text = isSold ? toast.soldSeat : toast.noFit
+    message.value = { text: text(size.value, useEngine().placeLabel(nearest)), group: nearest }
+  }
+
+  function reportSoldOut(section: Section) {
+    const other = useEngine().alternativeTo(section, size.value) ?? undefined
+    message.value = { text: toast.soldOut(section.name, other?.name), section: other }
+  }
+
   /**
    * Spec §7: a selection is refitted around its middle seat. When the new size does not fit there,
-   * it moves to the nearest place, in the same section if possible, and a toast says where.
+   * it moves to the nearest place, in the same section if possible. A toast says where it is now.
    */
   function setSize(next: number) {
     asked.value = true
@@ -69,10 +92,15 @@ export const useFlowStore = defineStore('flow', () => {
     const old = selection.value
     if (!old) return
     const engine = useEngine()
-    if (old.pit) return select(engine.standingGroup(value, old.x, old.y))
-
-    const refit = engine.fitGroup(old.seats[(old.size - 1) >> 1]!, value)
-    if (refit) return select(refit)
+    const refit = old.pit
+      ? engine.standingGroup(value, old.x, old.y)
+      : engine.fitGroup(old.seats[(old.size - 1) >> 1]!, value)
+    if (refit) {
+      select(refit)
+      message.value = { text: toast.refitted(value, engine.placeLabel(refit)) }
+      return
+    }
+    if (old.pit) return // for the type: a standing group always fits
 
     const nearest = engine.nearestGroup(old, value, old.section)
     if (!nearest) {
@@ -93,7 +121,7 @@ export const useFlowStore = defineStore('flow', () => {
     message.value = null
   }
 
-  /** null = back to the overview. A sold-out section does not open. */
+  /** null = back to the overview. A sold-out section opens too, with a toast that suggests another. */
   function openSection(id: string | null) {
     message.value = null
     if (id === null || id === 'P') {
@@ -105,8 +133,15 @@ export const useFlowStore = defineStore('flow', () => {
     }
     const section = useEngine().sectionsById[id]
     if (!section) return
-    if (section.soldOut) message.value = { text: toast.soldOut(section.name) }
-    else sectionId.value = id
+    sectionId.value = id
+    if (section.soldOut) reportSoldOut(section)
+  }
+
+  /** Esc: one layer at a time (spec §4). */
+  function closeLayer() {
+    if (compare.value) compare.value = null
+    else if (suggestions.value) suggestions.value = false
+    else if (sectionId.value) openSection(null)
   }
 
   /** "Baştan başla": everything except "Çizim". */
@@ -134,9 +169,12 @@ export const useFlowStore = defineStore('flow', () => {
     message,
     changed,
     pick,
+    chooseSeat,
+    fail,
     setSize,
     move,
     openSection,
+    closeLayer,
     reset,
   }
 })

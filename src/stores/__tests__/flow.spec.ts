@@ -57,7 +57,7 @@ describe('useFlowStore', () => {
     flow.setSize(2)
     expect(flow.selection).toMatchObject({ size: 2, row: { row: 7 } })
     expect(flow.selection!.seats.map((s) => s.id)).toContain('D7-4')
-    expect(flow.message).toBeNull()
+    expect(flow.message!.text).toBe(`2 kişilik yerin: ${useEngine().placeLabel(flow.selection!)}`)
     expect(flow.asked).toBe(true)
   })
 
@@ -113,11 +113,74 @@ describe('useFlowStore', () => {
     expect(flow.message).toBeNull()
   })
 
-  it('openSection does not open a sold-out section', () => {
+  it('setSize never clears a selection', () => {
+    const engine = useEngine()
+    for (const start of engine.allGroups(2)) {
+      setActivePinia(createPinia())
+      const flow = useFlowStore()
+      flow.pick(start)
+      for (const size of [8, 1, 5]) {
+        flow.setSize(size)
+        expect(flow.selection?.size).toBe(size)
+        expect(flow.message!.text).toContain(engine.placeLabel(flow.selection!))
+      }
+    }
+  })
+
+  it('openSection enters a sold-out section and suggests the one opposite', () => {
     const flow = useFlowStore()
     flow.openSection('B')
+    expect(flow.sectionId).toBe('B')
+    expect(flow.message).toMatchObject({
+      text: "B Blok tükendi. D Blok'ta yer var.",
+      section: { id: 'D' },
+    })
+  })
+
+  it('suggests another section when the group does not fit in the opposite one', () => {
+    const flow = useFlowStore()
+    flow.setSize(8)
+    flow.openSection('B')
+    const { section } = flow.message!
+    expect(section!.id).not.toBe('D')
+    expect(
+      useEngine()
+        .allGroups(8)
+        .some((g) => g.section === section),
+    ).toBe(true)
+  })
+
+  it('chooseSeat picks, or offers the nearest place and keeps the selection', () => {
+    const engine = useEngine()
+    const seat = (id: string) => engine.allSeats.find((s) => s.id === id)!
+    const flow = useFlowStore()
+    flow.setSize(3)
+    flow.chooseSeat(seat('D7-4'))
+    const chosen = flow.selection!
+    expect(engine.placeLabel(chosen)).toBe('D Blok, sıra 7, koltuk 3–5')
+
+    flow.chooseSeat(seat('D4-7'))
+    expect(flow.selection).toBe(chosen)
+    expect(flow.message!.text).toMatch(/En yakını|en yakını/)
+    expect(engine.placeLabel(flow.message!.group!)).toBe('D Blok, sıra 6, koltuk 7–9')
+
+    flow.chooseSeat(engine.sectionsById.B!.rows[0]!.seats[0]!)
+    expect(flow.selection).toBe(chosen)
+    expect(flow.message!.text).toContain('B Blok tükendi')
+  })
+
+  it('closeLayer closes one layer at a time', () => {
+    const flow = useFlowStore()
+    flow.pick(place('D7-4', 3))
+    flow.suggestions = true
+    flow.compare = []
+    flow.closeLayer()
+    expect(flow).toMatchObject({ compare: null, suggestions: true, sectionId: 'D' })
+    flow.closeLayer()
+    expect(flow).toMatchObject({ suggestions: false, sectionId: 'D' })
+    flow.closeLayer()
     expect(flow.sectionId).toBeNull()
-    expect(flow.message!.text).toBe('B Blok tükendi. Yanındaki bloklarda yer var.')
+    expect(flow.selection).not.toBeNull()
   })
 
   it('reset keeps only "lines"', () => {

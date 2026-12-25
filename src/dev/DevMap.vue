@@ -64,7 +64,6 @@ onMounted(() => {
       const where = nearest ? engine.placeLabel(nearest) : 'yok'
       message.value = `${seat.id}: ${isSold ? 'dolu' : 'sığmıyor'}. En yakını: ${where}`
     },
-    soldOut: (section) => (message.value = `${section.name}: tükendi`),
     drawn: () => (camera.value = map!.camera),
   })
   map.set({ groupSize: groupSize.value, insets: measureInsets(), duration: 0 })

@@ -41,8 +41,9 @@ Short ADRs for the Sightline build. Status is "Accepted" unless noted. Reference
 - The arc loops end at `0, 7` instead of `2π`.
 - One seeded random stream shared by the pit crowd, the seat crowd and the trees, so the order of creation is fixed.
 - `#0066FF` in the geometry for Ayakta is unused; the code uses `#0A4BE0`.
-- On the map overview, wheel and pinch open a sold-out section; a click reports it as sold out instead.
 - Spec §9 gaps 1, 4 and 5: angle-only "Kısıtlı" seats at full price, the Detaylar suffix ("%100'i"), and no loading state.
+
+**Paid off (2026-12-25, session 5).** On the overview, wheel and pinch opened a sold-out section, while a click only reported it. Now click, wheel, pinch and the keyboard list all enter it and show the same toast, which suggests the section opposite (B → D: same price and distance). When the group does not fit there, it suggests the section of the nearest place. No seat of a sold-out section can be chosen. `MapView` has no `soldOut` handler any more; the oracle test maps the oracle's `soldOut` to entering the section.
 
 **Consequences.** `grep TECH-DEBT` lists the debt. Paying an item off changes the oracle expectation (ADR-3) and needs its own PR.
 
@@ -68,3 +69,13 @@ Short ADRs for the Sightline build. Status is "Accepted" unless noted. Reference
 **Context.** The engine and the venue geometry (440 KB of JSON before compression) must not slow down the event page.
 **Decision.** CI fails when the initial JavaScript is over 250,000 bytes gzipped. `scripts/check-bundle-size.mjs` counts what a first visit to `/` downloads: the entry, the event route and their static imports, from Vite's manifest. It is a script, not `size-limit`, because it needs no dependency and follows the chunk graph instead of file name patterns. Routes are lazy, and the router imports the flow store (and with it the engine) only when a route needs it. Lighthouse CI also asks for performance ≥ 0.9 at 1440 and 390 wide.
 **Consequences.** A static import of the engine from the shell shows up as a jump in the number. If the landing route moves to another file, the script fails until its list is updated.
+
+## ADR-10: Restricted prices on the labels, and keyboard access to the canvas
+
+**Context.** The prototype's labels hide the cheaper restricted seats, and a first seat cannot be chosen by keyboard (spec §9, gaps 2 and 3). The map is a canvas, so nothing on it can take the focus.
+**Decision.**
+- Sections with restricted seats on sale (A, C, D, E, F, K, L, R) get the line "Kısıtlı 1.150 ₺'den". On mobile the labels nearly touch, so the line breaks in two and drops the ₺: "Kısıtlı / 1.150'den". The keyboard list always has the full text.
+- `SectionList` is a list of buttons, visible while it has keyboard focus. `SeatGrid` is an ARIA grid with one invisible cell per seat of the open section; the focused cell lies on its seat, so the browser's own focus ring shows it. `MapView.previewSeat` draws the hover preview for it and pans when the seat is out of view.
+- In the grid the arrow keys move between seats. Anywhere else on the page they move the selected group. Enter in the standing area places the group 5 m from the stage; the arrow keys move it from there.
+
+**Consequences.** The overview differs from the oracle on purpose. The parity test blanks those eight label boxes and compares the rest as before. `mapView.spec.ts` checks the label texts.

@@ -11,7 +11,7 @@ import { createScene } from './scene'
 import { createSeatView } from './SeatView'
 import { createSight } from './sight'
 import type { VenueGeometry } from './types'
-import { createVenue } from './venue'
+import { createVenue, restrictedFrom } from './venue'
 
 export type { ImageUrls } from './images'
 export type { MapCamera, MapHandlers, MapInsets, MapPoint, MapState, MapView } from './MapView'
@@ -40,6 +40,7 @@ export function createVenueEngine(source: VenueGeometry) {
     geometry: venue.geometry,
     sectionsById: venue.sectionsById,
     allSeats: venue.allSeats,
+    restrictedFrom,
     lineOfSight,
     describeView,
     fitGroup,

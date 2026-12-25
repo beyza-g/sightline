@@ -17,12 +17,11 @@ export interface MapCamera {
 }
 
 export interface MapHandlers {
-  /** Open a section ("P" = standing area), or go back to the overview with null. */
+  /** Enter a section ("P" = standing area), sold out or not, or go back to the overview with null. */
   section(id: string | null): void
   pick(group: Group): void
   /** The group does not fit at this seat, or the seat is sold. */
   fail(seat: Seat, nearest: SeatGroup | null, isSold: boolean): void
-  soldOut(section: Section): void
   /** After each drawn frame. */
   drawn?(): void
 }
@@ -44,6 +43,7 @@ const MAX_SCALE = 74
 const DRAG_START = 5 // px
 const WHEEL_PAUSE = 200 // ms without wheel events that end a wheel gesture
 const PINCH_OPEN = 1.15 // spread that opens a section on the overview
+const REVEAL_MARGIN = 40 // px between a keyboard seat and the edge of the free part
 
 const NO_INSETS: MapInsets = { left: 0, right: 0, top: 0, bottom: 0 }
 const sameInsets = (a: MapInsets, b: MapInsets) =>
@@ -71,6 +71,7 @@ export function createMapView(
     private selection: Group | null = null
     private groupSize = 2
     private ghost: Ghost | null = null
+    private keyboardSeat: Seat | null = null
     private hoveredSection: string | null = null
 
     private cam: MapCamera | null = null
@@ -196,6 +197,7 @@ export function createMapView(
         this.flying = u < 1
         this.raf = this.flying ? requestAnimationFrame(frame) : 0
         this.draw()
+        if (!this.flying) this.revealKeyboardSeat()
       }
       this.flying = true
       this.raf = requestAnimationFrame(frame)
@@ -320,20 +322,40 @@ export function createMapView(
       return [(point[0] - centreX) / k, low]
     }
 
+    private ghostAt(seat: Seat | null): Ghost | null {
+      if (!seat || seat.state === 'sold') return null
+      const group = fitGroup(seat, this.groupSize)
+      if (group) return { group }
+      return { failedSeat: seat, group: nearestGroup(seat, this.groupSize, seat.sectionRef) }
+    }
+
+    /** The keyboard's hover: the ghost group of a focused seat, which is also kept in view. */
+    previewSeat(seat: Seat | null) {
+      if (this.dead) return
+      this.keyboardSeat = seat
+      if (!this.flying) this.revealKeyboardSeat()
+      this.ghost = this.ghostAt(seat)
+      this.redraw()
+    }
+
+    private revealKeyboardSeat() {
+      const seat = this.keyboardSeat
+      if (!seat || !this.cam) return
+      const { width, height } = this.size()
+      const { left, right, top, bottom } = this.insets
+      const [x, y] = this.projection()(seat.x, seat.y, seat.z)
+      const dx = clamp(x, left + REVEAL_MARGIN, width - right - REVEAL_MARGIN) - x
+      const dy = clamp(y, top + REVEAL_MARGIN, height - bottom - REVEAL_MARGIN) - y
+      if (dx || dy) this.pan(dx, dy)
+    }
+
     /** Shows the ghost group under a point, or the nearest place that fits when this seat has no room. */
     hover(point: MapPoint) {
       const seat = this.seatAt(point)
       const section = this.sectionAt(point)
-      let ghost: Ghost | null = null
-      if (seat && seat.state !== 'sold') {
-        const group = fitGroup(seat, this.groupSize)
-        ghost = group
-          ? { group }
-          : { failedSeat: seat, group: nearestGroup(seat, this.groupSize, seat.sectionRef) }
-      }
+      const ghost = this.ghostAt(seat)
       const hoveredId = section === 'P' ? 'P' : (section?.id ?? null)
-      const canOpen =
-        section === 'P' || (!!section && section.id !== this.sectionId && !section.soldOut)
+      const canOpen = section === 'P' || (!!section && section.id !== this.sectionId)
       this.canvas.style.cursor = ghost || canOpen ? 'pointer' : this.sectionId ? 'grab' : 'default'
       if (
         ghost?.group?.key !== this.ghost?.group?.key ||
@@ -347,7 +369,7 @@ export function createMapView(
     }
 
     // Seat of the open section: pick or fail. Standing area: a point, kept inside the area and off
-    // the sound desk. Another section: open it, or report that it is sold out.
+    // the sound desk. Another section: enter it.
     click(point: MapPoint) {
       const seat = this.seatAt(point)
       const section = this.sectionAt(point)
@@ -362,9 +384,8 @@ export function createMapView(
       } else if (section === 'P') {
         if (this.sectionId === 'P') this.handlers.pick(this.standingGroupAt(point))
         else this.handlers.section('P')
-      } else if (section) {
-        if (section.soldOut) this.handlers.soldOut(section)
-        else if (section.id !== this.sectionId) this.handlers.section(section.id)
+      } else if (section && section.id !== this.sectionId) {
+        this.handlers.section(section.id)
       }
     }
 
@@ -561,7 +582,6 @@ export function createMapView(
     private openAt(point: MapPoint) {
       const section = this.sectionAt(point)
       if (!section) return false
-      // TECH-DEBT(ADR-6): unlike click(), this also opens a sold-out section.
       this.handlers.section(section === 'P' ? 'P' : section.id)
       return true
     }
