@@ -6,7 +6,9 @@ import type { Bounds, Blocker, Category } from '../types'
 
 export const geometry = geometryJson as unknown as VenueGeometry
 
-type OracleEngine = Omit<VenueEngine, 'scene'> & {
+type Drawing = 'loadImages' | 'whenReady' | 'SeatView' | 'drawPlan'
+
+type OracleEngine = Omit<VenueEngine, 'scene' | Drawing> & {
   internals: VenueEngine['scene'] & {
     blockers: Blocker[]
     categoriesById: Record<string, Category>

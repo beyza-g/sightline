@@ -12,6 +12,8 @@ import { defineConfig, devices } from '@playwright/test'
  */
 export default defineConfig({
   testDir: './e2e',
+  /* The parity harness has its own config (playwright.parity.config.ts). */
+  testIgnore: 'parity/**',
   /* Maximum time one test can run for. */
   timeout: 30 * 1000,
   expect: {

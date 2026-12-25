@@ -59,6 +59,10 @@ export interface SectionData {
   shape: string
   /** Curved sections only. */
   angle?: Range
+  /** Rectangular sections only. */
+  x?: Range
+  /** Rectangular sections only. */
+  y?: Range
   rows: RowData[]
 }
 
