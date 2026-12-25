@@ -1,16 +1,29 @@
-<script setup lang="ts"></script>
+<script setup lang="ts">
+import { onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
+import { useRoute } from 'vue-router'
+
+import AppRibbon from '@/components/AppRibbon.vue'
+import { useUiStore } from '@/stores/ui'
+
+const route = useRoute()
+const ui = useUiStore()
+const container = useTemplateRef('container')
+let stop: (() => void) | null = null
+
+onMounted(() => (stop = ui.observe(container.value!)))
+onBeforeUnmount(() => stop?.())
+</script>
 
 <template>
-  <RouterView v-slot="{ Component }">
-    <component :is="Component" v-if="Component" />
-    <template v-else>
-      <h1>You did it!</h1>
-      <p>
-        Visit <a href="https://vuejs.org/" target="_blank" rel="noopener">vuejs.org</a> to read the
-        documentation
-      </p>
-    </template>
-  </RouterView>
+  <div
+    ref="container"
+    class="app"
+    :data-layout="ui.isMobile ? 'mobile' : ui.isNarrow ? 'narrow' : 'wide'"
+  >
+    <RouterView v-if="route.meta.bare" />
+    <div v-else class="app-root">
+      <AppRibbon />
+      <RouterView />
+    </div>
+  </div>
 </template>
-
-<style scoped></style>

@@ -56,3 +56,15 @@ Short ADRs for the Sightline build. Status is "Accepted" unless noted. Reference
 - A drag captures the pointer, so it continues over the panel. Only the main mouse button counts. A swipe on the overview is not a click.
 
 **Consequences.** Unit tests in `mapView.spec.ts` cover these rules, because the oracle cannot. Safari reports a trackpad pinch through its own gesture events, which are not handled; scrolling with two fingers works there.
+
+## ADR-8: Archivo is self-hosted
+
+**Context.** The prototype loads Archivo from Google Fonts. The map draws its labels on a canvas, so the font is also part of visual parity.
+**Decision.** Ship the files of `@fontsource-variable/archivo` with the app; no request goes to Google. `src/styles/fonts.css` declares them as `Archivo`, the name the engine asks for, with the weight and width axes (display text uses `font-stretch: 125%`). Subsets: latin, latin-ext (Turkish letters, ₺) and the two arrows ← → from the extra file. The parity harness and the dev pages use the same file.
+**Consequences.** No third-party request, and the same font in tests and production. A character outside these ranges falls back to Helvetica or Arial; a new one needs its range added. Archivo's OFL must be listed in `ASSETS-LICENSE.md` (plan, task P).
+
+## ADR-9: Performance budget of 250 KB initial JavaScript
+
+**Context.** The engine and the venue geometry (440 KB of JSON before compression) must not slow down the event page.
+**Decision.** CI fails when the initial JavaScript is over 250,000 bytes gzipped. `scripts/check-bundle-size.mjs` counts what a first visit to `/` downloads: the entry, the event route and their static imports, from Vite's manifest. It is a script, not `size-limit`, because it needs no dependency and follows the chunk graph instead of file name patterns. Routes are lazy, and the router imports the flow store (and with it the engine) only when a route needs it. Lighthouse CI also asks for performance ≥ 0.9 at 1440 and 390 wide.
+**Consequences.** A static import of the engine from the shell shows up as a jump in the number. If the landing route moves to another file, the script fails until its list is updated.

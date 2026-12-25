@@ -1,0 +1,24 @@
+<script setup lang="ts">
+import { RIBBON } from '@/copy'
+</script>
+
+<template>
+  <p class="ribbon">{{ RIBBON }}</p>
+</template>
+
+<style scoped>
+.ribbon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--ribbon-height);
+  margin: 0;
+  padding: 0 var(--space-8);
+  background: var(--ribbon-bg);
+  color: var(--ribbon-text);
+  font-size: var(--size-ribbon);
+  font-weight: 500;
+  text-align: center;
+}
+</style>

@@ -2,7 +2,7 @@
 import geometry from '../../design/venue-geometry.json'
 import { venueImageUrls } from '../../src/assets/venue'
 import { createVenueEngine, type ImageUrls, type VenueGeometry } from '../../src/engine'
-import { loadArchivo } from '../../src/dev/archivo'
+import '../../src/styles/fonts.css'
 import type { Camera, MapCamera, PlaceRef } from './cameras'
 
 const originals = import.meta.glob<string>('../../design/assets/*.{jpg,webp}', {
@@ -26,7 +26,9 @@ const SIZES = { view: [800, 560], plan: [168, 124] } as const
 type Engine = ReturnType<typeof createVenueEngine>
 
 async function createEngines() {
-  await loadArchivo()
+  // The app's own faces. The text picks the subsets to load.
+  const faces = await document.fonts.load('600 14px Archivo', 'Aa0 ğİş₺ ←→')
+  if (!faces.length) throw new Error('Archivo did not load')
   // A missing image would be skipped by both engines and still match, so decode them all first.
   await Promise.all(
     [...Object.values(oracleUrls), ...Object.values(venueImageUrls)].map((src) => {

@@ -1,0 +1,59 @@
+// Keeps Tab inside a dialog, panel, sheet or overlay, and gives the focus back when it closes.
+import { nextTick, onBeforeUnmount, watch, type Ref } from 'vue'
+
+const FOCUSABLE = [
+  'a[href]',
+  'button:not([disabled])',
+  'input:not([disabled])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])',
+].join(',')
+
+/** Active while `container` is in the DOM. The container needs tabindex="-1". */
+export function useFocusTrap(container: Ref<HTMLElement | null>) {
+  let active: HTMLElement | null = null
+  let returnTo: HTMLElement | null = null
+
+  const focusable = () => [...active!.querySelectorAll<HTMLElement>(FOCUSABLE)]
+
+  function onKeydown(e: KeyboardEvent) {
+    if (e.key !== 'Tab' || !active) return
+    const items = focusable()
+    const first = items[0]
+    const last = items[items.length - 1]
+    if (!first || !last) return e.preventDefault()
+    const current = document.activeElement
+    const outside = !active.contains(current) || current === active
+    if (e.shiftKey && (current === first || outside)) {
+      e.preventDefault()
+      last.focus()
+    } else if (!e.shiftKey && (current === last || outside)) {
+      e.preventDefault()
+      first.focus()
+    }
+  }
+
+  function release() {
+    if (!active) return
+    document.removeEventListener('keydown', onKeydown)
+    active = null
+    returnTo?.focus()
+  }
+
+  watch(
+    container,
+    async (element) => {
+      release()
+      if (!element) return
+      returnTo = document.activeElement as HTMLElement | null
+      active = element
+      document.addEventListener('keydown', onKeydown)
+      await nextTick()
+      if (active === element) (focusable()[0] ?? element).focus()
+    },
+    { immediate: true, flush: 'post' },
+  )
+
+  onBeforeUnmount(release)
+}

@@ -44,3 +44,6 @@ playwright-report/
 # agent skills (installed locally)
 .agents/
 .claude/skills/
+
+# Lighthouse CI
+.lighthouseci/

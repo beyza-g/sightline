@@ -1,0 +1,61 @@
+<script setup lang="ts">
+// The preview of one place: an engine SeatView on a canvas that fills its box.
+import { onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue'
+
+import { useEngine } from '@/composables/useEngine'
+import type { SeatView, ViewPlace } from '@/engine'
+
+type SectionPlace = ViewPlace & { section?: { id: string } }
+
+const props = defineProps<{
+  place: SectionPlace
+  /** Of the camera move, in ms. Default: 480 inside a section, 700 across sections. */
+  duration?: number
+  showLines?: boolean
+  thumb?: boolean
+  /** The alt text, "{yer} konumundan sahne görünümü: {etiketler}". */
+  label?: string
+}>()
+
+const canvas = useTemplateRef('canvas')
+let view: SeatView | null = null
+let observer: ResizeObserver | null = null
+
+onMounted(() => {
+  view = new (useEngine().SeatView)(canvas.value!, { thumb: props.thumb })
+  view.setShowLines(!!props.showLines)
+  view.go(props.place)
+  observer = new ResizeObserver(() => view?.redraw())
+  observer.observe(canvas.value!)
+})
+
+watch(
+  () => props.place,
+  (to, from) => {
+    const same = to.section?.id === from.section?.id
+    view?.go(to, props.duration ?? (same ? 480 : 700))
+  },
+)
+watch(
+  () => props.showLines,
+  (value) => view?.setShowLines(!!value),
+)
+
+onBeforeUnmount(() => {
+  observer?.disconnect()
+  view?.destroy()
+})
+</script>
+
+<template>
+  <canvas ref="canvas" role="img" :aria-label="label"></canvas>
+</template>
+
+<style scoped>
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--night);
+}
+</style>
