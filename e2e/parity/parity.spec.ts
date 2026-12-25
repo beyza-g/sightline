@@ -5,10 +5,10 @@ import { expect, test } from '@playwright/test'
 import pixelmatch from 'pixelmatch'
 import { PNG } from 'pngjs'
 
-import { CAMERAS, MAP_CAMERAS } from './cameras'
+import { CAMERAS } from './cameras'
 
 const THRESHOLD = 0.1
-const MAX_DIFFERENT = 0.005
+const MAX_DIFFERENT = 0.0005
 
 const decode = (dataUrl: string) =>
   PNG.sync.read(Buffer.from(dataUrl.slice(dataUrl.indexOf(',') + 1), 'base64'))
@@ -43,9 +43,4 @@ for (const camera of CAMERAS) {
     if (share > MAX_DIFFERENT) saveImages(camera.name, { oracle, port, diff })
     expect(share).toBeLessThanOrEqual(MAX_DIFFERENT)
   })
-}
-
-for (const name of MAP_CAMERAS) {
-  // eslint-disable-next-line playwright/expect-expect
-  test.fixme(name, () => {})
 }

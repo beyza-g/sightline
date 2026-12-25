@@ -2,15 +2,32 @@
 export type PlaceRef =
   { seat: string; size: number } | { standing: [size: number, x: number, y: number] }
 
-export interface Camera {
+export interface PlaceCamera {
   name: string
   kind: 'view' | 'plan'
   place: PlaceRef
   lines?: boolean
 }
 
+export interface MapCamera {
+  name: string
+  kind: 'map'
+  /** CSS pixels. */
+  size: [width: number, height: number]
+  sectionId?: string
+  /** The selected place. */
+  place?: PlaceRef
+  /** Covered by the seat panel. */
+  insetRight?: number
+  /** Hover this seat, with a group of this size. */
+  hover?: { seat: string; size: number }
+}
+
+export type Camera = PlaceCamera | MapCamera
+
 const D7 = { seat: 'D7-4', size: 3 }
 const L4 = { seat: 'L4-6', size: 2 }
+const DESKTOP: [number, number] = [1440, 900]
 
 export const CAMERAS: Camera[] = [
   { name: 'view-D7-4', kind: 'view', place: D7 },
@@ -21,12 +38,29 @@ export const CAMERAS: Camera[] = [
   { name: 'view-D7-4-lines', kind: 'view', place: D7, lines: true },
   { name: 'plan-D7-4', kind: 'plan', place: D7 },
   { name: 'plan-L4-6', kind: 'plan', place: L4 },
-]
-
-/** These need render/map.ts and MapView (session 3b). */
-export const MAP_CAMERAS = [
-  'map-overview-desktop',
-  'map-overview-mobile',
-  'map-section-D-selection',
-  'map-section-P-standing',
+  { name: 'map-overview-desktop', kind: 'map', size: DESKTOP },
+  { name: 'map-overview-mobile', kind: 'map', size: [390, 844] },
+  {
+    name: 'map-section-D-selection',
+    kind: 'map',
+    size: DESKTOP,
+    sectionId: 'D',
+    place: D7,
+    insetRight: 420,
+  },
+  {
+    name: 'map-section-P-standing',
+    kind: 'map',
+    size: DESKTOP,
+    sectionId: 'P',
+    place: { standing: [2, 0, 5] },
+  },
+  // Not in the plan: the ghost capsule and its tooltip, which no other camera draws.
+  {
+    name: 'map-section-D-hover',
+    kind: 'map',
+    size: DESKTOP,
+    sectionId: 'D',
+    hover: { seat: 'D7-4', size: 3 },
+  },
 ]

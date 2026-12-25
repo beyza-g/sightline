@@ -1,0 +1,394 @@
+// MapView's hit tests (against the oracle), input and frame scheduling.
+// jsdom has no canvas, so paths are kept as polygons; the drawing is covered by the parity e2e.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import type { MapCamera, MapHandlers, MapPoint, MapState, MapView, VenueEngine } from '..'
+import { createPair } from './oracle'
+
+const WIDTH = 1440
+const HEIGHT = 900
+
+const frames = new Map<number, FrameRequestCallback>()
+const resizeCallbacks: (() => void)[] = []
+let nextId = 0
+let now = 0
+
+/** Runs the frames that are waiting, as one display refresh would. */
+const tick = (ms = 16) => {
+  now += ms
+  const due = [...frames.values()]
+  frames.clear()
+  due.forEach((callback) => callback(now))
+}
+const finishGlide = () => {
+  for (let i = 0; i < 100 && frames.size; i++) tick()
+}
+
+class PolygonPath {
+  points: MapPoint[] = []
+  moveTo(x: number, y: number) {
+    this.points.push([x, y])
+  }
+  lineTo(x: number, y: number) {
+    this.points.push([x, y])
+  }
+  closePath() {}
+  contains(x: number, y: number) {
+    let inside = false
+    this.points.forEach(([ax, ay], i) => {
+      const [bx, by] = this.points.at(i - 1)!
+      if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) inside = !inside
+    })
+    return inside
+  }
+}
+
+const gradient = { addColorStop: () => {} }
+const methods: Record<string, unknown> = {
+  createRadialGradient: () => gradient,
+  createLinearGradient: () => gradient,
+  measureText: (text: string) => ({ width: text.length * 8 }),
+  isPointInPath: (path: PolygonPath, x: number, y: number) => path.contains(x, y),
+}
+const context = new Proxy(
+  {},
+  { get: (_, key) => methods[key as string] ?? (() => {}), set: () => true },
+)
+
+beforeEach(() => {
+  frames.clear()
+  resizeCallbacks.length = 0
+  now = 0
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+    frames.set(++nextId, callback)
+    return nextId
+  })
+  vi.stubGlobal('cancelAnimationFrame', (id: number) => frames.delete(id))
+  vi.stubGlobal('Path2D', PolygonPath)
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(callback: () => void) {
+        resizeCallbacks.push(callback)
+      }
+      observe() {}
+      disconnect() {}
+    },
+  )
+  vi.stubGlobal(
+    'Image',
+    class {
+      onerror: (() => void) | null = null
+      set src(_url: string) {
+        this.onerror!()
+      }
+    },
+  )
+  vi.spyOn(performance, 'now').mockImplementation(() => now)
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context as never)
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+type Engine = Pick<VenueEngine, 'MapView' | 'loadImages'>
+
+const NO_IMAGES = { heads: '', near: '', stage: '', haze: '', desk: '', hill: '' }
+
+function createMap(engine: Engine, width = WIDTH, height = HEIGHT) {
+  engine.loadImages(NO_IMAGES)
+  const canvas = document.createElement('canvas')
+  Object.defineProperties(canvas, {
+    clientWidth: { value: width },
+    clientHeight: { value: height },
+    // Synthetic pointers cannot be captured; the e2e covers capture.
+    setPointerCapture: { value: () => {} },
+  })
+  const handlers = {
+    section: vi.fn<MapHandlers['section']>(),
+    pick: vi.fn<MapHandlers['pick']>(),
+    fail: vi.fn<MapHandlers['fail']>(),
+    soldOut: vi.fn<MapHandlers['soldOut']>(),
+  }
+  return { canvas, handlers, map: new engine.MapView(canvas, handlers) }
+}
+
+/** The handler calls, without links into the venue graph. */
+const plainCalls = ({ handlers }: ReturnType<typeof createMap>) => ({
+  section: handlers.section.mock.calls,
+  pick: handlers.pick.mock.calls.map(([group]) => [group.key, group.x, group.y]),
+  fail: handlers.fail.mock.calls.map(([seat, group, sold]) => [seat.id, group?.key, sold]),
+  soldOut: handlers.soldOut.mock.calls.map(([section]) => section.id),
+})
+
+describe('hit tests match the oracle', () => {
+  const inset = { left: 0, right: 420, top: 0, bottom: 0 }
+  const cases: [name: string, size: [number, number], state: MapState][] = [
+    ['overview', [WIDTH, HEIGHT], {}],
+    ['overview, mobile', [390, 844], {}],
+    ['section D', [WIDTH, HEIGHT], { sectionId: 'D', groupSize: 3 }],
+    ['section F with a panel', [WIDTH, HEIGHT], { sectionId: 'F', groupSize: 8, insets: inset }],
+    ['section L', [WIDTH, HEIGHT], { sectionId: 'L', groupSize: 1 }],
+    ['section D, mobile', [390, 844], { sectionId: 'D', groupSize: 2 }],
+    ['standing area', [WIDTH, HEIGHT], { sectionId: 'P', groupSize: 4 }],
+  ]
+
+  it.each(cases)('%s', (_name, [width, height], state) => {
+    const { oracle, port } = createPair()
+    const a = createMap(oracle, width, height)
+    const b = createMap(port, width, height)
+    for (const { map } of [a, b]) {
+      map.set({ ...state, duration: 0 })
+      tick()
+    }
+
+    const picks = ({ map }: { map: MapView }, point: MapPoint) => {
+      const section = map.sectionAt(point)
+      return [
+        section === 'P' ? 'P' : (section?.id ?? null),
+        map.seatAt(point)?.id ?? null,
+        ...map.pitPointAt(point),
+      ]
+    }
+    const found = new Set<unknown>()
+    const mismatches: unknown[] = []
+    for (let x = 3; x < width; x += 13) {
+      for (let y = 3; y < height; y += 11) {
+        const expected = picks(a, [x, y])
+        const actual = picks(b, [x, y])
+        if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+          mismatches.push({ x, y, expected, actual })
+        }
+        found.add(actual[0])
+        a.map.click([x, y])
+        b.map.click([x, y])
+      }
+    }
+    expect(mismatches).toEqual([])
+    expect(plainCalls(b)).toEqual(plainCalls(a))
+    expect(found.size).toBeGreaterThan(1)
+    a.map.destroy()
+    b.map.destroy()
+  })
+})
+
+const open = (state: MapState = {}) => {
+  const { port } = createPair()
+  const created = createMap(port)
+  created.map.set({ ...state, duration: 0 })
+  tick()
+  const { canvas, map } = created
+  const pointer = (type: string, [x, y]: MapPoint, init: PointerEventInit = {}) =>
+    canvas.dispatchEvent(
+      new PointerEvent(type, {
+        clientX: x,
+        clientY: y,
+        pointerId: 1,
+        pointerType: 'mouse',
+        ...init,
+      }),
+    )
+  const wheel = (deltaY: number, init: WheelEventInit = {}) =>
+    canvas.dispatchEvent(
+      new WheelEvent('wheel', { deltaY, clientX: 720, clientY: 450, cancelable: true, ...init }),
+    )
+  const pointOfSeat = (id: string): MapPoint => {
+    const seat = port.allSeats.find((s) => s.id === id)!
+    const [x, y] = map.projection()(seat.x, seat.y, seat.z + 0.1)
+    return [x, y]
+  }
+  return { ...created, engine: port, pointer, wheel, pointOfSeat }
+}
+
+/** Without the rounding error of the log-curve zoom. */
+const rounded = (camera: Readonly<MapCamera>) => ({
+  ...camera,
+  scale: Number(camera.scale.toFixed(6)),
+})
+
+describe('pointer input', () => {
+  it('clicks a seat, but not with the right button or after a drag', () => {
+    const { handlers, map, pointer, pointOfSeat } = open({ sectionId: 'D', groupSize: 3 })
+    const point = pointOfSeat('D7-4')
+    pointer('pointerdown', point, { button: 2 })
+    pointer('pointerup', point, { button: 2 })
+    expect(handlers.pick).not.toHaveBeenCalled()
+
+    pointer('pointerdown', point)
+    pointer('pointerup', point)
+    expect(handlers.pick.mock.calls.map(([g]) => g.key)).toEqual(['D7-3x3'])
+
+    const before = map.camera!
+    pointer('pointerdown', point)
+    pointer('pointermove', [point[0] + 40, point[1]])
+    pointer('pointerup', [point[0] + 40, point[1]])
+    expect(map.camera!.x).toBeCloseTo(before.x - 40 / before.scale)
+    expect(handlers.pick).toHaveBeenCalledOnce()
+  })
+
+  it('does not drag within 5 px', () => {
+    const { handlers, map, pointer, pointOfSeat } = open({ sectionId: 'D' })
+    const before = map.camera
+    const [x, y] = pointOfSeat('D7-4')
+    pointer('pointerdown', [x, y], { pointerType: 'touch' })
+    pointer('pointermove', [x + 4, y], { pointerType: 'touch' })
+    pointer('pointerup', [x + 4, y], { pointerType: 'touch' })
+    expect(map.camera).toBe(before)
+    expect(handlers.pick).toHaveBeenCalledOnce()
+  })
+
+  it('does not open a section after a swipe on the overview', () => {
+    const { handlers, pointer, pointOfSeat } = open()
+    const [x, y] = pointOfSeat('D7-4')
+    pointer('pointerdown', [x - 60, y], { pointerType: 'touch' })
+    pointer('pointermove', [x, y], { pointerType: 'touch' })
+    pointer('pointerup', [x, y], { pointerType: 'touch' })
+    expect(handlers.section).not.toHaveBeenCalled()
+  })
+
+  const touch = (pointerId: number) => ({ pointerId, pointerType: 'touch' })
+
+  it('pinch zooms around the fingers, and lifting them is not a click', () => {
+    const { handlers, map, pointer } = open({ sectionId: 'D' })
+    const before = map.camera!
+    pointer('pointerdown', [800, 450], touch(1))
+    pointer('pointerdown', [900, 450], touch(2))
+    pointer('pointermove', [790, 450], touch(1))
+    pointer('pointermove', [910, 450], touch(2))
+    expect(map.camera!.scale).toBeCloseTo(before.scale * 1.2)
+    // The floor point between the fingers stays there.
+    const at = (c: typeof before) => c.x + (850 - WIDTH / 2) / c.scale
+    expect(at(map.camera!)).toBeCloseTo(at(before))
+
+    pointer('pointerup', [790, 450], touch(1))
+    const dragged = map.camera!
+    pointer('pointermove', [920, 450], touch(2))
+    expect(map.camera!.x).toBeCloseTo(dragged.x - 10 / dragged.scale)
+    pointer('pointerup', [920, 450], touch(2))
+    expect(handlers.pick).not.toHaveBeenCalled()
+    expect(handlers.section).not.toHaveBeenCalled()
+  })
+
+  it('pinch opens a section once, and closes it once', () => {
+    const { handlers, map, pointer, pointOfSeat } = open()
+    const [x, y] = pointOfSeat('D7-4')
+    pointer('pointerdown', [x - 50, y], touch(1))
+    pointer('pointerdown', [x + 50, y], touch(2))
+    for (const spread of [60, 80, 120]) pointer('pointermove', [x + spread, y], touch(2))
+    expect(handlers.section.mock.calls).toEqual([['D']])
+    pointer('pointerup', [x - 50, y], touch(1))
+    pointer('pointerup', [x + 120, y], touch(2))
+
+    map.set({ sectionId: 'D', duration: 0 })
+    handlers.section.mockClear()
+    pointer('pointerdown', [500, 450], touch(1))
+    pointer('pointerdown', [900, 450], touch(2))
+    for (const to of [600, 540, 520, 510]) pointer('pointermove', [to, 450], touch(2))
+    expect(handlers.section.mock.calls).toEqual([[null]])
+  })
+
+  it('leaving the canvas during a glide does not stop it', () => {
+    const { map, pointer, pointOfSeat } = open()
+    map.set({ sectionId: 'D' })
+    tick(200)
+    pointer('pointermove', pointOfSeat('F11-4'))
+    pointer('pointerleave', [0, 0])
+    finishGlide()
+    expect(rounded(map.camera!)).toEqual(rounded(map.target()))
+  })
+})
+
+describe('wheel input', () => {
+  it('zooms inside a section, at most 74 px per metre', () => {
+    const { map, wheel } = open({ sectionId: 'D' })
+    const { scale } = map.camera!
+    wheel(-100)
+    expect(map.camera!.scale).toBeCloseTo(scale * Math.exp(0.16))
+    for (let i = 0; i < 30; i++) wheel(-100)
+    expect(map.camera!.scale).toBe(74)
+  })
+
+  it('leaves the glide alone while a trackpad gesture runs out', () => {
+    const { canvas, handlers, map } = open()
+    handlers.section.mockImplementation((sectionId) => map.set({ sectionId }))
+    const [clientX, clientY] = [720, 700]
+    const scroll = (deltaY: number) =>
+      canvas.dispatchEvent(new WheelEvent('wheel', { deltaY, clientX, clientY, cancelable: true }))
+    for (let i = 0; i < 60; i++) {
+      scroll(-20)
+      tick()
+    }
+    expect(handlers.section).toHaveBeenCalledOnce()
+    expect(rounded(map.camera!)).toEqual(rounded(map.target()))
+
+    // A new gesture zooms again.
+    tick(300)
+    scroll(-20)
+    expect(map.camera!.scale).toBeGreaterThan(map.target().scale)
+  })
+
+  it('goes back to the overview when zooming out near it', () => {
+    const { handlers, wheel } = open({ sectionId: 'D' })
+    for (let i = 0; i < 40; i++) wheel(100)
+    expect(handlers.section.mock.calls).toEqual([[null]])
+  })
+})
+
+describe('MapView frames', () => {
+  it('asks for no frames once a glide is over or a hover is drawn', () => {
+    const { map, pointer, pointOfSeat } = open()
+    expect(frames.size).toBe(0)
+    map.set({ sectionId: 'D' })
+    finishGlide()
+    expect(frames.size).toBe(0)
+    pointer('pointermove', pointOfSeat('D7-4'))
+    expect(frames.size).toBe(1)
+    tick()
+    pointer('pointermove', pointOfSeat('D7-4'))
+    expect(frames.size).toBe(0)
+  })
+
+  it('ends at the new target when the canvas is resized during a glide', () => {
+    const { map } = open()
+    map.set({ sectionId: 'D' })
+    tick(200)
+    resizeCallbacks.forEach((callback) => callback())
+    expect(map.camera).toEqual(map.target())
+    expect(frames.size).toBe(0)
+  })
+
+  it('schedules nothing after destroy(), whatever happens next', () => {
+    const { canvas, handlers, map, pointer, wheel, pointOfSeat } = open({ sectionId: 'D' })
+    const point = pointOfSeat('D7-4')
+    map.set({ sectionId: null })
+    tick(100)
+    expect(frames.size).toBe(1)
+    map.destroy()
+    expect(frames.size).toBe(0)
+
+    map.set({ sectionId: 'F' })
+    map.redraw()
+    pointer('pointermove', point)
+    pointer('pointerdown', point)
+    pointer('pointerup', point)
+    wheel(-100)
+    canvas.dispatchEvent(new PointerEvent('pointerleave'))
+    expect(frames.size).toBe(0)
+    expect(handlers.pick).not.toHaveBeenCalled()
+  })
+
+  it('schedules nothing when the images settle after destroy()', () => {
+    const { port } = createPair()
+    const map = new port.MapView(document.createElement('canvas'), {
+      section: () => {},
+      pick: () => {},
+      fail: () => {},
+      soldOut: () => {},
+    })
+    map.destroy()
+    port.loadImages(NO_IMAGES)
+    expect(frames.size).toBe(0)
+  })
+})
