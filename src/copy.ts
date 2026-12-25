@@ -3,6 +3,9 @@ import type { Group, Seat, SeatState } from '@/engine'
 
 export const RIBBON = 'Bağımsız tasarım konsepti · Biletix ile bağlantılı değildir · Demo veriler'
 
+/** For boxes of 400 px and less, where it stays on one line. */
+export const RIBBON_SHORT = 'Bağımsız konsept · Demo veriler'
+
 export const event = {
   wordmark: 'biletix',
   tag: 'Konsept',

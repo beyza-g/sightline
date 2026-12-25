@@ -1,9 +1,12 @@
 <script setup lang="ts">
-import { RIBBON } from '@/copy'
+import { RIBBON, RIBBON_SHORT } from '@/copy'
 </script>
 
 <template>
-  <p class="ribbon">{{ RIBBON }}</p>
+  <p class="ribbon">
+    <span class="full">{{ RIBBON }}</span>
+    <span class="short">{{ RIBBON_SHORT }}</span>
+  </p>
 </template>
 
 <style scoped>
@@ -24,5 +27,17 @@ import { RIBBON } from '@/copy'
   font-size: var(--size-ribbon);
   font-weight: 500;
   text-align: center;
+}
+.short {
+  display: none;
+}
+@container app (max-width: 400px) {
+  .full {
+    display: none;
+  }
+  .short {
+    display: inline;
+    white-space: nowrap;
+  }
 }
 </style>
