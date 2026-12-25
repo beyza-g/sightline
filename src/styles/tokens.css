@@ -1,0 +1,162 @@
+/* Design tokens from design/spec.md §1 and §2. Mobile values are set in base.css. */
+:root {
+  /* Colours */
+  --blue: #024ddf;
+  --blue-hover: #0a5bfa;
+  --ink: #0b1020;
+  --mute: #535b72;
+  --line: #dee3ee;
+  --line-button: #c5cddd;
+  --night: #040818;
+  --white: #ffffff;
+  --white-hover: #e6eeff;
+  --ribbon-bg: #e8effe;
+  --ribbon-text: #1a2647;
+  --chip: #edf1f9;
+  --summary-bg: #eff3fa;
+  --ticket-dash: #c9d2e4;
+  --amber: #ffb224;
+  --amber-text: #241600;
+  --amber-number: #1a1200;
+  --warn-bg: #fdebdd;
+  --warn-text: #7a2f04;
+  --low: #b4470b;
+  --low-text: #8f3705;
+  --rating-empty: #cbd3e3;
+  --focus: #7fb2ff;
+  --glass: rgba(6, 12, 34, 0.9);
+  --glass-soft: rgba(4, 9, 28, 0.84);
+  --glass-line: rgba(255, 255, 255, 0.24);
+  --glass-hover: #13214d;
+  --glass-hover-chip: #17275c;
+  --glass-hover-stepper: #1a2b60;
+  --step: rgba(22, 38, 92, 0.94);
+  --step-line: rgba(255, 255, 255, 0.3);
+  --step-hover: #2b4590;
+  --step-off: rgba(9, 16, 42, 0.92);
+  --step-off-text: #8492bc;
+  --step-off-line: rgba(255, 255, 255, 0.12);
+  --event-hero-text: #c3cee8;
+  --event-timeline-text: #dce4f7;
+  --map-key-text: #d5def5;
+
+  /* Category colours */
+  --category-1: #ffffff;
+  --category-1-terrace: #33426e;
+  --category-1-terrace-alt: #3e4f80;
+  --category-2: #8fe3ff;
+  --category-2-terrace: #1a4a78;
+  --category-2-terrace-alt: #20598e;
+  --category-3: #c3b1ff;
+  --category-3-terrace: #3a3478;
+  --category-3-terrace-alt: #473f8e;
+  --pit: #0a4be0;
+  --pit-hover: #1660ff;
+  --pit-label: #a9cbff;
+  --pit-dot: #2b74ff;
+  --sold-label: #9aa6c6;
+  --sold-line: rgba(150, 165, 200, 0.3);
+  --sold-terrace: #141d38;
+  --sold-terrace-alt: #18223f;
+
+  /* Type: family and sizes. Display text is "wide", see .wide in base.css. */
+  --font: 'Archivo', 'Helvetica Neue', Arial, sans-serif;
+  --leading: 1.45;
+  --size-base: 16px;
+  --size-event-name: 12.9cqw;
+  --size-timeline-hour: 17cqw;
+  --size-section: clamp(34px, 5cqw, 68px);
+  --size-scene-title: clamp(34px, 4.6cqw, 64px);
+  --size-confirmation-title: clamp(44px, 5.4cqw, 76px);
+  --size-summary-title: 44px;
+  --size-group-title: 42px;
+  --size-ticket-event: 33px;
+  --size-step-title: 34px;
+  --size-total: 31px;
+  --size-panel-title: 29px;
+  --size-answer: 25px;
+  --size-fact: 22px;
+  --size-compare-title: 21px;
+  --size-lead: 18px;
+  --size-button: 17px;
+  --size-chip: 15px;
+  --size-small: 14px;
+  --size-ribbon: 12.5px;
+  --size-map-name: 16px;
+  --size-map-price: 14px;
+
+  /* Spacing */
+  --space-4: 4px;
+  --space-8: 8px;
+  --space-10: 10px;
+  --space-12: 12px;
+  --space-14: 14px;
+  --space-16: 16px;
+  --space-18: 18px;
+  --space-20: 20px;
+  --space-24: 24px;
+  --space-28: 28px;
+  --space-40: 40px;
+  --pad-event: 40px;
+  --pad-venue: 24px;
+  --pad-panel: 20px 28px 22px;
+  --pad-preview: 16px;
+  --pad-compare: 26px 32px;
+  --pad-ticket: 30px 34px 32px;
+  --pad-answers: 112px 40px 150px;
+
+  /* Radius */
+  --radius-tag: 6px;
+  --radius-view-chip: 9px;
+  --radius-stepper: 10px;
+  --radius-chip: 12px;
+  --radius-button: 14px;
+  --radius-size: 16px;
+  --radius-card: 18px;
+  --radius-sticky: 20px;
+  --radius-sheet: 26px;
+  --radius-dialog: 28px;
+  --radius-bar: 2px;
+  --radius-map-label: 12px;
+
+  /* Shadow */
+  --shadow-sticky: 0 14px 44px rgba(0, 8, 40, 0.38);
+  --shadow-toast: 0 12px 40px rgba(0, 6, 30, 0.45);
+  --shadow-ticket: 0 20px 60px rgba(20, 40, 100, 0.12);
+  --shadow-demo-ticket: 0 40px 90px rgba(0, 16, 80, 0.45);
+  --shadow-tooltip: 0 0 18px rgba(0, 0, 0, 0.4);
+
+  /* Sizes */
+  --ribbon-height: 32px;
+  --app-min-height: 560px;
+  --button-height: 52px;
+  --chip-height: 44px;
+  --stepper-size: 44px;
+  --size-button-width: 68px;
+  --size-button-height: 76px;
+  --inset-width: 168px;
+  --inset-height: 124px;
+  --summary-width: 1240px;
+  --demo-ticket-width: 390px;
+
+  /* Layers */
+  --z-map: 0;
+  --z-legend: 3;
+  --z-header: 4;
+  --z-panel: 5;
+  --z-toast: 6;
+  --z-suggestions: 7;
+  --z-dialog: 8;
+  --z-compare: 9;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-land: cubic-bezier(0.16, 1, 0.3, 1);
+  --time-panel: 380ms;
+  --time-suggestions: 340ms;
+  --time-actions: 350ms;
+  --time-sticky: 300ms;
+  --time-ticket: 950ms;
+  --time-button: 150ms;
+  --time-flash: 1500ms;
+}

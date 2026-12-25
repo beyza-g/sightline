@@ -1,0 +1,116 @@
+/* The app container and the two layouts of spec §1 "Breakpoints" (ADR-4). */
+body {
+  margin: 0;
+  background: var(--night);
+}
+
+/* The container that all cqw units and breakpoints measure. */
+.app {
+  container: app / inline-size;
+}
+
+.app-root {
+  display: flex;
+  flex-direction: column;
+  min-height: max(100vh, var(--app-min-height));
+  background: var(--night);
+  color: var(--white);
+  font-family: var(--font);
+  font-size: var(--size-base);
+  line-height: var(--leading);
+}
+
+.app-root *,
+.app-root *::before,
+.app-root *::after {
+  box-sizing: border-box;
+}
+
+.wide {
+  font-stretch: 125%;
+  letter-spacing: -0.03em;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.mob {
+  display: none;
+}
+
+/* ≤ 1180: the seat legend and the category list are hidden. */
+@container app (max-width: 1180px) {
+  .wide-only {
+    display: none;
+  }
+}
+
+/* ≤ 760: mobile. A container cannot restyle itself, so the values go on its child. */
+@container app (max-width: 760px) {
+  .app-root {
+    --size-event-name: 23.5cqw;
+    --size-timeline-hour: 21.5cqw;
+    --size-confirmation-title: 38px;
+    --size-summary-title: 29px;
+    --size-group-title: 31px;
+    --size-ticket-event: 25px;
+    --size-step-title: 27px;
+    --size-total: 23px;
+    --size-panel-title: 21px;
+    --size-answer: 21px;
+    --size-fact: 20px;
+    --size-lead: 17px;
+    --size-chip: 13.5px;
+    --size-small: 12.5px;
+    --size-ribbon: 10.6px;
+    --size-map-name: 12px;
+    --size-map-price: 10px;
+    --pad-event: 20px;
+    --pad-venue: 12px;
+    --pad-panel: 14px 16px 16px;
+    --pad-preview: 10px;
+    --pad-compare: 16px;
+    --pad-ticket: 18px;
+    --pad-answers: 72px 20px 130px;
+    --radius-sheet: 22px;
+    --radius-dialog: 24px;
+    --radius-map-label: 7px;
+    --inset-width: 104px;
+    --inset-height: 78px;
+    --demo-ticket-width: 320px;
+  }
+
+  .mob {
+    display: revert;
+  }
+
+  .dsk {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+.screen {
+  flex: 1;
+  padding: var(--pad-event);
+}
+
+.screen h1 {
+  font-size: var(--size-section);
+  font-weight: 800;
+  line-height: 1;
+}
+
+.screen a {
+  color: var(--white);
+}

@@ -1,12 +1,30 @@
-import { describe, it, expect } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia } from 'pinia'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createMemoryHistory } from 'vue-router'
 
-import { mount } from '@vue/test-utils'
 import App from '../App.vue'
-import router from '../router'
+import { RIBBON } from '../copy'
+import { createAppRouter } from '../router'
+
+beforeEach(() => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  )
+})
+afterEach(() => vi.unstubAllGlobals())
 
 describe('App', () => {
-  it('mounts renders properly', () => {
-    const wrapper = mount(App, { global: { plugins: [router] } })
-    expect(wrapper.text()).toContain('You did it!')
+  it.each(['/', '/mekan'])('shows the ribbon on %s', async (path) => {
+    const router = createAppRouter(createMemoryHistory())
+    await router.push(path)
+    const wrapper = mount(App, { global: { plugins: [createPinia(), router] } })
+    await flushPromises()
+    expect(wrapper.text()).toContain(RIBBON)
+    expect(wrapper.find('h1').exists()).toBe(true)
   })
 })

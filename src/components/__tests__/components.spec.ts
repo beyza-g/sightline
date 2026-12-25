@@ -1,0 +1,121 @@
+import { mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { defineComponent, nextTick, ref, useTemplateRef } from 'vue'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { useEngine } from '@/composables/useEngine'
+import { useFocusTrap } from '@/composables/useFocusTrap'
+import AppButton from '../AppButton.vue'
+import PlanInset from '../PlanInset.vue'
+import RatingChip from '../RatingChip.vue'
+import SeatViewCanvas from '../SeatViewCanvas.vue'
+import ViewChips from '../ViewChips.vue'
+
+const frames = new Set<number>()
+let nextId = 0
+
+beforeEach(() => {
+  setActivePinia(createPinia())
+  frames.clear()
+  vi.stubGlobal('requestAnimationFrame', () => {
+    frames.add(++nextId)
+    return nextId
+  })
+  vi.stubGlobal('cancelAnimationFrame', (id: number) => frames.delete(id))
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  )
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+})
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+describe('shared components', () => {
+  it('AppButton is a plain button, primary by default', () => {
+    const button = mount(AppButton, { slots: { default: 'Yerini seç' } }).get('button')
+    expect(button.attributes('type')).toBe('button')
+    expect(button.classes()).toContain('primary')
+  })
+
+  it.each([
+    ['Mükemmel', 3],
+    ['İyi', 2],
+    ['Kısıtlı', 1],
+  ] as const)('RatingChip %s fills %i bars', (rating, bars) => {
+    const wrapper = mount(RatingChip, { props: { rating } })
+    expect(wrapper.text()).toBe(`${rating} görüş`)
+    expect(wrapper.findAll('i.on')).toHaveLength(bars)
+  })
+
+  it('ViewChips marks the warning and the changed chip', () => {
+    const wrapper = mount(ViewChips, {
+      props: {
+        chips: [
+          { key: 'distance', text: 'Orta mesafe' },
+          { key: 'sight', text: 'Kule sahneyi kesiyor', warn: true },
+        ],
+        changed: ['distance'],
+      },
+    })
+    const [distance, sight] = wrapper.findAll('li')
+    expect(distance!.classes()).toEqual(['changed'])
+    expect(sight!.classes()).toEqual(['warn'])
+  })
+
+  it('SeatViewCanvas and PlanInset leave no frame behind', async () => {
+    const engine = useEngine()
+    const from = engine.standingGroup(2, 0, 5)
+    const to = engine.standingGroup(2, 1.4, 5)
+    const view = mount(SeatViewCanvas, { props: { place: from, label: 'Ayakta' } })
+    const plan = mount(PlanInset, { props: { place: from } })
+    expect(view.attributes('aria-label')).toBe('Ayakta')
+    await view.setProps({ place: to })
+    await plan.setProps({ place: to })
+    expect(frames.size).toBeGreaterThan(0)
+    view.unmount()
+    plan.unmount()
+    expect(frames.size).toBe(0)
+  })
+})
+
+describe('useFocusTrap', () => {
+  const Dialog = defineComponent({
+    setup() {
+      const open = ref(false)
+      useFocusTrap(useTemplateRef('box'))
+      return { open }
+    },
+    template: `
+      <button id="opener" @click="open = true">aç</button>
+      <div v-if="open" ref="box" tabindex="-1">
+        <button id="first">1</button><button id="last">2</button>
+      </div>`,
+  })
+
+  const tab = (shiftKey = false) =>
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey, cancelable: true }))
+  const focused = () => document.activeElement?.id
+
+  it('moves the focus in, keeps Tab inside and gives it back', async () => {
+    const wrapper = mount(Dialog, { attachTo: document.body })
+    const opener = wrapper.get<HTMLButtonElement>('#opener')
+    opener.element.focus()
+    await opener.trigger('click')
+    await nextTick()
+    expect(focused()).toBe('first')
+    tab(true)
+    expect(focused()).toBe('last')
+    tab()
+    expect(focused()).toBe('first')
+    ;(wrapper.vm as unknown as { open: boolean }).open = false
+    await nextTick()
+    expect(focused()).toBe('opener')
+    wrapper.unmount()
+  })
+})

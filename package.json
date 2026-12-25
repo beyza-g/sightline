@@ -15,16 +15,20 @@
     "lint": "run-s \"lint:*\"",
     "lint:oxlint": "oxlint . --fix",
     "lint:eslint": "eslint . --fix --cache",
-    "format": "prettier --write --experimental-cli src/"
+    "format": "prettier --write --experimental-cli src/",
+    "check:lint": "oxlint . && eslint .",
+    "check:size": "node scripts/check-bundle-size.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/archivo": "^6.0.0",
     "gsap": "^3.15.1",
     "pinia": "^4.1.0",
     "vue": "^3.5.47",
     "vue-router": "^5.6.1"
   },
   "devDependencies": {
-    "@fontsource-variable/archivo": "^6.0.0",
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
     "@playwright/test": "^1.65.2",
     "@tsconfig/node26": "^26.0.2",
     "@types/jsdom": "^30.0.0",

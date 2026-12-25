@@ -12,11 +12,9 @@ import {
   type Seat,
   type VenueGeometry,
 } from '@/engine'
-import { loadArchivo } from './archivo'
 
 const engine = markRaw(createVenueEngine(geometry as unknown as VenueGeometry))
 engine.loadImages(venueImageUrls)
-void loadArchivo().then(() => map?.redraw())
 
 const canvas = useTemplateRef('canvas')
 const panel = useTemplateRef('panel')

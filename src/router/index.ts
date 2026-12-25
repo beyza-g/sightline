@@ -1,13 +1,49 @@
-import { createRouter, createWebHistory } from 'vue-router'
+import { createRouter, createWebHistory, type RouteRecordRaw, type RouterHistory } from 'vue-router'
 
-const router = createRouter({
-  history: createWebHistory(import.meta.env.BASE_URL),
-  routes: import.meta.env.DEV
+declare module 'vue-router' {
+  interface RouteMeta {
+    /** The spec §3 "step": the route is its only source. */
+    step?: 'event' | 'venue' | 'sum' | 'done'
+    /** Opening it without a selection redirects to /mekan. */
+    needsSelection?: boolean
+    /** Without the app frame (development pages). */
+    bare?: boolean
+  }
+}
+
+export const routes: RouteRecordRaw[] = [
+  { path: '/', component: () => import('@/views/EventView.vue'), meta: { step: 'event' } },
+  { path: '/mekan', component: () => import('@/views/VenueView.vue'), meta: { step: 'venue' } },
+  {
+    path: '/ozet',
+    component: () => import('@/views/SummaryView.vue'),
+    meta: { step: 'sum', needsSelection: true },
+  },
+  {
+    path: '/onay',
+    component: () => import('@/views/ConfirmationView.vue'),
+    meta: { step: 'done', needsSelection: true },
+  },
+  ...(import.meta.env.DEV
     ? [
-        { path: '/dev/view', component: () => import('@/dev/DevView.vue') },
-        { path: '/dev/map', component: () => import('@/dev/DevMap.vue') },
+        { path: '/dev/view', component: () => import('@/dev/DevView.vue'), meta: { bare: true } },
+        { path: '/dev/map', component: () => import('@/dev/DevMap.vue'), meta: { bare: true } },
       ]
-    : [],
-})
+    : []),
+  { path: '/:unknown(.*)*', redirect: '/' },
+]
 
-export default router
+export function createAppRouter(history: RouterHistory) {
+  const router = createRouter({ history, routes })
+
+  // The store brings the engine with it, so it is imported only when a route needs it.
+  router.beforeEach(async (to) => {
+    if (!to.meta.needsSelection) return true
+    const { useFlowStore } = await import('@/stores/flow')
+    return useFlowStore().selection ? true : '/mekan'
+  })
+
+  return router
+}
+
+export default createAppRouter(createWebHistory(import.meta.env.BASE_URL))
