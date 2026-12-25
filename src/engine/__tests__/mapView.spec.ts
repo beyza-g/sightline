@@ -352,6 +352,49 @@ describe('wheel input', () => {
   })
 })
 
+describe("Safari's trackpad pinch", () => {
+  const gesture = (canvas: HTMLCanvasElement, type: string, scale: number, [x, y]: MapPoint) => {
+    const event = Object.assign(new MouseEvent(type, { clientX: x, clientY: y, cancelable: true }), {
+      scale,
+    })
+    canvas.dispatchEvent(event)
+    return event
+  }
+
+  it('zooms around the pointer and keeps the page from zooming', () => {
+    const { canvas, map } = open({ sectionId: 'D' })
+    const before = map.camera!
+    const at = (c: typeof before) => c.x + (850 - WIDTH / 2) / c.scale
+    const events = [
+      gesture(canvas, 'gesturestart', 1, [850, 450]),
+      gesture(canvas, 'gesturechange', 1.1, [850, 450]),
+      gesture(canvas, 'gesturechange', 1.2, [850, 450]),
+      gesture(canvas, 'gestureend', 1.2, [850, 450]),
+    ]
+    expect(map.camera!.scale).toBeCloseTo(before.scale * 1.2)
+    expect(at(map.camera!)).toBeCloseTo(at(before))
+    expect(events.every((e) => e.defaultPrevented)).toBe(true)
+  })
+
+  it('opens a section once per gesture', () => {
+    const { canvas, handlers, pointOfSeat } = open()
+    const point = pointOfSeat('D7-4')
+    gesture(canvas, 'gesturestart', 1, point)
+    for (const scale of [1.1, 1.3, 1.6]) gesture(canvas, 'gesturechange', scale, point)
+    expect(handlers.section.mock.calls).toEqual([['D']])
+  })
+
+  it('is left to the pointers while fingers are on the screen, as on iOS', () => {
+    const { canvas, map, pointer } = open({ sectionId: 'D' })
+    const { scale } = map.camera!
+    pointer('pointerdown', [800, 450], { pointerId: 1, pointerType: 'touch' })
+    pointer('pointerdown', [900, 450], { pointerId: 2, pointerType: 'touch' })
+    gesture(canvas, 'gesturestart', 1, [850, 450])
+    gesture(canvas, 'gesturechange', 2, [850, 450])
+    expect(map.camera!.scale).toBe(scale)
+  })
+})
+
 describe('sold-out section B', () => {
   it('is entered by click, wheel and pinch alike', () => {
     const { canvas, handlers, pointer, pointOfSeat } = open()

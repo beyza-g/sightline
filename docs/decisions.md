@@ -56,7 +56,7 @@ Short ADRs for the Sightline build. Status is "Accepted" unless noted. Reference
 - Two fingers pinch: around the fingers inside a section, and to open or close one. A trackpad pinch (wheel with Ctrl) zooms faster than a scroll.
 - A drag captures the pointer, so it continues over the panel. Only the main mouse button counts. A swipe on the overview is not a click.
 
-**Consequences.** Unit tests in `mapView.spec.ts` cover these rules, because the oracle cannot. Safari reports a trackpad pinch through its own gesture events, which are not handled; scrolling with two fingers works there.
+**Consequences.** Unit tests in `mapView.spec.ts` cover these rules, because the oracle cannot. Safari on a Mac reports a trackpad pinch through its own `gesturestart` and `gesturechange` events. The map handles them with the same rules, and ignores them while a finger is down, because iOS sends them along with its pointer events.
 
 ## ADR-8: Archivo is self-hosted
 
