@@ -8,13 +8,15 @@ import { RIBBON } from '../copy'
 import { createAppRouter } from '../router'
 
 beforeEach(() => {
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      observe() {}
-      disconnect() {}
-    },
-  )
+  for (const name of ['ResizeObserver', 'IntersectionObserver']) {
+    vi.stubGlobal(
+      name,
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    )
+  }
 })
 afterEach(() => vi.unstubAllGlobals())
 

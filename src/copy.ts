@@ -3,6 +3,84 @@ import type { Group, Seat, SeatState } from '@/engine'
 
 export const RIBBON = 'Bağımsız tasarım konsepti · Biletix ile bağlantılı değildir · Demo veriler'
 
+export const event = {
+  wordmark: 'biletix',
+  tag: 'Konsept',
+  liveIn: 'Live in İstanbul',
+  name: ['NOVA', 'ECHO'],
+  photo: 'Gece, açık havada mavi ışıklar içindeki sahne ve önünde oturan kalabalık',
+  facts: [
+    ['12 Haziran 2027, Cumartesi', 'Yamaç Açıkhava, İstanbul'],
+    ["21.15'te sahnede", "Kapılar 19.00'da açılır"],
+  ],
+  pickSeat: 'Yerini seç',
+  /** new, the heading of the timeline for screen readers */
+  timelineTitle: 'Gecenin akışı',
+  timeline: [
+    {
+      hour: '19.00',
+      title: 'Kapılar açılır',
+      text: 'Hava hâlâ aydınlık. Yerini bul, vadiye karşı otur, acele etme.',
+      photo: 'Gün batımında boş taş amfitiyatro',
+    },
+    {
+      hour: '20.00',
+      title: 'Ön grup çıkar',
+      text: "Güneş inerken ilk şarkılar. Geç kalırsan NOVA ECHO'yu kaçırmazsın.",
+      photo: 'Akşamüstü amfitiyatroda gitar çalan ön grup sanatçısı, arkadan',
+    },
+    {
+      hour: '21.15',
+      title: 'NOVA ECHO sahnede',
+      text: 'Işıklar söner, ekranlar açılır. Bu saatte yerinde ol.',
+      photo: 'Mavi sis içinde sahnedeki grubun silueti ve ayaktaki kalabalık',
+    },
+    {
+      hour: '~23.00',
+      title: 'Gece biter',
+      text: 'Bitiş saati yaklaşıktır. Dönüş servisleri çıkışta bekler.',
+      photo: 'Gecenin sonunda ellerini kaldırmış kalabalık ve uzakta parlayan sahne',
+    },
+  ],
+  previewTitle: 'Almadan önce, koltuğundan bak.',
+  previewCaptions: [
+    'En üst sıra: bütün sahne, uzaktan',
+    'Orta tribün: karşıdan ve net',
+    'Ayakta: sahnenin dibinde, kalabalığın içinde',
+  ],
+  previewCanvas: 'Kaydırdıkça en arka sıradan sahne önüne yaklaşan görünüm',
+  answersTitle: 'Gitmeden bilmen gerekenler',
+  answers: [
+    {
+      question: 'Oturacak mıyım, ayakta mı?',
+      answer: 'İkisi de var. Tribünler numaralı, sahne önü ayakta.',
+      detail: 'Ayakta alanda yer numarası yoktur; erken gelen öne geçer.',
+    },
+    {
+      question: 'Yaş sınırı',
+      answer: '7 yaş altı alınmaz. 16 yaş altı bir yetişkinle girer.',
+      detail: 'Demo etkinlik kuralıdır.',
+    },
+    {
+      question: 'Nasıl giderim?',
+      answer: 'Metrodan ring servisle 12 dakika.',
+      detail: "Servisler 18.00'den itibaren 10 dakikada bir. Otopark sınırlı.",
+    },
+    {
+      question: 'Son dönüş',
+      answer: 'Son servis 23.45, son metro 00.20.',
+      detail: 'Konser biterken çıkarsan ikisine de rahat yetişirsin.',
+    },
+  ],
+  bar: {
+    date: '12 Haziran',
+    dateRest: ', Cumartesi 21.15',
+    /** The cheapest seats. Written out, because the event page does not load the engine for them. */
+    from: "1.450 ₺'den",
+    restrictedFrom: "Kısıtlı görüş 1.150 ₺'den",
+  },
+}
+
 export const toast = {
   noFit: (size: number, place: string) =>
     `Burada ${size} koltuk yan yana kalmadı. En yakını: ${place}.`,

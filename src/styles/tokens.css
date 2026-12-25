@@ -148,6 +148,7 @@
   --z-suggestions: 7;
   --z-dialog: 8;
   --z-compare: 9;
+  --z-ribbon: 10;
 
   /* Motion */
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -159,4 +160,5 @@
   --time-ticket: 950ms;
   --time-button: 150ms;
   --time-flash: 1500ms;
+  --time-page: 420ms;
 }

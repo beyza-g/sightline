@@ -1,11 +1,19 @@
 <script setup lang="ts">
-withDefaults(defineProps<{ variant?: 'primary' | 'white' | 'outline' | 'glass' }>(), {
-  variant: 'primary',
-})
+import { RouterLink } from 'vue-router'
+
+withDefaults(
+  defineProps<{
+    variant?: 'primary' | 'white' | 'outline' | 'glass'
+    /** Makes it a link to a route that looks like a button. */
+    to?: string
+  }>(),
+  { variant: 'primary' },
+)
 </script>
 
 <template>
-  <button type="button" class="button" :class="variant">
+  <RouterLink v-if="to" :to="to" class="button link" :class="variant"><slot /></RouterLink>
+  <button v-else type="button" class="button" :class="variant">
     <slot />
   </button>
 </template>
@@ -22,6 +30,12 @@ withDefaults(defineProps<{ variant?: 'primary' | 'white' | 'outline' | 'glass' }
     background-color var(--time-button) ease,
     border-color var(--time-button) ease,
     transform var(--time-button) ease;
+}
+.link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
 }
 .button:active:not(:disabled) {
   transform: scale(0.98);
