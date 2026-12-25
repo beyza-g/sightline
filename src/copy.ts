@@ -106,7 +106,8 @@ export const toast = {
 
 export const venue = {
   title: 'Mekân',
-  back: 'Etkinliğe dön',
+  /** Starts with the words on the link (new), so that speech input finds it by them. */
+  back: 'NOVA ECHO, etkinliğe dön',
   breadcrumb: 'Konum',
   size: 'Kişi sayısı',
   less: 'Bir kişi azalt',

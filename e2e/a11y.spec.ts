@@ -1,0 +1,84 @@
+// axe on every route and its states, docs/plan.md, session 8: nothing serious or critical.
+import AxeBuilder from '@axe-core/playwright'
+import { expect, test, type Page } from '@playwright/test'
+
+const SIZES = { desktop: { width: 1440, height: 900 }, mobile: { width: 390, height: 844 } }
+
+async function check(page: Page, state: string) {
+  const { violations } = await new AxeBuilder({ page }).analyze()
+  const found = violations
+    .filter((v) => v.impact === 'serious' || v.impact === 'critical')
+    .map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)
+  expect.soft(found, state).toEqual([])
+}
+
+/** Past the slide-ins and the camera moves, so that colours are the final ones. */
+const settle = (page: Page) => page.waitForTimeout(900) // eslint-disable-line playwright/no-wait-for-timeout
+
+for (const [name, viewport] of Object.entries(SIZES)) {
+  test.describe(name, () => {
+    test.use({ viewport })
+
+    for (const motion of ['no-preference', 'reduce'] as const) {
+      test(`event page, motion: ${motion}`, async ({ page }) => {
+        await page.emulateMedia({ reducedMotion: motion })
+        await page.goto('/')
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText('NOVA ECHO')
+        await settle(page)
+        await check(page, 'top')
+        for (const part of [0.25, 0.5, 0.75, 1]) {
+          await page.evaluate(
+            (p) => window.scrollTo(0, p * (document.body.scrollHeight - window.innerHeight)),
+            part,
+          )
+          await settle(page)
+          await check(page, `scrolled ${part}`)
+        }
+      })
+    }
+
+    test('venue, summary and confirmation', async ({ page }) => {
+      await page.goto('/mekan')
+      await expect(page.getByRole('dialog')).toBeVisible()
+      await check(page, 'size dialog')
+
+      await page.getByRole('button', { name: '3 kişi', exact: true }).click()
+      await settle(page)
+      await check(page, 'overview')
+
+      const list = page.getByRole('navigation', { name: 'Bölümler' })
+      await list.getByRole('button', { name: /^B Blok/ }).press('Enter')
+      await settle(page)
+      await check(page, 'sold-out section with a toast')
+
+      await list.getByRole('button', { name: /^D Blok/ }).press('Enter')
+      await settle(page)
+      await check(page, 'open section')
+
+      await page.keyboard.press('Escape')
+      await page.getByRole('button', { name: 'Bana öner' }).click()
+      await settle(page)
+      await check(page, 'suggestions')
+
+      await page.getByRole('button', { name: /^En iyi görüş/ }).click()
+      await settle(page)
+      await page.getByRole('button', { name: 'Detaylar' }).click()
+      await check(page, 'seat panel')
+
+      await page.getByRole('button', { name: 'Karşılaştır' }).click()
+      await settle(page)
+      await check(page, 'compare')
+
+      await page.keyboard.press('Escape')
+      await page.getByRole('button', { name: 'Bu 3 yerle devam et' }).click()
+      await expect(page).toHaveURL('/ozet')
+      await settle(page)
+      await check(page, '/ozet')
+
+      await page.getByRole('button', { name: 'Demoyu tamamla' }).click()
+      await expect(page).toHaveURL('/onay')
+      await page.waitForTimeout(1200) // eslint-disable-line playwright/no-wait-for-timeout
+      await check(page, '/onay')
+    })
+  })
+}
