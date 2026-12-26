@@ -152,7 +152,7 @@ Short ADRs for the Sightline build. Status is "Accepted" unless noted. Reference
 | Panel, suggestions, plan cone, chip | 340–1500 ms  | Unchanged: not in the spec                       |
 
 The canvas cameras keep the engine's own tweens (ADR-5), with these curves and times. Every new motion has a reduced-motion path.
-**Consequences.** Applied in session 3. The e2e `glide()` helpers wait 1,000 ms. The panel that opens for a chosen group changes the map's insets; during a fly-in that belongs to the fly-in.
+**Consequences.** Applied in session 3. A seat view that gets a new place during a move goes on with `power2.out`, so quick steps do not stop and start. The e2e `glide()` helpers wait 1,000 ms. The panel that opens for a chosen group changes the map's insets; during a fly-in that belongs to the fly-in.
 
 ## ADR-18: Pixel parity with the prototype is retired
 

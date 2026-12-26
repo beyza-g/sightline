@@ -522,3 +522,38 @@ for (const width of [390, 320]) {
     })
   })
 }
+
+test.describe('quick taps on a phone', () => {
+  test.use({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    // Firefox has no isMobile.
+    isMobile: async ({ browserName }, use) => use(browserName !== 'firefox'),
+  })
+
+  test('three quick taps move exactly three seats, without zooming the page', async ({ page }) => {
+    await openVenue(page, 1) // row 7 has no third step for a group of three
+    await page.getByRole('button', { name: /^D Blok/ }).press('Enter')
+    await expect(focused(page)).toHaveRole('gridcell')
+    await page.keyboard.press('Home')
+    const row = Number(/Sıra (\d+)/.exec((await focused(page).getAttribute('aria-label'))!)![1])
+    for (let i = row; i < 7; i++) await page.keyboard.press('ArrowDown')
+    for (let i = 1; i < 3; i++) await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('Enter')
+    await expect(title(page)).toHaveText('D Blok, sıra 7, koltuk 3')
+
+    const right = panel(page).getByRole('button', { name: 'Yan koltuk, sağa' })
+    await expect(right).toHaveCSS('touch-action', 'manipulation')
+    await glide(page) // the sheet has slid in
+    // Fixed points, as a thumb taps: a button that moved between taps would be missed.
+    const box = (await right.boundingBox())!
+    for (let i = 0; i < 3; i++) {
+      await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2)
+    }
+
+    await expect(title(page)).toHaveText('D Blok, sıra 7, koltuk 6')
+    await glide(page)
+    await expect(title(page)).toHaveText('D Blok, sıra 7, koltuk 6')
+    expect(await page.evaluate(() => window.visualViewport!.scale)).toBe(1)
+  })
+})

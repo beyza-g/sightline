@@ -28,6 +28,22 @@ body {
   box-sizing: border-box;
 }
 
+/* No double-tap zoom on quick taps. Panning and pinch zoom stay. */
+.app-root
+  :where(
+    button,
+    a,
+    [role='button'],
+    [role='dialog'],
+    .panel,
+    .preview,
+    .steps,
+    .stepper,
+    .actions
+  ) {
+  touch-action: manipulation;
+}
+
 .wide {
   font-stretch: 125%;
   letter-spacing: -0.03em;
