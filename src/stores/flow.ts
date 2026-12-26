@@ -16,6 +16,16 @@ export interface Message {
   section?: Section
 }
 
+/** What is kept for a reload (keepFlow.ts). Places are ids and points: engine objects are cyclic. */
+export interface FlowSnapshot {
+  size: number
+  asked: boolean
+  sectionId: string | null
+  lines: boolean
+  /** The first seat of the group, or the point in the standing area. */
+  place: { seat: string } | { x: number; y: number } | null
+}
+
 export const MIN_SIZE = 1
 export const MAX_SIZE = 8
 export const DEFAULT_SIZE = 2
@@ -172,6 +182,39 @@ export const useFlowStore = defineStore('flow', () => {
     changed.value = []
   }
 
+  function snapshot(): FlowSnapshot {
+    const group = selection.value
+    return {
+      size: size.value,
+      asked: asked.value,
+      sectionId: sectionId.value,
+      lines: lines.value,
+      place: group && (group.pit ? { x: group.x, y: group.y } : { seat: group.seats[0]!.id }),
+    }
+  }
+
+  /** Takes over only what still exists: an unknown section or a taken seat is left out. */
+  function restore(saved: FlowSnapshot) {
+    const { allSeats, groupAt, sectionsById, standingGroup } = useEngine()
+    if (!saved.asked || !(saved.size >= MIN_SIZE && saved.size <= MAX_SIZE)) return
+    size.value = Math.round(saved.size)
+    asked.value = true
+    lines.value = !!saved.lines
+    const id = saved.sectionId
+    sectionId.value = id === 'P' || (id && sectionsById[id]) ? id : null
+
+    const { place } = saved
+    if (!place) return
+    if ('seat' in place) {
+      const first = allSeats.find((seat) => seat.id === place.seat)
+      const group =
+        first && groupAt(first.sectionRef, first.rowIndex, first.index, size.value, true)
+      selection.value = group ? markRaw(group) : null
+    } else if (Number.isFinite(place.x) && Number.isFinite(place.y)) {
+      selection.value = markRaw(standingGroup(size.value, place.x, place.y))
+    }
+  }
+
   return {
     size,
     asked,
@@ -193,5 +236,7 @@ export const useFlowStore = defineStore('flow', () => {
     openSection,
     closeLayer,
     reset,
+    snapshot,
+    restore,
   }
 })
