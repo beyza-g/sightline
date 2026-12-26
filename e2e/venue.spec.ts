@@ -37,6 +37,17 @@ async function openD(page: Page) {
 test.describe('desktop', () => {
   test.use({ viewport: DESKTOP })
 
+  test('"Tüm mekân" is off on the overview, and on in a section', async ({ page }) => {
+    await openVenue(page)
+    const overview = page.getByRole('button', { name: 'Tüm mekân' })
+    await expect(overview).toHaveAttribute('aria-disabled', 'true')
+    await openD(page)
+    await expect(overview).toHaveAttribute('aria-disabled', 'false')
+    await overview.click()
+    await expect(crumbs(page)).toHaveText('Mekân')
+    await expect(overview).toHaveAttribute('aria-disabled', 'true')
+  })
+
   test('three people on D7-4', async ({ page }) => {
     await openVenue(page)
     await openD(page)
@@ -451,6 +462,20 @@ for (const width of [390, 320]) {
   test.describe(`sheets, ${width} px`, () => {
     test.use({ viewport: { width, height: 844 }, hasTouch: true })
 
+    test('an open section explains its seat symbols, above the actions', async ({ page }) => {
+      await openVenue(page)
+      const legend = page.locator('.legend')
+      await expect(legend).toHaveCount(0)
+      await page.getByRole('button', { name: /^D Blok/ }).press('Enter')
+      await expect(legend.getByText('Kısıtlı görüş')).toBeVisible()
+      await expect(legend.getByText('Tekerlekli sandalye')).toBeVisible()
+      const box = (await legend.boundingBox())!
+      expect(box.x + box.width).toBeLessThanOrEqual(width)
+      expect(await legend.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0)
+      const actions = (await page.getByRole('button', { name: 'Tüm mekân' }).boundingBox())!
+      expect(box.y + box.height).toBeLessThanOrEqual(actions.y)
+    })
+
     test('the panel and the suggestions are bottom sheets without overflow', async ({ page }) => {
       await openVenue(page)
       await page.getByRole('button', { name: 'Bana öner' }).click()
@@ -469,6 +494,31 @@ for (const width of [390, 320]) {
       // The actions sit above the sheet.
       const actions = (await page.getByRole('button', { name: 'Tüm mekân' }).boundingBox())!
       expect(actions.y + actions.height).toBeLessThanOrEqual(box.y)
+    })
+
+    test('compare shows every part of a place, one under the other', async ({ page }) => {
+      await openVenue(page)
+      await page.getByRole('button', { name: 'Bana öner' }).click()
+      await sheet(page).getByRole('button', { name: 'Karşılaştır' }).click()
+      const columns = compare(page).locator('.column')
+      await expect(columns).toHaveCount(3)
+      for (const column of await columns.all()) {
+        const boxes = await column.evaluate((e) =>
+          [...e.children].map((child) => {
+            const { top, bottom } = child.getBoundingClientRect()
+            return { top, bottom }
+          }),
+        )
+        expect(boxes).toHaveLength(5)
+        for (let i = 1; i < boxes.length; i++) {
+          expect(boxes[i]!.top).toBeGreaterThanOrEqual(boxes[i - 1]!.bottom)
+        }
+      }
+      await columns
+        .nth(1)
+        .getByRole('button', { name: /^Bunu seç/ })
+        .click()
+      await expect(title(page)).toHaveText('H Blok, sıra 11, koltuk 11–13')
     })
   })
 }

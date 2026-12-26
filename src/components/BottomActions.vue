@@ -14,11 +14,18 @@ defineExpose({ suggestButton: () => root.value?.querySelector<HTMLElement>('[ari
 
 <template>
   <div ref="root" class="actions" :class="{ over: flow.sectionId && flow.selection }">
-    <AppButton variant="white" class="action" @click="$emit('overview')">
+    <!-- On the overview "Tüm mekân" leads nowhere, so the bright button is "Bana öner". aria-disabled
+         and not disabled: the button keeps the focus when it brings the overview back. -->
+    <AppButton
+      :variant="flow.sectionId ? 'white' : 'glass'"
+      class="action"
+      :aria-disabled="!flow.sectionId"
+      @click="$emit('overview')"
+    >
       {{ venue.overview }}
     </AppButton>
     <AppButton
-      variant="glass"
+      :variant="flow.sectionId ? 'glass' : 'white'"
       class="action"
       aria-haspopup="dialog"
       :aria-expanded="flow.suggestions"
@@ -43,6 +50,11 @@ defineExpose({ suggestButton: () => root.value?.querySelector<HTMLElement>('[ari
   padding: 0 26px;
   border-radius: var(--radius-button);
   font-weight: 400;
+}
+.actions .action[aria-disabled='true'] {
+  background: var(--glass);
+  color: var(--step-off-text);
+  cursor: default;
 }
 @container app (max-width: 760px) {
   .actions {

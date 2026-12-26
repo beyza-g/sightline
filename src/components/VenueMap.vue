@@ -37,7 +37,9 @@ const standing = computed(() =>
 // the right on desktop, at the bottom on mobile.
 const insets = computed<MapInsets>(() => {
   const side = ui.isMobile ? 6 : 0
-  const bottom = flow.sectionId ? 90 : ui.isMobile ? 204 : 20
+  // Phones: the seat legend is above the actions, but not in the standing area.
+  const open = ui.isMobile && flow.sectionId !== 'P' ? 164 : 90
+  const bottom = flow.sectionId ? open : ui.isMobile ? 204 : 20
   const { panel } = props
   if (panel && ui.isMobile) return { left: side, right: side, top: 64, bottom: panel.height + 40 }
   return { left: side, right: side + (panel?.width ?? 0), top: 64, bottom }

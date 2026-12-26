@@ -103,9 +103,7 @@ ul {
   ul {
     grid-template-rows: none;
     grid-template-columns: minmax(0, 1fr);
-  }
-  ul > * + * {
-    margin-top: var(--space-28);
+    row-gap: var(--space-28);
   }
 }
 </style>

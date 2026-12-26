@@ -100,6 +100,24 @@ test.describe('desktop', () => {
       .toBeLessThanOrEqual(MAP.width * MAP.height * 0.0005)
   })
 
+  test('a reload keeps the choice, and "Baştan başla" clears it', async ({ page }) => {
+    await selectD7(page)
+    await page.reload()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(panel(page).getByRole('heading')).toHaveText('D Blok, sıra 7, koltuk 3–5')
+    await proceed(page)
+    await expect(page).toHaveURL('/ozet')
+    await page.reload()
+    await expect(page).toHaveURL('/ozet')
+    await expect(page.getByRole('article')).toContainText('D Blok, sıra 7, koltuk 3–5')
+
+    await page.getByRole('button', { name: 'Demoyu tamamla' }).click()
+    await page.getByRole('button', { name: 'Baştan başla' }).click()
+    await expect(page).toHaveURL('/')
+    await page.goto('/mekan')
+    await expect(page.getByRole('dialog', { name: 'Kaç kişisiniz?' })).toBeVisible()
+  })
+
   test('with reduced motion the ticket is there at once', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await selectD7(page)

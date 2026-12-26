@@ -5,7 +5,7 @@ import { seatState } from '@/copy'
 <template>
   <ul class="legend">
     <li><i class="free"></i>{{ seatState.available }}</li>
-    <li><i class="group"></i>{{ seatState.selected }}</li>
+    <li class="wide-item"><i class="group"></i>{{ seatState.selected }}</li>
     <li><i class="sold"></i>{{ seatState.sold }}</li>
     <li><i class="restricted"></i>{{ seatState.restricted }}</li>
     <li>
@@ -40,11 +40,6 @@ import { seatState } from '@/copy'
   list-style: none;
   pointer-events: none;
 }
-@container app (max-width: 1180px) {
-  .legend {
-    display: none;
-  }
-}
 li {
   display: flex;
   align-items: center;
@@ -74,5 +69,27 @@ i {
 .restricted {
   border: 1.5px solid var(--white);
   background: linear-gradient(90deg, var(--white) 50%, transparent 50%);
+}
+/* No room next to the actions between the two layouts (spec §1). Phones show it above them, like
+   the map key; without the group, which is not on the map while the legend is. */
+@container app (min-width: 761px) and (max-width: 1180px) {
+  .legend {
+    display: none;
+  }
+}
+@container app (max-width: 760px) {
+  .legend {
+    left: var(--pad-venue);
+    bottom: calc(84px + env(safe-area-inset-bottom));
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-8) 0;
+    height: auto;
+    padding: var(--space-12) var(--space-16);
+    font-size: 14px;
+  }
+  .wide-item {
+    display: none;
+  }
 }
 </style>
