@@ -3,6 +3,7 @@
 import { useTemplateRef } from 'vue'
 
 import { useFocusTrap } from '@/composables/useFocusTrap'
+import { useSlideIn } from '@/composables/useSlideIn'
 import { compare as copy } from '@/copy'
 import type { Group } from '@/engine'
 import { useFlowStore } from '@/stores/flow'
@@ -13,7 +14,11 @@ defineProps<{ groups: Group[] }>()
 defineEmits<{ choose: [group: Group] }>()
 
 const flow = useFlowStore()
-useFocusTrap(useTemplateRef('overlay'))
+const overlay = useTemplateRef('overlay')
+useFocusTrap(overlay)
+// ADR-17: the screen in 550 ms and its cards in 350 ms, starting together.
+useSlideIn(overlay, () => ({ opacity: 0 }), 0.55, 'power2.out')
+useSlideIn(useTemplateRef('list'), () => ({ x: 48 }), 0.55, 'power2.out')
 </script>
 
 <template>
@@ -29,7 +34,7 @@ useFocusTrap(useTemplateRef('overlay'))
       <h2>{{ copy.title }}</h2>
       <AppButton variant="outline" @click="flow.compare = null">{{ copy.close }}</AppButton>
     </header>
-    <ul>
+    <ul ref="list">
       <CompareColumn
         v-for="(group, i) in groups"
         :key="group.key"

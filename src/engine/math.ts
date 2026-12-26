@@ -7,6 +7,10 @@ export const clamp = (v: number, min: number, max: number) => (v < min ? min : v
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t
 export const easeInOutCubic = (t: number) =>
   t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2
+// The curves of ADR-17, by GSAP's names: power2 is a cubic and power3 a quartic.
+export const easeInOutPower3 = (t: number) =>
+  t < 0.5 ? 8 * t * t * t * t : 1 - Math.pow(-2 * t + 2, 4) / 2
+export const easeOutPower2 = (t: number) => 1 - Math.pow(1 - t, 3)
 
 export const prefersReducedMotion = (): boolean => {
   try {

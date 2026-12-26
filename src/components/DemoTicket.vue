@@ -3,7 +3,7 @@
 import { computed, useTemplateRef } from 'vue'
 
 import { useEngine } from '@/composables/useEngine'
-import { LAND_EASE, useSlideIn } from '@/composables/useSlideIn'
+import { useSlideIn } from '@/composables/useSlideIn'
 import { confirmation as copy, panel, placeTitle } from '@/copy'
 import type { Group } from '@/engine'
 import SeatViewCanvas from './SeatViewCanvas.vue'
@@ -20,7 +20,7 @@ const previewLabel = computed(() => {
   ])
 })
 
-useSlideIn(root, () => ({ y: window.innerHeight * 0.7, rotation: 9 }), 0.95, LAND_EASE)
+useSlideIn(root, () => ({ y: window.innerHeight * 0.7, rotation: 9 }), 0.7, 'power3.out')
 </script>
 
 <template>

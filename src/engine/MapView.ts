@@ -1,6 +1,6 @@
 import { fitGroup, type Groups } from './groups'
 import type { Images } from './images'
-import { clamp, easeInOutCubic, lerp, prefersReducedMotion } from './math'
+import { clamp, easeInOutPower3, easeOutPower2, lerp, prefersReducedMotion } from './math'
 import type { Ghost, MapHits, MapInsets, MapRenderer, Project } from './render/map'
 import type { Group, Seat, SeatGroup, Section } from './types'
 import { PIT_BOUNDS, type Venue } from './venue'
@@ -32,7 +32,7 @@ export interface MapState {
   groupSize?: number
   /** The parts of the canvas covered by UI, so the camera centres on what is left. */
   insets?: MapInsets
-  /** Of the glide, in ms. Default 700; 0 = jump. */
+  /** Of the glide, in ms. Default: by what changed (MOTIONS); 0 = jump. */
   duration?: number
 }
 
@@ -47,6 +47,19 @@ const DRAG_START = 5 // px
 const WHEEL_PAUSE = 200 // ms without wheel events that end a wheel gesture
 const PINCH_OPEN = 1.15 // spread that opens a section on the overview
 const REVEAL_MARGIN = 40 // px between a keyboard seat and the edge of the free part
+
+interface Motion {
+  /** ms */
+  duration: number
+  ease: (t: number) => number
+}
+/** ADR-17. */
+const MOTIONS = {
+  section: { duration: 850, ease: easeInOutPower3 },
+  overview: { duration: 650, ease: easeInOutPower3 },
+  settle: { duration: 450, ease: easeOutPower2 },
+} satisfies Record<string, Motion>
+const SELECT_TIME = 180 // ms
 
 const NO_INSETS: MapInsets = { left: 0, right: 0, top: 0, bottom: 0 }
 const sameInsets = (a: MapInsets, b: MapInsets) =>
@@ -82,6 +95,9 @@ export function createMapView(
     private pixelRatio = 1
     private raf = 0
     private flying = false
+    private motion: Motion = MOTIONS.settle
+    /** When the selection appeared; it grows in with the first frames of its glide. */
+    private selectedAt = -Infinity
     private dead = false
 
     // Input. A press is one pointer that may become a drag; a pinch is two.
@@ -177,7 +193,7 @@ export function createMapView(
     }
 
     // Glide to the target. Scale is interpolated on a log curve, so the zoom feels even.
-    private fly(duration: number) {
+    private fly({ duration, ease }: Motion) {
       const to = this.target()
       this.stop()
       const from = this.cam
@@ -191,7 +207,7 @@ export function createMapView(
       const logTo = Math.log(to.scale)
       const frame = (now: number) => {
         const u = clamp((now - startTime) / duration, 0, 1)
-        const k = easeInOutCubic(u)
+        const k = ease(u)
         this.cam = {
           x: lerp(from.x, to.x, k),
           y: lerp(from.y, to.y, k),
@@ -221,11 +237,13 @@ export function createMapView(
     /** The only way in for state. */
     set(next: MapState) {
       if (this.dead) return
-      const { sectionId, selection, groupSize, insets, duration = 700 } = next
+      const { sectionId, selection, groupSize, insets, duration } = next
       const cameraChanged =
         (sectionId !== undefined && sectionId !== this.sectionId) ||
         (insets !== undefined && !sameInsets(insets, this.insets)) ||
         (selection !== undefined && selection?.key !== this.selection?.key)
+      const sectionChanged = sectionId !== undefined && sectionId !== this.sectionId
+      const selected = !!selection && selection.key !== this.selection?.key
       if (sectionId !== undefined) this.sectionId = sectionId
       if (selection !== undefined) this.selection = selection
       if (groupSize !== undefined) this.groupSize = groupSize
@@ -233,7 +251,12 @@ export function createMapView(
       this.ghost = null
       if (cameraChanged) {
         this.hoveredSection = null
-        this.fly(duration)
+        // A group chosen together with its section, or the panel that opens for it, is part of the
+        // fly-in and adds no camera move of its own.
+        if (sectionChanged) this.motion = this.sectionId ? MOTIONS.section : MOTIONS.overview
+        else if (selected || !this.flying) this.motion = MOTIONS.settle
+        if (selected) this.selectedAt = performance.now()
+        this.fly({ ...this.motion, duration: duration ?? this.motion.duration })
       } else {
         this.redraw()
       }
@@ -430,6 +453,9 @@ export function createMapView(
         sectionId: this.sectionId,
         hoveredSection: this.hoveredSection,
         selection: this.selection,
+        selectionIn: this.flying
+          ? easeOutPower2(clamp((performance.now() - this.selectedAt) / SELECT_TIME, 0, 1))
+          : 1,
         ghost: this.ghost,
         groupSize: this.groupSize,
       })

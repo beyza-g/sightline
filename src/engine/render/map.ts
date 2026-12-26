@@ -55,6 +55,8 @@ export interface MapFrame {
   sectionId: string | null
   hoveredSection: string | null
   selection: Group | null
+  /** 0 to 1 while a new selection grows in. */
+  selectionIn: number
   ghost: Ghost | null
   groupSize: number
 }
@@ -132,7 +134,7 @@ export function createMapRenderer({ geometry, scene, images, sprites }: MapDeps)
 
   return function drawMap(frame: MapFrame): MapHits {
     const { ctx, width, height, ratio, project, scale, zoom, insets } = frame
-    const { sectionId, hoveredSection, selection, ghost } = frame
+    const { sectionId, hoveredSection, selection, selectionIn, ghost } = frame
     const hits: MapHits = {
       pit: new Path2D(),
       floors: new Map(),
@@ -703,6 +705,20 @@ export function createMapRenderer({ geometry, scene, images, sprites }: MapDeps)
 
     function drawSelection() {
       if (!selection) return
+      ctx.save()
+      ctx.globalAlpha = selectionIn
+      if (selectionIn < 1) {
+        const [x, y] = project(selection.x, selection.y, selection.pit ? 0.1 : selection.z)
+        const size = 0.7 + 0.3 * selectionIn
+        ctx.translate(x, y)
+        ctx.scale(size, size)
+        ctx.translate(-x, -y)
+      }
+      drawSelected(selection)
+      ctx.restore()
+    }
+
+    function drawSelected(selection: Group) {
       if (selection.pit) {
         const [x, y, k] = project(selection.x, selection.y, 0.1)
         ctx.fillStyle = MAP.pitHalo

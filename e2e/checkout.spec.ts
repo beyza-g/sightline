@@ -17,8 +17,8 @@ function differing(a: Buffer, b: Buffer) {
 
 const panel = (page: Page) => page.getByRole('region', { name: 'Seçili yer' })
 const crumbs = (page: Page) => page.getByRole('navigation', { name: 'Konum' })
-/** The camera glides for 700 ms. */
-const glide = (page: Page) => page.waitForTimeout(850) // eslint-disable-line playwright/no-wait-for-timeout
+/** The camera glides for up to 850 ms. */
+const glide = (page: Page) => page.waitForTimeout(1000) // eslint-disable-line playwright/no-wait-for-timeout
 
 /** From the event page to three seats on D7. */
 async function selectD7(page: Page) {
