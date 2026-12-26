@@ -37,6 +37,7 @@ Short ADRs for the Sightline build. Status is "Accepted" unless noted. Reference
 
 **Context.** Exact logic parity requires keeping the prototype's oddities.
 **Decision.** Keep them as they are, and mark each in code with `// TECH-DEBT(ADR-6): …`. Known items:
+
 - `DEG = 57.3`, a rounded degrees-per-radian value; the map's `arcPoints` uses 57.2958.
 - The arc loops end at `0, 7` instead of `2π`.
 - One seeded random stream shared by the pit crowd, the seat crowd and the trees, so the order of creation is fixed.
@@ -54,6 +55,7 @@ Short ADRs for the Sightline build. Status is "Accepted" unless noted. Reference
 
 **Context.** The map's drawing, camera targets and hit tests match the prototype exactly. Its input handling was written for a mouse. On a trackpad, the wheel events that follow a swipe stopped the glide into a section halfway. So did any redraw during a glide, such as the pointer leaving the canvas. There was no pinch.
 **Decision.** `MapView` keeps the spec's rules (5 px drag start, 74 px per metre, wheel in opens, wheel out returns) and changes these:
+
 - A redraw never stops a glide. A resize during a glide jumps to the new target.
 - The wheel is ignored during a glide, and until a 200 ms pause after a gesture that opened or closed a section.
 - Two fingers pinch: around the fingers inside a section, and to open or close one. A trackpad pinch (wheel with Ctrl) zooms faster than a scroll.
@@ -77,6 +79,7 @@ Short ADRs for the Sightline build. Status is "Accepted" unless noted. Reference
 
 **Context.** The prototype's labels hide the cheaper restricted seats, and a first seat cannot be chosen by keyboard (spec §9, gaps 2 and 3). The map is a canvas, so nothing on it can take the focus.
 **Decision.**
+
 - Sections with restricted seats on sale (A, C, D, E, F, K, L, R) get the line "Kısıtlı 1.150 ₺'den". On mobile the labels nearly touch, so the line breaks in two and drops the ₺: "Kısıtlı / 1.150'den". The keyboard list always has the full text.
 - `SectionList` is a list of buttons, visible while it has keyboard focus. `SeatGrid` is an ARIA grid with one invisible cell per seat of the open section; the focused cell lies on its seat, so the browser's own focus ring shows it. `MapView.previewSeat` draws the hover preview for it and pans when the seat is out of view.
 - In the grid the arrow keys move between seats. Anywhere else on the page they move the selected group. Enter in the standing area places the group 5 m from the stage; the arrow keys move it from there.
@@ -87,6 +90,7 @@ Short ADRs for the Sightline build. Status is "Accepted" unless noted. Reference
 
 **Context.** The scroll story and the preview scene follow the scroll position. They must not stutter on touch, and the event page must stay fast (ADR-9).
 **Decision.**
+
 - The stages stick with CSS (`position: sticky`). ScrollTrigger only reports the progress; it pins nothing. On phones the stages are as tall as the screen without the browser bars (`lvh`) and their text stays inside the smaller height (`svh`), so nothing resizes when the bars move.
 - The engine loads when the preview scene is one screen away. Off screen, the scene draws nothing.
 - With reduced motion there are no sticky scenes: four plain steps and three still previews. Spec §2 let the story follow the scroll in that case.
@@ -107,6 +111,7 @@ Short ADRs for the Sightline build. Status is "Accepted" unless noted. Reference
 **Context.** The prototype lowers the price of a seat only when part of the stage is hidden. Seats rated "Kısıtlı görüş" for their angle alone (over 78°, in Sol Yan and Sağ Yan) cost the full price (spec §9, gap 1).
 **Decision.** Every seat rated "Kısıtlı" costs the section's `restrictedPrice` (80%) and is a restricted seat. `createVenue` applies this with the same rule as the rating. `design/venue-geometry.json` and `design/engine.js` are unchanged.
 **Intended difference from the prototype.** 132 seats in Sol Yan and Sağ Yan change, 91 of them on sale: 1.450 ₺ becomes 1.150 ₺.
+
 - Counts: 901 available and 187 restricted become 810 and 278. Accessible (12) and sold (912) are unchanged.
 - The map draws them as restricted seats, and the seat grid calls them "Kısıtlı görüş".
 - Group totals, the summary split and the compare differences follow: `L4-6` for two is 2.300 ₺, not 2.900 ₺.
