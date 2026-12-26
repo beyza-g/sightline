@@ -60,6 +60,7 @@ export function createPlanRenderer(geometry: LinkedGeometry) {
     ctx.fillRect(toX(desk.x[0]), toY(desk.y[0]), 5.4 * scale, 2.7 * scale)
     ctx.fillStyle = PLAN.stage
     ctx.fillRect(toX(-11), toY(-10), 22 * scale, 10 * scale)
+    ctx.fillStyle = PLAN.screens
     geometry.screens.forEach((q) => ctx.fillRect(toX(q.x[0]), toY(-2) - 1.2, 6.2 * scale, 2.4))
     // The cone opens to the stage corners that the person really faces, which differ in the side sections.
     const coneEnds: [number, number][] =

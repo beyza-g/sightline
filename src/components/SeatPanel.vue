@@ -113,7 +113,7 @@ onBeforeUnmount(() => {
     tabindex="-1"
   >
     <div class="preview">
-      <SeatViewCanvas :place="place" :show-lines="flow.lines" :label="previewLabel" />
+      <SeatViewCanvas :place="place" :show-lines="flow.lines" :label="previewLabel" live />
       <PlanInset class="inset" :place="place" />
       <div class="tools">
         <button

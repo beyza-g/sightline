@@ -5,7 +5,7 @@ import { formatPrice, prefersReducedMotion } from './math'
 import { createMoves, stepRow, stepSideways } from './moves'
 import { createMapRenderer } from './render/map'
 import { createPlanRenderer } from './render/plan'
-import { createStageSprites } from './render/stageSprites'
+import { createStageArt } from './render/stageArt'
 import { createViewRenderer } from './render/view'
 import { createScene } from './scene'
 import { createSeatView } from './SeatView'
@@ -27,14 +27,14 @@ export function createVenueEngine(source: VenueGeometry) {
   const moves = createMoves(venue, describeView, groups)
   const scene = createScene(venue)
   const images = createImages()
-  const sprites = createStageSprites(images)
+  const art = createStageArt(images)
   const renderView = createViewRenderer({
     geometry: venue.geometry,
     crowd: scene.crowd,
     images,
-    sprites,
+    art,
   })
-  const drawMap = createMapRenderer({ geometry: venue.geometry, scene, images, sprites })
+  const drawMap = createMapRenderer({ geometry: venue.geometry, scene, art })
 
   return {
     geometry: venue.geometry,

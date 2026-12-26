@@ -95,7 +95,7 @@ afterEach(() => {
 
 type Engine = Pick<VenueEngine, 'MapView' | 'loadImages'>
 
-const NO_IMAGES = { heads: '', near: '', stage: '', haze: '', desk: '', hill: '' }
+const NO_IMAGES = { heads: '', near: '', stage: '', band: '', desk: '', hill: '' }
 
 function createMap(engine: Engine, width = WIDTH, height = HEIGHT) {
   engine.loadImages(NO_IMAGES)

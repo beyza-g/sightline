@@ -1,25 +1,13 @@
 // The still pictures of the map. Each is drawn once, and only copied in a frame.
-import { makeCanvas, type Images } from '../images'
+import { makeCanvas } from '../images'
 import { createRandom } from '../math'
 import { MAP, withAlpha } from './palette'
 import { makeBloom } from './post'
-import type { StageSprites } from './stageSprites'
+import { makeGlow, type StageArt } from './stageArt'
 
 export const BLOOM_STRENGTH = 0.5
 const TREE_SIZE = 128 // px
 const TREE_SEED = 21
-
-/** A round light, from its middle to its edge. */
-function makeGlow(colors: readonly string[], size: number) {
-  const canvas = makeCanvas(size, size)
-  const ctx = canvas.getContext('2d')!
-  const middle = size / 2
-  const glow = ctx.createRadialGradient(middle, middle, 0, middle, middle, middle)
-  colors.forEach((color, i) => glow.addColorStop(i / (colors.length - 1), color))
-  ctx.fillStyle = glow
-  ctx.fillRect(0, 0, size, size)
-  return canvas
-}
 
 /** The light in the air over the stage, with the bloom of the lit floor in it. */
 function makeStageGlow() {
@@ -60,39 +48,17 @@ function makeTree([shade, light]: readonly [string, string], variant: number) {
   return canvas
 }
 
-/** The stage photo in the light of v2: LED blue with a warm middle. */
-function gradeBackdrop(photo: CanvasImageSource) {
-  const canvas = makeCanvas(598, 229)
-  const ctx = canvas.getContext('2d')!
-  ctx.drawImage(photo, 2, 2, 1196, 457, 0, 0, 598, 229)
-  ctx.globalCompositeOperation = 'multiply'
-  ctx.fillStyle = MAP.ledTint
-  ctx.fillRect(0, 0, 598, 229)
-  ctx.globalCompositeOperation = 'screen'
-  for (const x of [70, 528]) {
-    const haze = ctx.createRadialGradient(x, 150, 0, x, 150, 170)
-    MAP.haze.forEach((color, i) => haze.addColorStop(i, color))
-    ctx.fillStyle = haze
-    ctx.fillRect(0, 0, 598, 229)
-  }
-  const key = ctx.createRadialGradient(299, 130, 0, 299, 130, 230)
-  MAP.ledKey.forEach((color, i) => key.addColorStop(i / 2, color))
-  ctx.fillStyle = key
-  ctx.fillRect(0, 0, 598, 229)
-  return canvas
-}
-
-export function createMapArt(images: Images, sprites: StageSprites) {
-  const wall = images.loaded.stage && gradeBackdrop(images.loaded.stage)
-  const feed = sprites.getScreenFeed()
+export function createMapArt(art: StageArt) {
+  const wall = art.led()
+  const feed = art.feed()
   return {
     trees: MAP.trees.map(makeTree),
     lamp: makeGlow(MAP.lamp, 64),
     stageGlow: makeStageGlow(),
     wall,
-    wallBloom: wall && makeBloom(wall),
+    wallBloom: makeBloom(wall),
     feed,
-    feedBloom: feed && makeBloom(feed),
+    feedBloom: makeBloom(feed),
   }
 }
 

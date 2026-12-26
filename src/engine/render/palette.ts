@@ -6,7 +6,7 @@ export const withAlpha = (rgb: string, alpha: number) => `rgba(${rgb},${alpha})`
 
 export const AMBER = '#FFB224' // the selected group, everywhere
 
-// v2 (docs/v2-visual-spec.md §3). The map draws with these; the seat view follows in session 3.
+// v2 (docs/v2-visual-spec.md §3). Every 2D renderer draws with these.
 
 /** 2D has no tone mapping, so saturation and contrast (spec §5) go into the colour itself. */
 export function grade(hex: string, saturation = 1.05, contrast = 1.08) {
@@ -89,9 +89,6 @@ export const MAP = {
   stageFront: '#0c1019',
   screenFrame: '#05080f',
   roof: 'rgba(196,204,220,.6)',
-  // Regrades the stage photo: LED blue, with warm white in the middle.
-  ledTint: '#5f8fee',
-  ledKey: ['rgba(255,236,206,.8)', 'rgba(255,206,150,.22)', 'rgba(7,62,158,0)'],
   // "r,g,b" of the beams, from left to right.
   beams: {
     blue: '40,123,255',
@@ -101,7 +98,6 @@ export const MAP = {
     key: '255,240,214',
   },
   stageGlow: ['rgba(255,214,160,.13)', 'rgba(60,110,230,.13)', 'rgba(8,13,25,0)'],
-  haze: ['rgba(158,172,199,.2)', 'rgba(158,172,199,0)'],
   lamp: ['rgba(255,226,170,1)', 'rgba(255,170,76,.5)', 'rgba(255,140,40,0)'],
   crowd: 'rgba(9,13,22,.72)',
   crowdOpen: 'rgba(9,13,22,.8)',
@@ -151,38 +147,94 @@ export const MAP = {
 /** Vignette and grain, over the picture and under the labels (spec §5). */
 export const POST = { vignette: ['rgba(4,7,14,0)', 'rgba(4,7,14,.36)'], grain: 0.025 } as const
 
+/** The light of the show, for the seat view and the map. Beams are [r, g, b]. */
+export const LIGHT = {
+  beams: {
+    blue: [40, 123, 255],
+    cyan: [86, 217, 245],
+    amber: [255, 158, 44],
+    magenta: [214, 91, 157],
+    key: [255, 232, 200],
+  },
+  coolHaze: [122, 154, 214],
+  warmHaze: [255, 206, 150],
+  lamp: [
+    'rgba(255,246,226,1)',
+    'rgba(255,206,130,.55)',
+    'rgba(255,160,70,.12)',
+    'rgba(255,140,40,0)',
+  ],
+  /** Small lamps in the venue and on the hills. Not added up, so they also fit a separate layer. */
+  practical: ['rgba(255,214,150,.95)', 'rgba(255,166,80,.34)', 'rgba(255,140,50,0)'],
+  phone: ['rgba(214,230,255,.75)', 'rgba(150,186,255,.2)', 'rgba(120,160,255,0)'],
+  key: [
+    'rgba(255,220,174,.5)',
+    'rgba(255,172,100,.2)',
+    'rgba(120,100,160,.07)',
+    'rgba(20,50,140,0)',
+  ],
+  spill: ['rgba(74,118,214,.5)', 'rgba(38,74,164,.3)', 'rgba(20,42,104,.12)', 'rgba(8,13,25,0)'],
+  screenSpill: ['rgba(60,120,255,.2)', 'rgba(30,70,190,.07)', 'rgba(0,20,90,0)'],
+} as const
+
+/** The pictures on the LED wall and the side screens. */
+export const LED = {
+  wall: ['#7fa8f4', '#2f6ce0', '#1450bd', '#0a3a97', '#062b78', '#031a4c'],
+  core: [
+    'rgba(255,238,210,.72)',
+    'rgba(255,210,154,.3)',
+    'rgba(150,150,230,.07)',
+    'rgba(40,90,220,0)',
+  ],
+  // "r,g,b" of the colours that drift over the wall.
+  drift: ['86,217,245', '214,91,157', '40,123,255', '255,158,44'],
+  ray: '170,206,255',
+  line: 'rgba(3,8,24,.13)',
+  feed: ['#fff1d8', '#a9c8ff', '#3f7df0', '#1246b4', '#05205e'],
+  feedBeams: [
+    [0.16, 0.42, '86,217,245'],
+    [0.86, 0.6, '255,190,110'],
+    [0.62, 0.9, '214,91,157'],
+  ],
+  feedRim: 'rgba(255,214,160,.9)',
+  feedLine: 'rgba(3,8,26,.26)',
+} as const
+
 export const VIEW = {
-  sky: ['#02040c', '#071335', '#1b3f8f'],
-  ground: '#02040b',
-  stageGlow: ['rgba(60,120,255,.62)', 'rgba(20,70,220,.26)', 'rgba(0,20,90,0)'],
-  body: '#03071a',
-  terrace: '#050b22',
-  stageSide: '#0a2a86',
-  stageHeader: '#081c5c',
-  stageFloor: ['#8fc3ff', '#2f6cf2', '#071c58'],
-  stageBase: '#040a1f',
-  stageEdge: '#3f7dff',
-  beam: ['rgba(205,228,255,.34)', 'rgba(80,140,255,0)'],
-  lamp: ['rgba(240,248,255,.95)', 'rgba(140,190,255,.5)', 'rgba(40,90,255,0)'],
-  sideBeam: ['rgba(120,170,255,.34)', 'rgba(60,110,255,0)'],
-  riser: '#06143c',
-  monitor: '#030816',
-  tower: 'rgba(6,14,40,.86)',
-  truss: 'rgba(150,190,255,.62)',
-  screenFrame: '#02050f',
-  screenSide: '#0a1430',
-  screenGlow: ['rgba(70,130,255,.2)', 'rgba(0,30,120,0)'],
-  screenBack: 'rgba(110,150,230,.32)',
-  // Sound desk boxes: [front, side, top].
-  deskConsole: ['#050b20', '#040918', '#0a1840'],
-  deskCanopy: ['#0a1533', '#070f28', '#101f4c'],
-  deskUnder: '#02050f',
-  deskPost: '#0b1a44',
-  deskEdge: 'rgba(120,170,255,.75)',
-  canopyEdge: 'rgba(120,170,255,.5)',
-  haze: 'rgba(20,50,140,0)',
-  hazeMiddle: '38,84,200',
-  vignette: ['rgba(1,3,12,0)', 'rgba(1,3,12,.62)'],
+  sky: ['#05080f', NIGHT.background, '#141f3a'],
+  ground: ['#0c1424', '#04060c'],
+  body: '#070b14',
+  terrace: '#0b111e',
+  stageSide: ['#1d3f86', '#0c1322'],
+  stageHeader: '#0a1020',
+  // From the wall to the front edge.
+  stageFloor: ['#7ea4ea', '#5b6fa8', '#5a4a4c', '#2a2429'],
+  stageBase: '#080c16',
+  stageEdge: '#f0c691',
+  riser: ['#121929', '#0b101c', '#2c3346'], // [front, side, top]
+  monitor: '#070a12',
+  tower: 'rgba(12,17,28,.86)',
+  truss: 'rgba(150,160,184,.62)',
+  trussEdge: 'rgba(236,206,166,.72)',
+  screenFrame: '#04070d',
+  screenSide: '#141c2c',
+  screenBack: 'rgba(158,172,199,.32)',
+  // Sound desk boxes: [front, side, top]. Their front is the back of the desk, away from the stage.
+  deskConsole: ['#1c2534', '#131a28', '#33405a'],
+  deskCanopy: ['#202a3b', '#161e2d', '#3a475f'],
+  deskFoot: '#0a0f1a',
+  deskUnder: '#0a0e17',
+  deskDim: 'rgba(12,18,32,.42)',
+  deskPost: '#2b3546',
+  deskSeam: 'rgba(8,13,25,.7)',
+  deskEdge: 'rgba(255,214,160,.8)',
+  canopyEdge: 'rgba(216,204,190,.62)',
+  deskLight: 'rgba(255,196,116,.9)',
+  phone: '#e9f1ff',
+  // Over the crowd, by the distance from the stage: in its light, half lit, in the dark.
+  crowdShade: ['rgba(70,104,190,.2)', 'rgba(20,32,62,.22)', 'rgba(6,9,16,.26)'],
+  haze: '120,142,190', // "r,g,b"
+  foreground: ['rgba(4,7,13,0)', 'rgba(4,7,13,.72)'],
   line: 'rgba(255,255,255,.92)',
   lineFaint: 'rgba(255,255,255,.5)',
   lineShadow: 'rgba(0,10,50,.8)',
@@ -190,24 +242,12 @@ export const VIEW = {
 
 /** The inset with the sight cone. */
 export const PLAN = {
-  section: 'rgba(160,190,255,.26)',
-  ownSection: 'rgba(255,255,255,.55)',
-  pit: 'rgba(2,77,223,.75)',
-  desk: 'rgba(255,255,255,.35)',
-  stage: '#fff',
-  cone: 'rgba(255,178,36,.38)',
-  dotEdge: '#0a0f22',
-} as const
-
-/** The drawn band. */
-export const FIGURE = { glow: '#bfe0ff', outline: '#d6ecff', body: '#050a1a' } as const
-
-/** The picture on the side screens. */
-export const FEED = {
-  background: ['#f2f9ff', '#8fc0ff', '#1f5cf0', '#06195c'],
-  rimGlow: '#e9f5ff',
-  rim: '#cfe6ff',
-  shadow: '#071548',
-  singer: '#040b26',
-  ledLine: 'rgba(2,8,30,.14)',
+  section: 'rgba(158,172,199,.3)',
+  ownSection: 'rgba(233,229,220,.72)',
+  pit: 'rgba(52,123,250,.62)',
+  desk: 'rgba(158,172,199,.55)',
+  stage: NIGHT.keyLight,
+  screens: '#8fb2ff',
+  cone: 'rgba(255,178,36,.36)',
+  dotEdge: NIGHT.background,
 } as const
