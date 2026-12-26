@@ -451,6 +451,20 @@ for (const width of [390, 320]) {
   test.describe(`sheets, ${width} px`, () => {
     test.use({ viewport: { width, height: 844 }, hasTouch: true })
 
+    test('an open section explains its seat symbols, above the actions', async ({ page }) => {
+      await openVenue(page)
+      const legend = page.locator('.legend')
+      await expect(legend).toHaveCount(0)
+      await page.getByRole('button', { name: /^D Blok/ }).press('Enter')
+      await expect(legend.getByText('Kısıtlı görüş')).toBeVisible()
+      await expect(legend.getByText('Tekerlekli sandalye')).toBeVisible()
+      const box = (await legend.boundingBox())!
+      expect(box.x + box.width).toBeLessThanOrEqual(width)
+      expect(await legend.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0)
+      const actions = (await page.getByRole('button', { name: 'Tüm mekân' }).boundingBox())!
+      expect(box.y + box.height).toBeLessThanOrEqual(actions.y)
+    })
+
     test('the panel and the suggestions are bottom sheets without overflow', async ({ page }) => {
       await openVenue(page)
       await page.getByRole('button', { name: 'Bana öner' }).click()
