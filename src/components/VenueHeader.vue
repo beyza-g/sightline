@@ -65,6 +65,10 @@ defineEmits<{ overview: []; size: [size: number] }>()
   align-items: center;
   gap: var(--space-8);
   min-width: 0;
+  padding: 0 var(--space-12);
+  border-radius: var(--radius-chip);
+  /* As its neighbours: seats and map labels pass under it. */
+  background: var(--glass);
   font-size: 17px;
   font-weight: 600;
   white-space: nowrap;
@@ -95,7 +99,9 @@ defineEmits<{ overview: []; size: [size: number] }>()
     font-size: 16px;
   }
   .crumbs {
-    gap: var(--space-4);
+    /* Tight: with "Ayakta alan" the three controls just fit in one line at 390 px. */
+    gap: 2px;
+    padding: 0 var(--space-4) 0 0;
     font-size: 15px;
   }
 }
