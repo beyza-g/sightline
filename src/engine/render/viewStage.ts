@@ -56,11 +56,14 @@ export function createStage(geometry: LinkedGeometry, images: Images, art: Stage
   const band = placeBand(geometry)
   /** The LED wall while it plays. The still one is art.led(). */
   let playing: HTMLCanvasElement | undefined
+  let playingPhase = 0
 
   function ledPicture(phase: number) {
     if (phase % 1 === 0) return art.led()
     playing ??= makeCanvas(LED_WIDTH, LED_HEIGHT)
-    drawLed(playing.getContext('2d')!, phase)
+    // The picture stands still while the camera moves, so it is not drawn again.
+    if (phase !== playingPhase) drawLed(playing.getContext('2d')!, phase)
+    playingPhase = phase
     return playing
   }
 
