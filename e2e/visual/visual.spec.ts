@@ -42,3 +42,98 @@ for (const camera of CAMERAS.filter((c) => c.name.startsWith('map-overview'))) {
     expect(different / (width * height)).toBeGreaterThan(LIMITS_2D.maxDiffPixelRatio)
   })
 }
+
+// The hierarchy of the v2 map (docs/v2-visual-spec.md §6): the stage leads. No baseline needed.
+for (const [name, stage, seats] of [
+  // Boxes in CSS pixels: [x, y, width, height].
+  ['map-overview-desktop', [560, 110, 320, 200], [150, 420, 1140, 380]],
+  ['map-overview-mobile', [134, 295, 122, 60], [10, 380, 370, 170]],
+] as const) {
+  test(`${name}: the stage is the brightest part`, async ({ page }) => {
+    await open(page)
+    const image = PNG.sync.read(
+      await render(
+        page,
+        CAMERAS.find((c) => c.name === name)!,
+      ),
+    )
+    const mean = ([x0, y0, width, height]: readonly [number, number, number, number]) => {
+      let sum = 0
+      for (let y = y0; y < y0 + height; y++) {
+        for (let x = x0; x < x0 + width; x++) {
+          const i = (y * image.width + x) * 4
+          const [r, g, b] = [image.data[i]!, image.data[i + 1]!, image.data[i + 2]!]
+          sum += 0.2126 * r + 0.7152 * g + 0.0722 * b
+        }
+      }
+      return sum / (width * height)
+    }
+    console.log(name, mean(stage).toFixed(1), mean(seats).toFixed(1))
+    expect(mean(stage)).toBeGreaterThan(1.5 * mean(seats))
+  })
+}
+
+// A repeated grain tile shows as faint squares on the open ground.
+test('map-overview-desktop: the grain has no repeating tile', async ({ page }) => {
+  await open(page)
+  const camera = CAMERAS.find((c) => c.name === 'map-overview-desktop')!
+  const { data, width } = PNG.sync.read(await render(page, camera))
+  const value = (x: number, y: number) => {
+    const i = (y * width + x) * 4
+    return data[i]! + data[i + 1]! + data[i + 2]!
+  }
+  const detail = (x: number, y: number) => value(x, y) - (value(x - 2, y) + value(x + 2, y)) / 2
+  /** 1 when the picture repeats after this many pixels, near 0 for noise. */
+  const repeats = (dx: number, dy: number) => {
+    let product = 0
+    let square = 0
+    // Open ground, between the header and Sağ Yan.
+    for (let y = 10; y < 90; y++) {
+      for (let x = 960; x < 1090; x++) {
+        product += detail(x, y) * detail(x + dx, y + dy)
+        square += detail(x, y) ** 2
+      }
+    }
+    return product / square
+  }
+  for (const size of [64, 128]) {
+    expect(Math.abs(repeats(size, 0))).toBeLessThan(0.2)
+    expect(Math.abs(repeats(0, size))).toBeLessThan(0.2)
+  }
+})
+
+// Hard edges make the trees read as dark blocks. The means of 4 px boxes leave the grain out.
+test('map-overview-desktop: the trees have no hard edges', async ({ page }) => {
+  await open(page)
+  const camera = CAMERAS.find((c) => c.name === 'map-overview-desktop')!
+  const { data, width } = PNG.sync.read(await render(page, camera))
+  const mean = (x0: number, y0: number) => {
+    let sum = 0
+    for (let y = y0; y < y0 + 4; y++) {
+      for (let x = x0; x < x0 + 4; x++) {
+        const i = (y * width + x) * 4
+        sum += data[i]! + data[i + 1]! + data[i + 2]!
+      }
+    }
+    return sum / 48 // 16 pixels, 3 channels
+  }
+  let steepest = 0
+  // The top right corner and the left edge, outside the venue.
+  for (const [left, top, right, bottom] of [
+    [1200, 0, 1432, 380],
+    [0, 0, 120, 380],
+  ] as const) {
+    for (let y = top; y < bottom; y += 4) {
+      for (let x = left; x < right; x += 4) {
+        const here = mean(x, y)
+        steepest = Math.max(
+          steepest,
+          Math.abs(here - mean(x + 4, y)),
+          Math.abs(here - mean(x, y + 4)),
+        )
+      }
+    }
+  }
+  console.log('steepest tree edge', steepest.toFixed(2))
+  expect(steepest).toBeLessThan(6)
+})

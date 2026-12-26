@@ -1,11 +1,22 @@
 import type { Images } from '../images'
-import { ARC_DEG, DEG, clamp, formatPrice, lerp } from '../math'
+import { clamp, formatPrice } from '../math'
 import type { createScene } from '../scene'
 import type { Group, LinkedGeometry, Seat, SeatGroup, SeatState, Section } from '../types'
 import { restrictedFrom } from '../venue'
 import type { Vec3 } from './project3d'
 import type { StageSprites } from './stageSprites'
-import { AMBER, MAP, TERRACE_COLORS, withAlpha } from './palette'
+import { AMBER, CATEGORY_COLORS, MAP, TERRACE_COLORS, withAlpha } from './palette'
+import { BLOOM_STRENGTH, createMapArt, type MapArt } from './mapArt'
+import {
+  aisleShapes,
+  arcPoints,
+  labelPosition,
+  placeLamps,
+  sectionOutlines,
+  terraceShape,
+} from './mapShapes'
+import { BLOOM_PAD, createFinish } from './post'
+import { SPRITE_REACH, createSeatSprites } from './seatSprites'
 
 /** [canvasX, canvasY, pixelsPerMetre] */
 export type Projected = [number, number, number]
@@ -23,6 +34,9 @@ export interface MapInsets {
   top: number
   bottom: number
 }
+
+/** On the canvas, in CSS pixels. */
+type Box = [x: number, y: number, width: number, height: number]
 
 /** Everything one map frame depends on. */
 export interface MapFrame {
@@ -64,67 +78,57 @@ export interface MapDeps {
 }
 
 const STAGE_X = 11
-const ARC_STEPS = 14
-/** Points on a circle around the stage front, from angle a0 to a1 in degrees. */
-function arcPoints(radius: number, a0: number, a1: number, z: number, steps: number) {
-  const points: Vec3[] = []
-  for (let i = 0; i <= steps; i++) {
-    const a = lerp(a0, a1, i / steps) / ARC_DEG
-    points.push([Math.sin(a) * radius, Math.cos(a) * radius, z])
-  }
-  return points
-}
+/** Pixels per metre. Above it seats are sprites, below it batched paths. */
+const SPRITE_SCALE = 20
+const LAMP_REACH = 0.55 // metres
+const LAMP_STRENGTH = 0.6 // small practical lights: the stage stays the focal point
 
-/** The terrace floor and its back wall, as outlines in metres. */
-function sectionOutlines(section: Section): { floor: Vec3[]; wall: Vec3[] } {
-  if (section.shape === 'rect') {
-    const [x0, x1] = section.x!
-    const [y0, y1] = section.y!
-    return {
-      floor: [
-        [x0, y0, 1.8],
-        [x1, y0, 1.8],
-        [x1, y1, 1.8],
-        [x0, y1, 1.8],
-      ],
-      wall: [
-        [x0, y1, 2],
-        [x1, y1, 2],
-        [x1, y1, 0],
-        [x0, y1, 0],
-      ],
-    }
-  }
-  const [a0, a1] = section.angle!
-  const first = section.rows[0]!
-  const last = section.rows[section.rows.length - 1]!
-  const back = last.radius! + 0.86
-  return {
-    floor: [
-      ...arcPoints(first.radius!, a0, a1, first.z, ARC_STEPS),
-      ...arcPoints(back, a1, a0, last.z, ARC_STEPS),
-    ],
-    wall: [...arcPoints(back, a0, a1, last.z, ARC_STEPS), ...arcPoints(back, a1, a0, 0, ARC_STEPS)],
-  }
-}
-
-function labelPosition(section: Section): Vec3 {
-  const z = section.bounds.z
-  if (section.shape === 'rect') return [(section.x![0] + section.x![1]) / 2, -1.5, z]
-  const a = (section.angle![0] + section.angle![1]) / 2 / DEG
-  const first = section.rows[0]!.radius!
-  const last = section.rows[section.rows.length - 1]!.radius!
-  const r = (first + last) / 2 + 0.4
-  return [Math.sin(a) * r, Math.cos(a) * r, z]
-}
-
-// Draws one frame of the map, from back to front: ground, trees, standing area, stage, crowd,
-// terraces with their seats, the selected and hovered groups, tooltip, section labels.
+/** Stage lamps: [x on the roof, x and y where the beam lands, half width there, colour]. */
+const CROWD_BEAMS: [number, number, number, number, keyof typeof MAP.beams][] = [
+  [-9, -24, 20, 2.4, 'blue'],
+  [-7, -15, 15, 1.7, 'magenta'],
+  [-4, -9, 25, 2.2, 'cyan'],
+  [0, 0, 29, 2.2, 'key'],
+  [4, 9, 25, 2.2, 'cyan'],
+  [7, 15, 15, 1.7, 'amber'],
+  [9, 24, 20, 2.4, 'blue'],
+]
+const STAGE_BEAMS: [from: number, to: number, keyof typeof MAP.beams][] = [
+  [-10, -6.5, 'blue'],
+  [-6, -8, 'cyan'],
+  [-3, -1.5, 'amber'],
+  [3, 1.5, 'amber'],
+  [6, 8, 'cyan'],
+  [10, 6.5, 'blue'],
+]
+// Draws one frame of the map, from back to front: ground, trees, standing area, stage and its
+// bloom, crowd, terraces with their seats, vignette and grain, the selected and hovered groups,
+// tooltip, section labels.
 // TECH-DEBT(ADR-6): full circles end at 7, not 2π.
 export function createMapRenderer({ geometry, scene, images, sprites }: MapDeps) {
   const { desk, pit } = geometry
-  const { pitCrowd, trees } = scene
+  const { pitCrowd } = scene
+  // Drawn large and soft, so that they overlap; a third of them make the same masses.
+  const trees = scene.trees.filter((_, i) => i % 3 === 0)
   const outlines = new Map(geometry.sections.map((s) => [s.id, sectionOutlines(s)]))
+  const terraces = new Map(geometry.sections.map((s) => [s.id, terraceShape(s)]))
+  const aisles = aisleShapes(geometry.sections)
+  const lamps = placeLamps(aisles)
+  const finish = createFinish()
+  const seatSprite = createSeatSprites()
+  let art: MapArt | undefined // drawn on first use
+
+  /** [cos, sin] of the turn that points a seat, drawn facing up, at the stage. */
+  const turns = new Map<Seat, [number, number]>()
+  for (const section of geometry.sections) {
+    for (const seat of section.rows.flatMap((row) => row.seats)) {
+      const r = Math.hypot(seat.x, seat.y)
+      turns.set(
+        seat,
+        section.shape === 'rect' ? [0, -Math.sign(seat.x)] : [seat.y / r, -seat.x / r],
+      )
+    }
+  }
 
   return function drawMap(frame: MapFrame): MapHits {
     const { ctx, width, height, ratio, project, scale, zoom, insets } = frame
@@ -151,43 +155,69 @@ export function createMapRenderer({ geometry, scene, images, sprites }: MapDeps)
       ctx.fillStyle = fill
       ctx.fill()
     }
+    const isOnCanvas = (points: Vec3[]) => {
+      if (!zoom) return true // the overview shows everything
+      const corners = points.map((point) => project(...point))
+      return (
+        corners.some(([x]) => x > 0) &&
+        corners.some(([x]) => x < width) &&
+        corners.some(([, y]) => y > 0) &&
+        corners.some(([, y]) => y < height)
+      )
+    }
+    const traceLine = (points: Vec3[]) => {
+      points.forEach((point, i) => {
+        const p = project(...point)
+        if (i) ctx.lineTo(p[0], p[1])
+        else ctx.moveTo(p[0], p[1])
+      })
+    }
     const roundedRect = (x: number, y: number, w: number, h: number, radius: number) => {
       ctx.beginPath()
       if (ctx.roundRect) ctx.roundRect(x, y, w, h, radius)
       else ctx.rect(x, y, w, h)
     }
 
+    art ??= createMapArt(images, sprites)
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
     drawGround()
     drawPit()
     drawStage()
     drawPitCrowd()
     drawDesk()
-    geometry.sections.forEach(drawSection)
+    geometry.sections.forEach((section, i) => {
+      if (section.tier !== geometry.sections[i - 1]?.tier) drawStairs(section.tier)
+      drawSection(section)
+    })
+    drawLamps()
+    finish(ctx, Math.round(width * ratio), Math.round(height * ratio))
     drawSelection()
     drawGhost()
     drawLabels()
     return hits
 
     function drawGround() {
-      ctx.fillStyle = MAP.night
+      // One solid colour first: the GPU then drops the last frame instead of loading it.
+      ctx.fillStyle = MAP.groundGlow[1]
       ctx.fillRect(0, 0, width, height)
+      // A gradient and not a still picture: enlarged, that would show its pixels as squares.
       const [x, y] = project(0, 9, 0)
       const glow = ctx.createRadialGradient(x, y, 0, x, y, scale * 62)
-      glow.addColorStop(0, MAP.groundGlow[0])
-      glow.addColorStop(0.55, MAP.groundGlow[1])
-      glow.addColorStop(1, MAP.groundGlow[2])
+      MAP.groundGlow.forEach((color, i) => glow.addColorStop(i, color))
       ctx.fillStyle = glow
       ctx.fillRect(0, 0, width, height)
       for (const [a, b, size, shade] of trees) {
         const p = project(a, b, 1)
-        const r = size * p[2]
+        const r = size * p[2] * 3
         if (p[0] < -r || p[0] > width + r || p[1] < -r || p[1] > height + r) continue
-        ctx.fillStyle = shade < 0.4 ? MAP.trees[0] : shade < 0.8 ? MAP.trees[1] : MAP.trees[2]
-        ctx.beginPath()
-        ctx.arc(p[0], p[1], r, 0, 7)
-        ctx.fill()
+        const tree = art!.trees[shade < 0.4 ? 0 : shade < 0.8 ? 1 : 2]!
+        ctx.drawImage(tree, p[0] - r, p[1] - r, r * 2, r * 2)
       }
+      // The paved ring that the terraces stand on.
+      fillPoly(
+        [...arcPoints(37.4, -78, 78, 0, 40), ...arcPoints(16, 78, -78, 0, 40)],
+        MAP.concourse,
+      )
     }
 
     function drawPit() {
@@ -196,20 +226,24 @@ export function createMapRenderer({ geometry, scene, images, sprites }: MapDeps)
       const arc = arcPoints(14, -78, 78, 0, 40)
       trace(hits.pit, [...arc, [10.9, 0, 0], [-10.9, 0, 0]], ratio)
       ctx.globalAlpha = sectionId && sectionId !== 'P' ? 0.45 : 1
-      fillPoly(
-        [...arc, [2, 0, 0], [-2, 0, 0]],
-        hoveredSection === 'P' && sectionId !== 'P' ? MAP.pitHover : MAP.pit,
-      )
+      // Lit from the stage: brighter at the front.
+      const floor = ctx.createLinearGradient(0, project(0, 0, 0)[1], 0, project(0, 14, 0)[1])
+      const colors = hoveredSection === 'P' && sectionId !== 'P' ? MAP.pitHover : MAP.pit
+      colors.forEach((color, i) => floor.addColorStop([0, 0.55, 1][i]!, color))
+      fillPoly([...arc, [2, 0, 0], [-2, 0, 0]], floor)
       ctx.globalAlpha = 1
     }
 
     function drawStage() {
-      const floorBack = project(0, -10, 1.5)
-      const floorFront = project(0, 0, 1.5)
-      const floor = ctx.createLinearGradient(0, floorBack[1], 0, floorFront[1])
-      floor.addColorStop(0, MAP.stageFloor[0])
-      floor.addColorStop(0.5, MAP.stageFloor[1])
-      floor.addColorStop(1, MAP.stageFloor[2])
+      const stageVisible = isOnCanvas([
+        [-19, -10, 0],
+        [19, -10, 11.4],
+        [-19, 0, 0],
+        [19, 0, 11.4],
+      ])
+      const [keyX, keyY, keyScale] = project(0, -5, 1.5)
+      const floor = ctx.createRadialGradient(keyX, keyY, 0, keyX, keyY, keyScale * 12)
+      MAP.stageFloor.forEach((color, i) => floor.addColorStop([0, 0.3, 0.72, 1][i]!, color))
       fillPoly(
         [
           [-STAGE_X, -10, 1.5],
@@ -228,13 +262,12 @@ export function createMapRenderer({ geometry, scene, images, sprites }: MapDeps)
         ],
         MAP.stageFront,
       )
-      const backdrop = images.loaded.stage
-      if (backdrop) {
+      const wall: Box = (() => {
         const a = project(-STAGE_X, -9, 10)
         const b = project(STAGE_X, -9, 10)
-        const h = project(-STAGE_X, -9, 1.5)[1] - a[1]
-        if (h > 2) ctx.drawImage(backdrop, 2, 2, 1196, 457, a[0], a[1], b[0] - a[0], h)
-      }
+        return [a[0], a[1], b[0] - a[0], project(-STAGE_X, -9, 1.5)[1] - a[1]]
+      })()
+      if (art!.wall && wall[3] > 2) ctx.drawImage(art!.wall, ...wall)
 
       const figures = sprites.bandFigures()
       const band: [HTMLCanvasElement, number, number][] = [
@@ -250,13 +283,15 @@ export function createMapRenderer({ geometry, scene, images, sprites }: MapDeps)
         ctx.drawImage(figure, feet[0] - h * 0.49, feet[1] - h * 0.95, h * 0.98, h)
       }
 
-      const feed = sprites.getScreenFeed()
-      for (const screen of geometry.screens) {
+      const screens = geometry.screens.map((screen): Box => {
         const a = project(screen.x[0], screen.y, screen.z[1])
         const b = project(screen.x[1], screen.y, screen.z[0])
+        return [a[0], a[1], b[0] - a[0], b[1] - a[1]]
+      })
+      for (const [x, y, w, h] of screens) {
         ctx.fillStyle = MAP.screenFrame
-        ctx.fillRect(a[0] - 1, a[1] - 1, b[0] - a[0] + 2, b[1] - a[1] + 2)
-        if (feed) ctx.drawImage(feed, 0, 0, 620, 660, a[0], a[1], b[0] - a[0], b[1] - a[1])
+        ctx.fillRect(x - 1, y - 1, w + 2, h + 2)
+        if (art!.feed) ctx.drawImage(art!.feed, x, y, w, h)
       }
 
       // The roof frame.
@@ -279,23 +314,14 @@ export function createMapRenderer({ geometry, scene, images, sprites }: MapDeps)
         drawLine([x, -9, 0], [x, -9, 11.4])
       }
 
-      // Light beams and the glow over the stage.
+      // Beams and the glow over the stage.
       ctx.globalCompositeOperation = 'lighter'
-      const beams: Vec3[] = [
-        [-9, -24, 20],
-        [-5, -11, 26],
-        [0, 0, 29],
-        [5, 11, 26],
-        [9, 24, 20],
-      ]
-      for (const [fromX, toX, toY] of beams) {
-        const p = project(fromX, 0, 11)
-        const q = project(toX, toY, 3)
+      const drawBeam = (p: Projected, q: Projected, w: number, rgb: string, alpha: number) => {
         const light = ctx.createLinearGradient(p[0], p[1], q[0], q[1])
-        light.addColorStop(0, withAlpha(MAP.beam, 0.3 * (1 - zoom * 0.75)))
-        light.addColorStop(1, MAP.beamEnd)
+        light.addColorStop(0, withAlpha(rgb, alpha))
+        light.addColorStop(0.4, withAlpha(rgb, alpha * 0.4))
+        light.addColorStop(1, withAlpha(rgb, 0))
         ctx.fillStyle = light
-        const w = q[2] * 2.4
         ctx.beginPath()
         ctx.moveTo(p[0] - 1.5, p[1])
         ctx.lineTo(p[0] + 1.5, p[1])
@@ -303,13 +329,69 @@ export function createMapRenderer({ geometry, scene, images, sprites }: MapDeps)
         ctx.lineTo(q[0] - w, q[1])
         ctx.fill()
       }
-      const [x, y] = project(0, -3, 2)
-      const radius = scale * 26
-      const glow = ctx.createRadialGradient(x, y, 0, x, y, radius)
-      glow.addColorStop(0, MAP.stageGlow[0])
-      glow.addColorStop(1, MAP.stageGlow[1])
-      ctx.fillStyle = glow
-      ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2)
+      const strength = 1 - zoom * 0.75
+      for (const [from, to, color] of STAGE_BEAMS) {
+        const end = project(to, -4, 1.5)
+        drawBeam(project(from, -8, 11), end, end[2] * 1.3, MAP.beams[color], 0.55 * strength)
+      }
+      for (const [from, toX, toY, w, color] of CROWD_BEAMS) {
+        const end = project(toX, toY, 3)
+        drawBeam(project(from, 0, 11), end, end[2] * w, MAP.beams[color], 0.42 * strength)
+      }
+      if (stageVisible) {
+        const [x, y, k] = project(0, -3, 2)
+        const r = 14 * k
+        ctx.drawImage(art!.stageGlow, x - r, y - r, 2 * r, 2 * r)
+      }
+
+      // Bloom, on the stage, the LED wall and the side screens only.
+      const addBloom = (bloom: HTMLCanvasElement | undefined, [x, y, w, h]: Box) => {
+        if (!bloom || h < 2) return
+        const [fullWidth, fullHeight] = [w / (1 - 2 * BLOOM_PAD), h / (1 - 2 * BLOOM_PAD)]
+        ctx.drawImage(
+          bloom,
+          x - fullWidth * BLOOM_PAD,
+          y - fullHeight * BLOOM_PAD,
+          fullWidth,
+          fullHeight,
+        )
+      }
+      if (stageVisible) {
+        ctx.globalAlpha = BLOOM_STRENGTH
+        addBloom(art!.wallBloom, wall)
+        for (const screen of screens) addBloom(art!.feedBloom, screen)
+        ctx.globalAlpha = 1
+      }
+      ctx.globalCompositeOperation = 'source-over'
+    }
+
+    // Stairs in the aisles of one tier, with a lit edge on every step, and the wall behind them.
+    function drawStairs(tier: string) {
+      ctx.globalAlpha = sectionId ? 0.6 : 1
+      for (const aisle of aisles) {
+        if (aisle.tier !== tier || !isOnCanvas(aisle.floor)) continue
+        fillPoly(aisle.wall, MAP.wall[1])
+        fillPoly(aisle.floor, MAP.stairs)
+        ctx.beginPath()
+        // On a phone's overview the steps are 2 px apart, so every other one is left out.
+        aisle.steps.forEach((step, i) => (scale > 10 || i % 2 === 0) && traceLine(step))
+        ctx.strokeStyle = MAP.stairEdge
+        ctx.lineWidth = Math.max(0.6, scale * 0.05)
+        ctx.stroke()
+      }
+      ctx.globalAlpha = 1
+    }
+
+    function drawLamps() {
+      ctx.globalCompositeOperation = 'lighter'
+      ctx.globalAlpha = LAMP_STRENGTH * (1 - zoom * 0.4)
+      for (const lamp of lamps) {
+        const [x, y, k] = project(...lamp)
+        const r = Math.min(LAMP_REACH * k, 15)
+        if (x < -r || x > width + r || y < -r || y > height + r) continue
+        ctx.drawImage(art!.lamp, x - r, y - r, 2 * r, 2 * r)
+      }
+      ctx.globalAlpha = 1
       ctx.globalCompositeOperation = 'source-over'
     }
 
@@ -346,8 +428,22 @@ export function createMapRenderer({ geometry, scene, images, sprites }: MapDeps)
         ],
         MAP.deskSide,
       )
+      // The working light under the canopy, then the canopy with its pale edge.
+      const [left, under] = project(desk.x[0], desk.y[1], 2.5)
+      const right = project(desk.x[1], desk.y[1], 2.5)[0]
+      const lit = project(0, desk.y[1], 1.5)[1] - under
+      if (lit > 0) {
+        const light = ctx.createLinearGradient(0, under, 0, under + lit)
+        light.addColorStop(0, MAP.deskLight)
+        light.addColorStop(1, 'rgba(255,170,76,0)')
+        ctx.fillStyle = light
+        ctx.fillRect(left + scale * 0.25, under, right - left - scale * 0.5, lit)
+      }
       ctx.fillStyle = MAP.deskTop
       ctx.fillRect(a[0], a[1], b[0] - a[0], b[1] - a[1])
+      ctx.strokeStyle = MAP.deskEdge
+      ctx.lineWidth = Math.max(1, scale * 0.06)
+      ctx.strokeRect(a[0], a[1], b[0] - a[0], b[1] - a[1])
       if (scale > 7.5 && b[0] - a[0] > 58) {
         ctx.fillStyle = MAP.deskText
         ctx.font = `600 ${clamp(scale * 0.62, 10, 15)}px Archivo, sans-serif`
@@ -370,9 +466,12 @@ export function createMapRenderer({ geometry, scene, images, sprites }: MapDeps)
       hits.floors.set(section.id, floor)
       hits.walls.set(section.id, wall)
 
+      // Outside the canvas there is nothing to draw, but every seat still needs its position.
+      const isVisible = isOnCanvas([...outline.floor, ...outline.wall])
       ctx.globalAlpha = isDimmed ? 0.5 : 1
-      drawTerrace(section, isHovered, outline.wall)
+      if (isVisible) drawTerrace(section, isHovered, outline.wall)
       drawSeats(section, isDimmed)
+      if (!isVisible) return
       if (isActive && scale > 20) drawRowNumbers(section)
       if (isHovered) {
         ctx.save()
@@ -385,55 +484,40 @@ export function createMapRenderer({ geometry, scene, images, sprites }: MapDeps)
     }
 
     function drawTerrace(section: Section, isHovered: boolean, wall: Vec3[]) {
-      const { rows, soldOut } = section
-      const [dark, light] = TERRACE_COLORS[section.category]!
-      if (section.shape === 'rect') {
-        const side = Math.sign(section.x![0])
-        const [y0, y1] = section.y!
-        rows.forEach((row, i) => {
-          const near = Math.abs(row.seats[0]!.x) - 0.42
-          const x0 = side * near
-          const x1 = side * (near + 0.86)
-          fillPoly(
-            [
-              [x0, y0, row.z],
-              [x1, y0, row.z],
-              [x1, y1, row.z],
-              [x0, y1, row.z],
-            ],
-            soldOut ? MAP.soldSide : isHovered || i % 2 ? light : dark,
-          )
-          fillPoly(
-            [
-              [x0, y1, row.z],
-              [x1, y1, row.z],
-              [x1, y1, 0],
-              [x0, y1, 0],
-            ],
-            MAP.sideWall,
-          )
-        })
-        return
-      }
-      const [a0, a1] = section.angle!
-      rows.forEach((row, i) => {
-        const depth = i === rows.length - 1 ? 0.86 : 0.9
-        const [even, odd] = soldOut ? MAP.soldRows : [isHovered ? light : dark, light]
-        fillPoly(
-          [
-            ...arcPoints(row.radius!, a0, a1, row.z, ARC_STEPS),
-            ...arcPoints(row.radius! + depth, a1, a0, row.z, ARC_STEPS),
-          ],
-          i % 2 ? odd : even,
-        )
+      const shape = terraces.get(section.id)!
+      const [dark, light] = section.soldOut ? MAP.soldRows : TERRACE_COLORS[section.category]!
+      shape.rows.forEach((row, i) => {
+        fillPoly(row, isHovered || i % 2 ? light : dark)
+        if (shape.ends[i]) fillPoly(shape.ends[i], MAP.wall[1])
       })
-      fillPoly(wall, MAP.arcWall)
+      // The front edge of every row catches the stage light.
+      ctx.beginPath()
+      shape.edges.forEach(traceLine)
+      ctx.strokeStyle = MAP.stepEdge
+      ctx.lineWidth = Math.max(0.6, scale * 0.04)
+      ctx.stroke()
+      if (!shape.back.length) return
+
+      const { x0, x1, y1 } = section.bounds
+      const high = project((x0 + x1) / 2, y1, section.rows[section.rows.length - 1]!.z)[1]
+      const low = project((x0 + x1) / 2, y1, 0)[1]
+      const face = ctx.createLinearGradient(0, high, 0, low)
+      face.addColorStop(0, MAP.wall[0])
+      face.addColorStop(1, MAP.wall[1])
+      fillPoly(wall, face)
+      ctx.beginPath()
+      traceLine(shape.back)
+      ctx.strokeStyle = MAP.wallEdge
+      ctx.lineWidth = Math.max(0.8, scale * 0.06)
+      ctx.stroke()
     }
 
-    // One path per state, so 2,012 seats need only a few fills.
+    // In the open section a seat is a sprite. On the overview it is a few pixels wide, and 2,012 of
+    // them are a few batched paths, as are the dimmed sections around an open one. Shape carries the state in both: pan and back = free, half-filled ring =
+    // restricted, square with a wheelchair = accessible, folded bar = sold.
     function drawSeats(section: Section, isDimmed: boolean) {
-      const { color } = section.categoryInfo
-      const byState: Record<SeatState, Projected[]> = {
+      const color = CATEGORY_COLORS[section.category]!
+      const byState: Record<SeatState, [Seat, Projected][]> = {
         available: [],
         sold: [],
         restricted: [],
@@ -444,41 +528,94 @@ export function createMapRenderer({ geometry, scene, images, sprites }: MapDeps)
           const p = project(seat.x, seat.y, seat.z + 0.1)
           hits.seats.set(seat, p)
           if (p[0] > -20 && p[0] < width + 20 && p[1] > -20 && p[1] < height + 20) {
-            byState[seat.state].push(p)
+            byState[seat.state].push([seat, p])
           }
         }
       }
-      const traceDots = (points: Projected[], metres: number) => {
+      ctx.globalAlpha = isDimmed ? 0.4 : 1
+      if (scale > SPRITE_SCALE && !isDimmed) {
+        for (const kind of ['sold', 'available', 'restricted'] as const) {
+          for (const [seat, [x, y, k]] of byState[kind]) {
+            const r = SPRITE_REACH * k * ratio
+            const [cos, sin] = turns.get(seat)!
+            ctx.setTransform(cos, sin, -sin, cos, x * ratio, y * ratio)
+            const sprite = seatSprite(kind, section.category, 2 * r)
+            if (kind === 'sold') {
+              // A folded seat fills only the back half of its sprite.
+              const half = sprite.height / 2
+              ctx.drawImage(sprite, 0, half, sprite.width, half, -r, 0, 2 * r, r)
+            } else {
+              ctx.drawImage(sprite, -r, -r, 2 * r, 2 * r)
+            }
+          }
+        }
+        ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
+        for (const [, point] of byState.accessible) drawAccessibleSeat(point, color)
+        ctx.globalAlpha = 1
+        return
+      }
+
+      /** A box in the seat's own directions, in metres; y points to its back. */
+      const traceBoxes = (
+        seats: [Seat, Projected][],
+        halfWidth: number,
+        front: number,
+        back: number,
+      ) => {
         ctx.beginPath()
-        for (const [x, y, k] of points) {
+        for (const [seat, [x, y, k]] of seats) {
+          const [cos, sin] = turns.get(seat)!
+          const wx = halfWidth * k * cos
+          const wy = halfWidth * k * sin
+          const [fx, fy] = [-front * k * sin, front * k * cos]
+          const [bx, by] = [-back * k * sin, back * k * cos]
+          ctx.moveTo(x - wx + fx, y - wy + fy)
+          ctx.lineTo(x + wx + fx, y + wy + fy)
+          ctx.lineTo(x + wx + bx, y + wy + by)
+          ctx.lineTo(x - wx + bx, y - wy + by)
+        }
+      }
+      const isTiny = scale < 10
+      ctx.fillStyle = MAP.seatSoldEdge
+      traceBoxes(byState.sold, 0.18, 0.04, isTiny ? 0.2 : 0.16)
+      ctx.fill()
+      ctx.fillStyle = color
+      traceBoxes(byState.available, 0.21, -0.22, 0.22)
+      ctx.fill()
+      if (!isTiny) {
+        ctx.fillStyle = MAP.seatSeam
+        traceBoxes(byState.available, 0.21, 0.06, 0.11)
+        ctx.fill()
+        if (scale > SPRITE_SCALE) {
+          ctx.fillStyle = MAP.seatLight
+          traceBoxes(byState.available, 0.21, 0.11, 0.15)
+          ctx.fill()
+        }
+      }
+
+      const traceDots = (seats: [Seat, Projected][], metres: number) => {
+        ctx.beginPath()
+        for (const [, [x, y, k]] of seats) {
           const r = metres * k
           ctx.moveTo(x + r, y)
           ctx.arc(x, y, r, 0, 6.2832)
         }
       }
-      ctx.globalAlpha = isDimmed ? 0.4 : 1
-      ctx.fillStyle = section.soldOut ? MAP.seatSoldOut : MAP.seatSold
-      traceDots(byState.sold, scale > 24 ? 0.13 : 0.2)
-      ctx.fill()
       ctx.fillStyle = color
-      traceDots(byState.available, 0.225)
-      ctx.fill()
-      // Zoomed in: restricted = half-filled ring, accessible = square with a wheelchair.
-      // Shape as well as colour.
       if (scale > 15) {
         ctx.strokeStyle = color
         ctx.lineWidth = Math.max(1, scale * 0.045)
         traceDots(byState.restricted, 0.2)
         ctx.stroke()
         ctx.beginPath()
-        for (const [x, y, k] of byState.restricted) {
+        for (const [, [x, y, k]] of byState.restricted) {
           const r = 0.2 * k
           ctx.moveTo(x, y + r)
           ctx.arc(x, y, r, 1.5708, 4.7124)
           ctx.closePath()
         }
         ctx.fill()
-        for (const point of byState.accessible) drawAccessibleSeat(point, color)
+        for (const [, point] of byState.accessible) drawAccessibleSeat(point, color)
       } else {
         ctx.globalAlpha = isDimmed ? 0.25 : 0.55
         traceDots(byState.restricted, 0.2)
@@ -496,6 +633,9 @@ export function createMapRenderer({ geometry, scene, images, sprites }: MapDeps)
       roundedRect(x - r, y - r, 2 * r, 2 * r, r * 0.4)
       ctx.fill()
       if (r <= 5) return
+      ctx.strokeStyle = MAP.accessible
+      ctx.lineWidth = r * 0.16
+      ctx.stroke()
       ctx.strokeStyle = MAP.wheelchair
       ctx.lineWidth = r * 0.2
       ctx.lineCap = 'round'
@@ -546,6 +686,8 @@ export function createMapRenderer({ geometry, scene, images, sprites }: MapDeps)
         if (points.length === 1) ctx.lineTo(points[0]![0] + 0.01, points[0]![1])
         ctx.stroke()
       }
+      // Amber is as light as the seats, so a dark outline sets the group apart (spec §9).
+      strokeLine(MAP.selectionOutline, Math.max(r * 2 + 9, 18))
       strokeLine(stroke, Math.max(r * 2 + 4, 13))
       strokeLine(fill, Math.max(r * 2, 9))
       if (showNumbers && r > 8) {
@@ -719,7 +861,7 @@ export function createMapRenderer({ geometry, scene, images, sprites }: MapDeps)
           labelPosition(section),
           section.shape === 'rect' ? side : section.id,
           section.soldOut ? 'Tükendi' : formatPrice(section.price),
-          section.categoryInfo.color,
+          CATEGORY_COLORS[section.category]!,
           section.soldOut,
           extra,
         )
