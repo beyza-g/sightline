@@ -10,11 +10,11 @@ import { seatState } from '@/copy'
     <li><i class="restricted"></i>{{ seatState.restricted }}</li>
     <li>
       <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-        <rect width="16" height="16" rx="3.5" fill="#fff" />
-        <g fill="none" stroke="#0a1a4a" stroke-width="1.5" stroke-linecap="round">
+        <rect width="16" height="16" rx="3.5" fill="var(--category-1)" />
+        <g fill="none" stroke="#0c1a33" stroke-width="1.5" stroke-linecap="round">
           <path d="M9.6 11.6a3 3 0 1 1-3.4-4.2M7.4 6v3h2.7l1.2 2.8" />
         </g>
-        <circle cx="7.3" cy="3.8" r="1.3" fill="#0a1a4a" />
+        <circle cx="7.3" cy="3.8" r="1.3" fill="#0c1a33" />
       </svg>
       {{ seatState.accessible }}
     </li>
@@ -50,8 +50,14 @@ i {
   height: 14px;
   border-radius: 50%;
 }
+/* The seats as the map draws them: pan and back, and folded when sold. */
 .free {
-  background: var(--white);
+  border-radius: 4px 4px 3px 3px;
+  background: linear-gradient(
+    var(--category-1) 9px,
+    transparent 9px 10.5px,
+    var(--category-1) 10.5px
+  );
 }
 .group {
   width: 26px;
@@ -61,14 +67,14 @@ i {
   background: var(--amber);
 }
 .sold {
-  width: 8px;
-  height: 8px;
-  margin: 0 3px;
-  background: #56628c;
+  height: 7px;
+  border: 1.5px solid var(--sold-seat-edge);
+  border-radius: 3px;
+  background: var(--sold-seat);
 }
 .restricted {
-  border: 1.5px solid var(--white);
-  background: linear-gradient(90deg, var(--white) 50%, transparent 50%);
+  border: 1.5px solid var(--category-1);
+  background: linear-gradient(90deg, var(--category-1) 50%, transparent 50%);
 }
 /* No room next to the actions between the two layouts (spec §1). Phones show it above them, like
    the map key; without the group, which is not on the map while the legend is. */

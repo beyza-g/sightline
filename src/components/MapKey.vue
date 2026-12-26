@@ -12,7 +12,10 @@ const { categories } = useEngine().geometry
     <p>{{ venue.hint(ui.isMobile) }}</p>
     <ul>
       <li v-for="category in categories" :key="category.id">
-        <i :class="{ pit: category.id === 'P' }" :style="{ '--dot': category.color }"></i>
+        <i
+          :class="{ pit: category.id === 'P' }"
+          :style="{ '--dot': `var(--category-${category.id})` }"
+        ></i>
         {{ category.name }}
       </li>
     </ul>

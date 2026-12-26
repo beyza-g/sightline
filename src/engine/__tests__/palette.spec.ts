@@ -1,9 +1,9 @@
 // @vitest-environment node
 // Contrast on the palette (spec §9, docs/plan-v2.md §4).
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
-import geometry from '../../../design/venue-geometry.json'
-import { AMBER, MAP, NIGHT, SPEC, TERRACE_COLORS, grade } from '../render/palette'
+import { AMBER, CATEGORY_COLORS, MAP, NIGHT, SPEC, TERRACE_COLORS, grade } from '../render/palette'
 
 type Rgb = [number, number, number]
 
@@ -36,10 +36,8 @@ const contrast = (ink: string, surface: string, below = '#000000') => {
   return ratio(paint(ink, background), background)
 }
 
-// The label colours of the seated sections. Ayakta has its own (ADR-6).
-const categories = geometry.categories
-  .filter((category) => category.id !== 'P')
-  .map((category) => category.color)
+const categories = Object.values(CATEGORY_COLORS)
+const terraces = Object.values(TERRACE_COLORS).flat()
 
 describe('text on the canvas', () => {
   // The plates let a little of the picture through; white below them is the worst case.
@@ -55,9 +53,11 @@ describe('text on the canvas', () => {
     ['tooltip detail', MAP.tooltipDetail, MAP.tooltip],
     ['seat number', MAP.seatNumber, AMBER],
     ['sound desk', MAP.deskText, MAP.deskTop],
-    ...Object.values(TERRACE_COLORS)
-      .flat()
-      .map((terrace): [string, string, string] => ['row number', MAP.rowNumber, terrace]),
+    ...[...terraces, MAP.stairs].map((floor): [string, string, string] => [
+      'row number',
+      MAP.rowNumber,
+      floor,
+    ]),
   ]
 
   it.each(plates)('%s: %s on %s', (_, ink, surface) => {
@@ -102,8 +102,37 @@ describe('v2 colours', () => {
     }
   })
 
-  // Known problem 2: sold seats are too close to the terrace. The folded shape carries the state.
-  it('cannot show a sold seat by colour alone', () => {
-    expect(contrast(NIGHT.sold, NIGHT.surface)).toBeLessThan(3)
+  // Known problem 2: charcoal sold seats are too close to the terrace, so their shape carries the
+  // state, and its pale edge has to be seen (backlog 8). Luminance only, so it holds in greyscale.
+  it('cannot show a sold seat by its charcoal alone', () => {
+    expect(contrast(MAP.seatSold, NIGHT.surface)).toBeLessThan(3)
+  })
+
+  it.each([...terraces, ...MAP.soldRows])('outlines sold seats on a %s terrace', (terrace) => {
+    expect(contrast(MAP.seatSoldEdge, terrace)).toBeGreaterThanOrEqual(3)
+  })
+
+  it.each(Object.keys(CATEGORY_COLORS))('category %s seats read on their terrace', (id) => {
+    for (const terrace of TERRACE_COLORS[id]!) {
+      expect(contrast(CATEGORY_COLORS[id]!, terrace)).toBeGreaterThanOrEqual(3)
+    }
+  })
+})
+
+describe('tokens.css', () => {
+  const tokens = readFileSync('src/styles/tokens.css', 'utf8')
+  const token = (name: string) => new RegExp(`--${name}: ([^;]+);`).exec(tokens)?.[1]
+
+  it.each(Object.keys(CATEGORY_COLORS))('has the map colours of category %s', (id) => {
+    expect(token(`category-${id}`)).toBe(CATEGORY_COLORS[id])
+    expect(token(`category-${id}-terrace`)).toBe(TERRACE_COLORS[id]![0])
+    expect(token(`category-${id}-terrace-alt`)).toBe(TERRACE_COLORS[id]![1])
+  })
+
+  it('has the map colours of the standing area and the sold seats', () => {
+    expect(token('pit-dot')).toBe(NIGHT.standing)
+    expect(token('sold-seat')).toBe(MAP.seatSold)
+    expect(token('sold-seat-edge')).toBe(MAP.seatSoldEdge)
+    expect([token('sold-terrace'), token('sold-terrace-alt')]).toEqual(MAP.soldRows)
   })
 })
