@@ -41,7 +41,7 @@ jobs:
         run: echo "playwright=$(jq -r '.packages["node_modules/@playwright/test"].version' package-lock.json)" >> "$GITHUB_OUTPUT"
 
   browser:
-    name: E2E and parity (Chromium)
+    name: E2E and visual (Chromium)
     needs: image
     runs-on: ubuntu-latest
     # The same image as baselines.yml, with the browsers and their libraries.
@@ -56,8 +56,8 @@ jobs:
       - run: npm ci
       # Builds the app first (playwright.config.ts).
       - run: npm run test:e2e -- --project=chromium
-      # Oracle and port are drawn live on this machine, so no Linux baselines are needed.
-      - run: npm run test:parity
+      # Compares with the committed baselines and never writes them (baselines.yml does).
+      - run: npm run test:visual
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
