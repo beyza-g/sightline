@@ -30,9 +30,23 @@ jobs:
       - run: npm run build-only
       - run: npm run check:size
 
+  image:
+    name: Playwright version
+    runs-on: ubuntu-latest
+    outputs:
+      playwright: ${{ steps.lock.outputs.playwright }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: lock
+        run: echo "playwright=$(jq -r '.packages["node_modules/@playwright/test"].version' package-lock.json)" >> "$GITHUB_OUTPUT"
+
   browser:
     name: E2E and parity (Chromium)
+    needs: image
     runs-on: ubuntu-latest
+    # The same image as baselines.yml, with the browsers and their libraries.
+    container:
+      image: mcr.microsoft.com/playwright:v${{ needs.image.outputs.playwright }}-noble
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -40,18 +54,6 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - id: playwright
-        run: echo "version=$(npx playwright --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v6
-        id: browsers
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-chromium-${{ steps.playwright.outputs.version }}
-      - if: steps.browsers.outputs.cache-hit != 'true'
-        run: npx playwright install --with-deps chromium
-      # The system libraries are not part of the cache.
-      - if: steps.browsers.outputs.cache-hit == 'true'
-        run: npx playwright install-deps chromium
       # Builds the app first (playwright.config.ts).
       - run: npm run test:e2e -- --project=chromium
       # Oracle and port are drawn live on this machine, so no Linux baselines are needed.
