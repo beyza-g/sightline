@@ -1,70 +1,156 @@
-# sightline
+# Sightline — Biletix, reimagined
 
-This template should help get you started developing with Vue 3 in Vite.
+**See your seat before you buy it.**
 
-## Recommended IDE Setup
+[Live demo](https://sightline-five-tawny.vercel.app) · Independent concept, not affiliated with Biletix. All data is demo data.
 
-[VS Code](https://code.visualstudio.com/) + [Vue (Official)](https://marketplace.visualstudio.com/items?itemName=Vue.volar) (and disable Vetur).
+<!-- Hero GIF: save it as docs/hero.gif, then replace the line below with ![The flow from event page to seat view](docs/hero.gif) -->
 
-## Recommended Browser Setup
+> _Hero GIF to come._
 
-- Chromium-based browsers (Chrome, Edge, Brave, etc.):
-  - [Vue.js devtools](https://chromewebstore.google.com/detail/vuejs-devtools/nhdogjmejiglipccpnnnanhbledajbpd)
-  - [Turn on Custom Object Formatter in Chrome DevTools](http://bit.ly/object-formatters)
-- Firefox:
-  - [Vue.js devtools](https://addons.mozilla.org/en-US/firefox/addon/vue-js-devtools/)
-  - [Turn on Custom Object Formatter in Firefox DevTools](https://fxdx.dev/firefox-devtools-custom-object-formatters/)
+## The problem
 
-## Type Support for `.vue` Imports in TS
+Three buyer complaints, paraphrased:
 
-TypeScript cannot handle type information for `.vue` imports by default, so we replace the `tsc` CLI with `vue-tsc` for type checking. In editors, we need [Volar](https://marketplace.visualstudio.com/items?itemName=Vue.volar) to make the TypeScript language service aware of `.vue` types.
+1. A seat looks available on the map, but when it's your turn the site says the selected seats are not available.[^1]
+2. A group picks seats side by side, but the tickets come out in consecutive rows instead.[^2]
+3. For some events you can only pick a block; the seats are assigned automatically, and buyers say they weren't told before paying.[^3]
 
-## Customize configuration
+Industry research on event ticketing UX (Baymard) finds that key decision information is often shown only after the buyer has invested effort.[^4]
 
-See [Vite Configuration Reference](https://vite.dev/config/).
+[^1]: Şikayetvar: <https://www.sikayetvar.com/biletix/biletixte-tarkan-konseri-icin-koltuk-secimi-sorunu-ve-magduriyet>
 
-## Project Setup
+[^2]: Şikayetvar: <https://www.sikayetvar.com/biletix/biletixte-yan-yana-koltuk-seciminde-arka-arkaya-yerlesme-sorunu>
+
+[^3]: Şikayetvar: <https://www.sikayetvar.com/biletix/biletixte-oturma-duzeni-ve-gec-destek-sorunu>
+
+[^4]: Baymard Institute: <https://baymard.com/research-articles/event-ticketing-ux-research-launch>
+
+## The idea
+
+Put the view next to the price. Choosing a seat shows the stage from that seat, what is in the way, and what your whole group pays.
+
+## The flow
+
+1. **Say how many.** 1 to 8 people.
+2. **Pick a section.** The map shows a price on each one; the camera moves in.
+3. **Place the group.** See the view, a rating and the total. Move it, or compare.
+4. **Check and finish.** A summary, then a demo ticket. No payment, no real ticket.
+
+The interface is in Turkish.
+
+## Features
+
+- **Group seating:** the group is placed as one block. If it does not fit, the nearest place that does is offered.
+- **View preview with plan inset:** the stage as seen from the seat, with a small plan showing where you sit and which way you look. Three short labels describe distance, angle and obstructions or side screens.
+- **Suggestions:** best view, balanced, and lowest price.
+- **Compare:** up to three places side by side, with the differences in words.
+- **Keyboard-only:** sections, seats and the standing area can all be chosen without a pointer.
+
+## Engineering
+
+### Architecture
+
+```mermaid
+flowchart TD
+  subgraph vue["Vue"]
+    ui["Views and components"]
+    stores["Pinia stores: plain UI state"]
+  end
+  subgraph wrappers["Canvas wrappers"]
+    cameras["MapView, SeatView: camera, input"]
+  end
+  subgraph engine["Engine: TypeScript, no Vue"]
+    logic["Logic: venue, sight lines, groups, moves"]
+    render["Renderer: Canvas 2D map, seat view, plan"]
+  end
+  geometry[("venue-geometry.json")]
+
+  ui <--> stores
+  ui --> cameras
+  stores --> logic
+  cameras --> logic
+  cameras --> render
+  render --> logic
+  geometry --> logic
+```
+
+The engine sits outside Vue's reactivity (`markRaw`): its objects are cyclic and compared by identity. GSAP animates the DOM; the canvas cameras use their own tweens. Reasons and trade-offs: [docs/decisions.md](docs/decisions.md).
+
+### The prototype is the test oracle
+
+The design handoff includes a working engine, [design/engine.js](design/engine.js). Tests import it and compare the TypeScript port against it.
+
+| Parity  | How                                                                    | Pass rule                |
+| ------- | ---------------------------------------------------------------------- | ------------------------ |
+| Logic   | Every seat × group size 1–8, sight lines, standing area, scroll camera | Exact match              |
+| Drawing | 13 camera positions, oracle and port drawn in the same browser         | ≤ 0.05% of pixels differ |
+
+Intended differences are written down, for example restricted pricing ([ADR-13](docs/decisions.md#adr-13-every-kısıtlı-seat-has-the-restricted-price)) and the extra price line on map labels ([ADR-10](docs/decisions.md#adr-10-restricted-prices-on-the-labels-and-keyboard-access-to-the-canvas)).
+
+### CI
+
+GitHub Actions runs on every pull request and on `main`:
+
+- type-check, lint, format check, unit tests, build
+- end-to-end and drawing parity tests (Playwright, Chromium)
+- Lighthouse on desktop and mobile
+- commit message check (pull requests only)
+
+### Budgets
+
+| Budget                                     | Limit    | Measured  |
+| ------------------------------------------ | -------- | --------- |
+| Initial JavaScript, gzip                   | < 250 KB | 74.2 KB   |
+| Lighthouse performance, desktop and mobile | ≥ 90     | see below |
+
+### Lighthouse
+
+Performance only, event page (`/`), 3 runs each, local production build on macOS, 26 December 2026.
+
+|                   | Score | First Contentful Paint | Largest Contentful Paint | Total Blocking Time | Layout Shift |
+| ----------------- | ----- | ---------------------- | ------------------------ | ------------------- | ------------ |
+| Desktop, 1440×900 | 100   | 0.4 s                  | 0.6–0.7 s                | 0 ms                | 0            |
+| Mobile, 390×844   | 91    | 1.6 s                  | 3.4–3.5 s                | 0 ms                | 0            |
+
+### Accessibility
+
+- An axe test visits every screen at 1440 and 390 wide and fails on serious or critical violations.
+- The canvas map has DOM equivalents: a section list and a seat grid with arrow-key navigation.
+- Dialogs and sheets trap focus and give it back; Esc closes one layer at a time.
+- Toasts are announced, seat states differ by shape as well as colour, and reduced motion is respected.
+
+## Built with
+
+Vue 3, TypeScript, Pinia, GSAP, Vitest, Playwright.
+
+Designed with Claude Design, built with Claude Code:
+
+| Model             | Work                                                                                                             |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Claude Opus 5.5   | Build plan and architecture decisions                                                                            |
+| Claude Opus 5.6   | Map rendering and input, venue flow, first part of the event page                                                |
+| Claude Sonnet 5.6 | Engine logic, seat view rendering, app shell and CI, seat panel and compare, summary and confirmation, hardening |
+
+## Run it
+
+Needs Node 22.18+ or 24.12+.
 
 ```sh
 npm install
+npm run dev            # development server
+npm run test:unit      # unit and logic parity tests
+npx playwright install # once, before the browser tests
+npm run test:e2e       # end-to-end tests
+npm run test:parity    # drawing parity
 ```
 
-### Compile and Hot-Reload for Development
+Commit conventions: [CONTRIBUTING.md](CONTRIBUTING.md).
 
-```sh
-npm run dev
-```
+## Disclaimer
 
-### Type-Check, Compile and Minify for Production
+Sightline is an independent design concept. It is not affiliated with, endorsed by or connected to Biletix. The event, artist, venue, prices and seats are fictional demo data. Nothing is sold.
 
-```sh
-npm run build
-```
+## Images
 
-### Run Unit Tests with [Vitest](https://vitest.dev/)
-
-```sh
-npm run test:unit
-```
-
-### Run End-to-End Tests with [Playwright](https://playwright.dev)
-
-```sh
-# Install browsers for the first run
-npx playwright install
-
-# Builds the app, serves it with `vite preview` on port 4173 and runs the end-to-end tests
-npm run test:e2e
-# Runs the tests only on Chromium
-npm run test:e2e -- --project=chromium
-# Runs the tests of a specific file
-npm run test:e2e -- tests/example.spec.ts
-# Runs the tests in debug mode
-npm run test:e2e -- --debug
-```
-
-### Lint with [ESLint](https://eslint.org/)
-
-```sh
-npm run lint
-```
+Photos are modified (cropped, recoloured, cut out) and used only in this non-commercial portfolio demo. Rights stay with their owners; if you own one and want it removed, open an issue.
