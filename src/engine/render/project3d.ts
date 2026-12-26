@@ -145,8 +145,8 @@ export function createProjector(ctx: CanvasRenderingContext2D, lens: Lens) {
     }
   }
 
-  // A 3D line, cut at the near limit. Uses the current stroke style.
-  const drawSegment = (p: Vec3, q: Vec3) => {
+  // Adds a 3D line, cut at the near limit, to the current path.
+  const traceSegment = (p: Vec3, q: Vec3) => {
     let a = toCamera(p)
     let b = toCamera(q)
     if (a[1] < NEAR && b[1] < NEAR) return
@@ -160,11 +160,25 @@ export function createProjector(ctx: CanvasRenderingContext2D, lens: Lens) {
     }
     const s = toScreen(a)
     const r = toScreen(b)
-    ctx.beginPath()
     ctx.moveTo(s[0], s[1])
     ctx.lineTo(r[0], r[1])
+  }
+
+  // One 3D line in the current stroke style.
+  const drawSegment = (p: Vec3, q: Vec3) => {
+    ctx.beginPath()
+    traceSegment(p, q)
     ctx.stroke()
   }
 
-  return { toCamera, toScreen, project, clipNear, tracePath, drawTexturedQuad, drawSegment }
+  return {
+    toCamera,
+    toScreen,
+    project,
+    clipNear,
+    tracePath,
+    drawTexturedQuad,
+    traceSegment,
+    drawSegment,
+  }
 }
