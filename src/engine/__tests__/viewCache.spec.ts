@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { createVenueEngine } from '..'
+import { createSight, VIEW_CACHE_CAP } from '../sight'
 import type { ViewPlace } from '../SeatView'
 import { geometry } from './oracle'
 
@@ -26,5 +27,19 @@ describe('view cache', () => {
       const { describeView } = createVenueEngine(geometry)
       for (const place of order) expect(describeView(place)).toStrictEqual(cold(place))
     }
+  })
+  it('never holds more than the cap, and drops the least recently used', () => {
+    const { describeView, cachedViews } = createSight(createVenueEngine(geometry).geometry)
+    const at = (i: number) => describeView({ ...point, visibleShare: i / 100 })
+    const first = at(0)
+    const second = at(1)
+    let most = 0
+    for (let i = 2; i < VIEW_CACHE_CAP + 100; i++) {
+      at(i)
+      expect(at(0)).toBe(first)
+      most = Math.max(most, cachedViews())
+    }
+    expect(most).toBe(VIEW_CACHE_CAP)
+    expect(at(1)).not.toBe(second)
   })
 })
