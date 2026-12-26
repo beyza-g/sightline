@@ -122,3 +122,49 @@ export const FEED = {
   singer: '#040b26',
   ledLine: 'rgba(2,8,30,.14)',
 } as const
+
+// v2 (docs/v2-visual-spec.md §3). Nothing draws with these yet.
+
+/** 2D has no tone mapping, so saturation and contrast (spec §5) go into the colour itself. */
+export function grade(hex: string, saturation = 1.05, contrast = 1.08) {
+  const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+  const luma = 0.2126 * rgb[0]! + 0.7152 * rgb[1]! + 0.0722 * rgb[2]!
+  const channels = rgb.map((value) => {
+    const saturated = luma + (value - luma) * saturation
+    const graded = (saturated - 0.5) * contrast + 0.5
+    return Math.round(Math.min(1, Math.max(0, graded)) * 255)
+      .toString(16)
+      .padStart(2, '0')
+  })
+  return `#${channels.join('')}`
+}
+
+/** As written in the spec. */
+export const SPEC = {
+  background: '#080D19',
+  shadow: '#101827',
+  surface: '#202B3B',
+  concrete: '#697386',
+  stageFloor: '#171B24',
+  led: '#073E9E',
+  keyLight: '#FFF0D6',
+  beamBlue: '#287BFF',
+  beamCyan: '#56D9F5',
+  beamAmber: '#FFB224',
+  magenta: '#D65B9D',
+  haze: '#9EACC7',
+  crowd: '#090D16',
+  crowdLight: '#8E8290',
+  category1: '#E9E5DC',
+  category2: '#71C8DB',
+  category3: '#A99ACF',
+  standing: '#347BFA',
+  accessible: '#83C7B2',
+  selected: '#FFB224',
+  sold: '#394354',
+} as const
+
+/** What the 2D renderers draw. */
+export const NIGHT = Object.fromEntries(
+  Object.entries(SPEC).map(([name, hex]) => [name, grade(hex)]),
+) as Record<keyof typeof SPEC, string>
