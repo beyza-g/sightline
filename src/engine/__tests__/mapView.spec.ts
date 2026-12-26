@@ -127,7 +127,61 @@ const plainCalls = ({ handlers }: ReturnType<typeof createMap>) => ({
   fail: handlers.fail.mock.calls.map(([seat, group, sold]) => [seat.id, group?.key, sold]),
 })
 
-describe('hit tests match the oracle', () => {
+type Box = [x0: number, y0: number, x1: number, y1: number]
+
+const boxAround = (points: MapPoint[]): Box => {
+  const xs = points.map(([x]) => x)
+  const ys = points.map(([, y]) => y)
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]
+}
+
+/** Where the prototype keeps what it can hit. */
+interface OracleHits {
+  map: { pitPath: PolygonPath; labelBoxes?: [string, number, number, number, number][] }
+  sections: {
+    floorPath: PolygonPath
+    wallPath: PolygonPath
+    rows: { seats: { screenX: number; screenY: number }[] }[]
+  }[]
+}
+
+/**
+ * Is a point near anything that either engine can hit? Both count, so that a shape that is wrong or
+ * missing in the port is still sampled densely. A click reaches this far from a seat.
+ */
+function nearShapes(oracle: Engine, a: MapView, b: MapView) {
+  const prototype: OracleHits = {
+    map: a as unknown as OracleHits['map'],
+    sections: (oracle as unknown as { geometry: OracleHits }).geometry.sections,
+  }
+  const hits = b['hits']!
+  const boxes: Box[] = [
+    ...prototype.sections.flatMap((section) => [
+      boxAround(section.floorPath.points),
+      boxAround(section.wallPath.points),
+      boxAround(
+        section.rows.flatMap((row) => row.seats.map((q): MapPoint => [q.screenX, q.screenY])),
+      ),
+    ]),
+    boxAround(prototype.map.pitPath.points),
+    ...(prototype.map.labelBoxes ?? []).map(([, x, y, w, h]): Box => [x, y, x + w, y + h]),
+    ...[...hits.floors.values(), ...hits.walls.values(), hits.pit].map((path) =>
+      boxAround((path as unknown as PolygonPath).points),
+    ),
+    ...[...hits.seats.values()].map(([x, y]): Box => [x, y, x, y]),
+    ...hits.labels.map((l): Box => [l.x, l.y, l.x + l.width, l.y + l.height]),
+  ]
+  const reach = Math.max(13, b['cam']!.scale * 0.7)
+  return ([x, y]: MapPoint) =>
+    boxes.some(
+      ([x0, y0, x1, y1]) =>
+        x >= x0 - reach && x <= x1 + reach && y >= y0 - reach && y <= y1 + reach,
+    )
+}
+
+// Each case asks both engines about thousands of points, and every miss searches all 2,012 seats.
+// The slowest took 5.4 s on a CI runner, over Vitest's 5 s. Only this suite gets more time.
+describe('hit tests match the oracle', { timeout: 20_000 }, () => {
   const inset = { left: 0, right: 420, top: 0, bottom: 0 }
   const cases: [name: string, size: [number, number], state: MapState][] = [
     ['overview', [WIDTH, HEIGHT], {}],
@@ -162,8 +216,11 @@ describe('hit tests match the oracle', () => {
     )
     const found = new Set<unknown>()
     const mismatches: unknown[] = []
-    for (let x = 3; x < width; x += 13) {
-      for (let y = 3; y < height; y += 11) {
+    // Empty ground, where both find nothing, is sampled at every third point each way.
+    const isNear = nearShapes(oracle, a.map, b.map)
+    for (let x = 3, column = 0; x < width; x += 13, column++) {
+      for (let y = 3, row = 0; y < height; y += 11, row++) {
+        if ((column % 3 || row % 3) && !isNear([x, y])) continue
         const label = larger.find(
           (l) => x >= l.x && x <= l.x + l.width && y >= l.y && y <= l.y + l.height,
         )
