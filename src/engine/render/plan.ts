@@ -1,6 +1,6 @@
 import { DEG } from '../math'
 import type { LinkedGeometry } from '../types'
-import { AMBER } from './view'
+import { AMBER, PLAN } from './palette'
 
 /** A group, or a bare point while the inset moves between two groups. */
 export interface PlanPlace {
@@ -31,7 +31,7 @@ export function createPlanRenderer(geometry: LinkedGeometry) {
     ctx.clearRect(0, 0, width, height)
     geometry.sections.forEach((q) => {
       const me = place.section && place.section.id === q.id
-      ctx.fillStyle = me ? 'rgba(255,255,255,.55)' : 'rgba(160,190,255,.26)'
+      ctx.fillStyle = me ? PLAN.ownSection : PLAN.section
       ctx.beginPath()
       if (q.shape === 'rect') {
         ctx.rect(
@@ -51,14 +51,14 @@ export function createPlanRenderer(geometry: LinkedGeometry) {
       }
       ctx.fill()
     })
-    ctx.fillStyle = 'rgba(2,77,223,.75)'
+    ctx.fillStyle = PLAN.pit
     ctx.beginPath()
     ctx.moveTo(toX(0), toY(0))
     ctx.arc(toX(0), toY(0), 14 * scale, Math.PI / 2 - 78 / DEG, Math.PI / 2 + 78 / DEG)
     ctx.fill()
-    ctx.fillStyle = 'rgba(255,255,255,.35)'
+    ctx.fillStyle = PLAN.desk
     ctx.fillRect(toX(desk.x[0]), toY(desk.y[0]), 5.4 * scale, 2.7 * scale)
-    ctx.fillStyle = '#fff'
+    ctx.fillStyle = PLAN.stage
     ctx.fillRect(toX(-11), toY(-10), 22 * scale, 10 * scale)
     geometry.screens.forEach((q) => ctx.fillRect(toX(q.x[0]), toY(-2) - 1.2, 6.2 * scale, 2.4))
     // The cone opens to the stage corners that the person really faces, which differ in the side sections.
@@ -77,7 +77,7 @@ export function createPlanRenderer(geometry: LinkedGeometry) {
               [-11, 0],
               [11, 0],
             ]
-    ctx.fillStyle = 'rgba(255,178,36,.38)'
+    ctx.fillStyle = PLAN.cone
     ctx.strokeStyle = AMBER
     ctx.lineWidth = 1.4
     ctx.beginPath()
@@ -94,7 +94,7 @@ export function createPlanRenderer(geometry: LinkedGeometry) {
     ctx.stroke()
     ctx.setLineDash([])
     ctx.fillStyle = AMBER
-    ctx.strokeStyle = '#0a0f22'
+    ctx.strokeStyle = PLAN.dotEdge
     ctx.lineWidth = 1.5
     ctx.beginPath()
     // TECH-DEBT(ADR-6): arcs end at 7, not 2π.

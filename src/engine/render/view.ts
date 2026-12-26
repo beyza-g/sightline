@@ -2,11 +2,9 @@ import { CROWD_SPRITES, type Images } from '../images'
 import { DEG, clamp, lerp } from '../math'
 import type { createScene } from '../scene'
 import type { Box, LinkedGeometry } from '../types'
+import { AMBER, VIEW, withAlpha } from './palette'
 import { NEAR, createProjector, type Vec2, type Vec3 } from './project3d'
 import type { StageSprites } from './stageSprites'
-
-export const AMBER = '#FFB224' // the selected group, everywhere
-const WHITE = 'rgba(255,255,255,' // completed with an alpha value where it is used
 
 export interface ViewCamera {
   x: number
@@ -94,9 +92,9 @@ export function createViewRenderer({ geometry, crowd, images: imageStore, sprite
     ctx.globalCompositeOperation = 'source-over'
     ctx.globalAlpha = 1
     let gradient = ctx.createLinearGradient(0, horizonY - height * 0.75, 0, horizonY)
-    gradient.addColorStop(0, '#02040c')
-    gradient.addColorStop(0.55, '#071335')
-    gradient.addColorStop(1, '#1b3f8f')
+    gradient.addColorStop(0, VIEW.sky[0])
+    gradient.addColorStop(0.55, VIEW.sky[1])
+    gradient.addColorStop(1, VIEW.sky[2])
     ctx.fillStyle = gradient
     ctx.fillRect(0, 0, width, height)
     if (images.hill) {
@@ -115,7 +113,7 @@ export function createViewRenderer({ geometry, crowd, images: imageStore, sprite
         ctx.restore()
       }
     }
-    ctx.fillStyle = '#02040b'
+    ctx.fillStyle = VIEW.ground
     ctx.fillRect(0, horizonY, width, height)
     const stageCamera = toCamera([0, -6, 5])
     const stageScreen = toScreen(stageCamera)
@@ -129,9 +127,9 @@ export function createViewRenderer({ geometry, crowd, images: imageStore, sprite
       stageScreen[1],
       glowRadius,
     )
-    gradient.addColorStop(0, 'rgba(60,120,255,.62)')
-    gradient.addColorStop(0.45, 'rgba(20,70,220,.26)')
-    gradient.addColorStop(1, 'rgba(0,20,90,0)')
+    gradient.addColorStop(0, VIEW.stageGlow[0])
+    gradient.addColorStop(0.45, VIEW.stageGlow[1])
+    gradient.addColorStop(1, VIEW.stageGlow[2])
     ctx.fillStyle = gradient
     ctx.fillRect(0, 0, width, height)
     ctx.globalCompositeOperation = 'source-over'
@@ -188,7 +186,7 @@ export function createViewRenderer({ geometry, crowd, images: imageStore, sprite
         const b0 = h[2] + m.h * s - m.headY * s - h[3] * 0.12
         const b1 = horizonY + (focal * cam.eye) / h[0]
         if (b1 > b0) {
-          ctx.fillStyle = '#03071a'
+          ctx.fillStyle = VIEW.body
           ctx.fillRect(h[1] - h[3] * 0.2, b0, h[3] * 0.4, b1 - b0)
         }
       }
@@ -230,7 +228,7 @@ export function createViewRenderer({ geometry, crowd, images: imageStore, sprite
         const a = lerp(q.angle![0], q.angle![1], i / 8) / DEG
         o.push([Math.sin(a) * (l.radius! + 0.8), Math.cos(a) * (l.radius! + 0.8), l.z + 0.5])
       }
-      fillPoly(o, '#050b22')
+      fillPoly(o, VIEW.terrace)
     }
     heads.sort((a, b) => b[0] - a[0])
     // From here on, things that can cover each other wait in `items` as [depth, draw].
@@ -254,7 +252,7 @@ export function createViewRenderer({ geometry, crowd, images: imageStore, sprite
           [stageLeftX, 0, 11],
           [stageLeftX, -9, 11],
         ],
-        '#0a2a86',
+        VIEW.stageSide,
       )
     }
     if (cam.x < stageRightX) {
@@ -265,7 +263,7 @@ export function createViewRenderer({ geometry, crowd, images: imageStore, sprite
           [stageRightX, 0, 11],
           [stageRightX, -9, 11],
         ],
-        '#0a2a86',
+        VIEW.stageSide,
       )
     }
     drawTexturedQuad(
@@ -288,7 +286,7 @@ export function createViewRenderer({ geometry, crowd, images: imageStore, sprite
         [stageRightX, -9, 11],
         [stageLeftX, -9, 11],
       ],
-      '#081c5c',
+      VIEW.stageHeader,
     )
     drawTexturedQuad(
       images.stage,
@@ -315,9 +313,9 @@ export function createViewRenderer({ geometry, crowd, images: imageStore, sprite
         ])
       ) {
         gradient = ctx.createLinearGradient(0, a[1], 0, Math.max(b[1], a[1] + 2))
-        gradient.addColorStop(0, '#8fc3ff')
-        gradient.addColorStop(0.35, '#2f6cf2')
-        gradient.addColorStop(1, '#071c58')
+        gradient.addColorStop(0, VIEW.stageFloor[0])
+        gradient.addColorStop(0.35, VIEW.stageFloor[1])
+        gradient.addColorStop(1, VIEW.stageFloor[2])
         ctx.fillStyle = gradient
         ctx.fill()
       }
@@ -351,8 +349,8 @@ export function createViewRenderer({ geometry, crowd, images: imageStore, sprite
       const b = toScreen(B[0])
       const c = toScreen(B[1])
       gradient = ctx.createLinearGradient(a[0], a[1], (b[0] + c[0]) / 2, b[1])
-      gradient.addColorStop(0, 'rgba(205,228,255,.34)')
-      gradient.addColorStop(1, 'rgba(80,140,255,0)')
+      gradient.addColorStop(0, VIEW.beam[0])
+      gradient.addColorStop(1, VIEW.beam[1])
       ctx.fillStyle = gradient
       ctx.beginPath()
       ctx.moveTo(a[0] - 1, a[1])
@@ -362,9 +360,9 @@ export function createViewRenderer({ geometry, crowd, images: imageStore, sprite
       ctx.fill()
       const rr = pixelsAt(A[1]) * 0.42
       gradient = ctx.createRadialGradient(a[0], a[1], 0, a[0], a[1], rr)
-      gradient.addColorStop(0, 'rgba(240,248,255,.95)')
-      gradient.addColorStop(0.25, 'rgba(140,190,255,.5)')
-      gradient.addColorStop(1, 'rgba(40,90,255,0)')
+      gradient.addColorStop(0, VIEW.lamp[0])
+      gradient.addColorStop(0.25, VIEW.lamp[1])
+      gradient.addColorStop(1, VIEW.lamp[2])
       ctx.fillStyle = gradient
       ctx.fillRect(a[0] - rr, a[1] - rr, rr * 2, rr * 2)
     }
@@ -383,8 +381,8 @@ export function createViewRenderer({ geometry, crowd, images: imageStore, sprite
       const b = toScreen(B)
       const w = pixelsAt(B[1]) * 1.5
       gradient = ctx.createLinearGradient(a[0], a[1], b[0], b[1])
-      gradient.addColorStop(0, 'rgba(120,170,255,.34)')
-      gradient.addColorStop(1, 'rgba(60,110,255,0)')
+      gradient.addColorStop(0, VIEW.sideBeam[0])
+      gradient.addColorStop(1, VIEW.sideBeam[1])
       ctx.fillStyle = gradient
       ctx.beginPath()
       ctx.moveTo(a[0] - 1.5, a[1])
@@ -432,7 +430,7 @@ export function createViewRenderer({ geometry, crowd, images: imageStore, sprite
         [1.9, -6.2, floorZ + 0.55],
         [-1.9, -6.2, floorZ + 0.55],
       ],
-      '#06143c',
+      VIEW.riser,
     )
     const band: Parameters<typeof drawFigure>[] = [
       [figures.drum, 0, -7, floorZ + 0.55, 1.75],
@@ -456,7 +454,7 @@ export function createViewRenderer({ geometry, crowd, images: imageStore, sprite
           [mx + 0.38, -0.7, floorZ + 0.38],
           [mx - 0.38, -0.7, floorZ + 0.38],
         ],
-        '#030816',
+        VIEW.monitor,
       )
     }
     if (cam.y > 0) {
@@ -468,7 +466,7 @@ export function createViewRenderer({ geometry, crowd, images: imageStore, sprite
           [stageLeftX, 0, floorZ],
         ])
       ) {
-        ctx.fillStyle = '#040a1f'
+        ctx.fillStyle = VIEW.stageBase
         ctx.fill()
       }
       fillPoly(
@@ -478,7 +476,7 @@ export function createViewRenderer({ geometry, crowd, images: imageStore, sprite
           [stageRightX, 0, floorZ],
           [stageLeftX, 0, floorZ],
         ],
-        '#3f7dff',
+        VIEW.stageEdge,
       )
     }
     if (cam.x < stageLeftX) {
@@ -489,7 +487,7 @@ export function createViewRenderer({ geometry, crowd, images: imageStore, sprite
           [stageLeftX, 0, floorZ],
           [stageLeftX, -10, floorZ],
         ],
-        '#040a1f',
+        VIEW.stageBase,
       )
     }
     if (cam.x > stageRightX) {
@@ -500,7 +498,7 @@ export function createViewRenderer({ geometry, crowd, images: imageStore, sprite
           [stageRightX, 0, floorZ],
           [stageRightX, -10, floorZ],
         ],
-        '#040a1f',
+        VIEW.stageBase,
       )
     }
     if (images.haze) {
@@ -579,9 +577,9 @@ export function createViewRenderer({ geometry, crowd, images: imageStore, sprite
           [...B, z1],
           [...A, z1],
         ],
-        'rgba(6,14,40,.86)',
+        VIEW.tower,
       )
-      ctx.strokeStyle = 'rgba(150,190,255,.62)'
+      ctx.strokeStyle = VIEW.truss
       ctx.lineWidth = Math.max(1, height / 620)
       const n = 16
       ctx.beginPath()
@@ -648,7 +646,7 @@ export function createViewRenderer({ geometry, crowd, images: imageStore, sprite
               [b + 0.12, y, d + 0.12],
               [a - 0.12, y, d + 0.12],
             ],
-            '#02050f',
+            VIEW.screenFrame,
           )
           if (cam.y > y + 0.05) {
             drawTexturedQuad(
@@ -670,8 +668,8 @@ export function createViewRenderer({ geometry, crowd, images: imageStore, sprite
               const r = pixelsAt(m[1]) * 7
               ctx.globalCompositeOperation = 'lighter'
               gradient = ctx.createRadialGradient(p[0], p[1], 0, p[0], p[1], r)
-              gradient.addColorStop(0, 'rgba(70,130,255,.2)')
-              gradient.addColorStop(1, 'rgba(0,30,120,0)')
+              gradient.addColorStop(0, VIEW.screenGlow[0])
+              gradient.addColorStop(1, VIEW.screenGlow[1])
               ctx.fillStyle = gradient
               ctx.fillRect(p[0] - r, p[1] - r, 2 * r, 2 * r)
               ctx.globalCompositeOperation = 'source-over'
@@ -685,7 +683,7 @@ export function createViewRenderer({ geometry, crowd, images: imageStore, sprite
                 [a, y + 0.2, d],
                 [a, y - 0.2, d],
               ],
-              '#0a1430',
+              VIEW.screenSide,
             )
           }
           if (cam.x > b) {
@@ -696,11 +694,11 @@ export function createViewRenderer({ geometry, crowd, images: imageStore, sprite
                 [b, y + 0.2, d],
                 [b, y - 0.2, d],
               ],
-              '#0a1430',
+              VIEW.screenSide,
             )
           }
           if (cam.y <= y + 0.05) {
-            ctx.strokeStyle = 'rgba(110,150,230,.32)'
+            ctx.strokeStyle = VIEW.screenBack
             ctx.lineWidth = Math.max(1, height / 700)
             for (let i = 1; i < 5; i++) {
               drawSegment([lerp(a, b, i / 5), y, c], [lerp(a, b, i / 5), y, d])
@@ -737,7 +735,7 @@ export function createViewRenderer({ geometry, crowd, images: imageStore, sprite
                 [deskX1, deskY1, z0],
                 [deskX0, deskY1, z0],
               ],
-              '#02050f',
+              VIEW.deskUnder,
             )
           }
           if (cam.x < deskX0) {
@@ -772,7 +770,7 @@ export function createViewRenderer({ geometry, crowd, images: imageStore, sprite
             c1,
           )
         }
-        ctx.strokeStyle = '#0b1a44'
+        ctx.strokeStyle = VIEW.deskPost
         for (const [a, b] of [
           [deskX0, deskY0],
           [deskX1, deskY0],
@@ -820,11 +818,11 @@ export function createViewRenderer({ geometry, crowd, images: imageStore, sprite
             ])
           }
         })
-        bx(0, desk.console[1], '#050b20', '#040918', '#0a1840')
-        ctx.strokeStyle = 'rgba(120,170,255,.75)'
+        bx(0, desk.console[1], ...VIEW.deskConsole)
+        ctx.strokeStyle = VIEW.deskEdge
         ctx.lineWidth = Math.max(1, height / 520)
         drawSegment([deskX0, deskY1, 1.2], [deskX1, deskY1, 1.2])
-        ctx.strokeStyle = '#0b1a44'
+        ctx.strokeStyle = VIEW.deskPost
         for (const a of [deskX0, deskX1]) {
           const d = depthOf(a, deskY1)
           if (d > NEAR) {
@@ -832,8 +830,8 @@ export function createViewRenderer({ geometry, crowd, images: imageStore, sprite
             drawSegment([a, deskY1, 0], [a, deskY1, desk.canopy[0]])
           }
         }
-        bx(desk.canopy[0], desk.canopy[1], '#0a1533', '#070f28', '#101f4c')
-        ctx.strokeStyle = 'rgba(120,170,255,.5)'
+        bx(desk.canopy[0], desk.canopy[1], ...VIEW.deskCanopy)
+        ctx.strokeStyle = VIEW.canopyEdge
         ctx.lineWidth = Math.max(1, height / 520)
         drawSegment([deskX0, deskY1, 3], [deskX1, deskY1, 3])
         drawSegment([deskX0, deskY0, 3], [deskX1, deskY0, 3])
@@ -860,9 +858,9 @@ export function createViewRenderer({ geometry, crowd, images: imageStore, sprite
       0,
       stageScreen[1] + height * 0.42,
     )
-    gradient.addColorStop(0, 'rgba(20,50,140,0)')
-    gradient.addColorStop(0.6, 'rgba(38,84,200,' + (0.05 + 0.17 * hazeAmount) + ')')
-    gradient.addColorStop(1, 'rgba(20,50,140,0)')
+    gradient.addColorStop(0, VIEW.haze)
+    gradient.addColorStop(0.6, withAlpha(VIEW.hazeMiddle, 0.05 + 0.17 * hazeAmount))
+    gradient.addColorStop(1, VIEW.haze)
     ctx.fillStyle = gradient
     ctx.fillRect(0, 0, width, height)
     ctx.globalCompositeOperation = 'source-over'
@@ -874,8 +872,8 @@ export function createViewRenderer({ geometry, crowd, images: imageStore, sprite
       height * 0.5,
       Math.max(width, height) * 0.72,
     )
-    gradient.addColorStop(0, 'rgba(1,3,12,0)')
-    gradient.addColorStop(1, 'rgba(1,3,12,.62)')
+    gradient.addColorStop(0, VIEW.vignette[0])
+    gradient.addColorStop(1, VIEW.vignette[1])
     ctx.fillStyle = gradient
     ctx.fillRect(0, 0, width, height)
     // --- Layer 7 ---
@@ -885,8 +883,8 @@ export function createViewRenderer({ geometry, crowd, images: imageStore, sprite
       ctx.globalAlpha = lineOpacity
       ctx.lineCap = 'round'
       const lw = Math.max(1, height / 480)
-      const W1 = WHITE + '.92)'
-      const W2 = WHITE + '.5)'
+      const W1 = VIEW.line
+      const W2 = VIEW.lineFaint
       const E = (b: Box, c: string, w: number) => {
         ctx.strokeStyle = c
         ctx.lineWidth = w
@@ -905,7 +903,7 @@ export function createViewRenderer({ geometry, crowd, images: imageStore, sprite
           }
         }
       }
-      ctx.shadowColor = 'rgba(0,10,50,.8)'
+      ctx.shadowColor = VIEW.lineShadow
       ctx.shadowBlur = 3
       E(
         {

@@ -1,4 +1,5 @@
 import { makeCanvas } from '../images'
+import { FIGURE } from './palette'
 
 export type FigureKind = 'sing' | 'gtr' | 'bass' | 'drum'
 
@@ -79,11 +80,11 @@ export function drawFigureSprite(kind: FigureKind, height: number) {
     ctx.restore()
   }
   ctx.save()
-  ctx.shadowColor = '#bfe0ff'
+  ctx.shadowColor = FIGURE.glow
   ctx.shadowBlur = height * 0.03
-  paint('#d6ecff', 0.008)
+  paint(FIGURE.outline, 0.008)
   ctx.restore()
-  paint('#050a1a', -0.004)
+  paint(FIGURE.body, -0.004)
   return canvas
 }
 

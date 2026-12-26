@@ -1,14 +1,15 @@
 import { makeCanvas } from '../images'
+import { FEED } from './palette'
 
 // The "live feed" on both side screens: a drawn singer in profile on a blue glow, with faint LED lines.
 export function drawScreenFeed(haze?: CanvasImageSource) {
   const canvas = makeCanvas(620, 660)
   const ctx = canvas.getContext('2d')!
   const glow = ctx.createRadialGradient(360, 210, 20, 320, 300, 520)
-  glow.addColorStop(0, '#f2f9ff')
-  glow.addColorStop(0.3, '#8fc0ff')
-  glow.addColorStop(0.65, '#1f5cf0')
-  glow.addColorStop(1, '#06195c')
+  glow.addColorStop(0, FEED.background[0])
+  glow.addColorStop(0.3, FEED.background[1])
+  glow.addColorStop(0.65, FEED.background[2])
+  glow.addColorStop(1, FEED.background[3])
   ctx.fillStyle = glow
   ctx.fillRect(0, 0, 620, 660)
   if (haze) {
@@ -54,21 +55,21 @@ export function drawScreenFeed(haze?: CanvasImageSource) {
     ctx.stroke()
   }
   ctx.save()
-  ctx.shadowColor = '#e9f5ff'
+  ctx.shadowColor = FEED.rimGlow
   ctx.shadowBlur = 30
-  ctx.fillStyle = '#cfe6ff'
-  ctx.strokeStyle = '#cfe6ff'
+  ctx.fillStyle = FEED.rim
+  ctx.strokeStyle = FEED.rim
   singer()
   ctx.restore()
   ctx.save()
   ctx.translate(-5, 5)
-  ctx.shadowColor = '#071548'
+  ctx.shadowColor = FEED.shadow
   ctx.shadowBlur = 8
-  ctx.fillStyle = '#040b26'
-  ctx.strokeStyle = '#040b26'
+  ctx.fillStyle = FEED.singer
+  ctx.strokeStyle = FEED.singer
   singer()
   ctx.restore()
-  ctx.fillStyle = 'rgba(2,8,30,.14)'
+  ctx.fillStyle = FEED.ledLine
   for (let i = 0; i < 660; i += 4) {
     ctx.fillRect(0, i, 620, 1)
   }
