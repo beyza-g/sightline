@@ -354,9 +354,12 @@ describe('wheel input', () => {
 
 describe("Safari's trackpad pinch", () => {
   const gesture = (canvas: HTMLCanvasElement, type: string, scale: number, [x, y]: MapPoint) => {
-    const event = Object.assign(new MouseEvent(type, { clientX: x, clientY: y, cancelable: true }), {
-      scale,
-    })
+    const event = Object.assign(
+      new MouseEvent(type, { clientX: x, clientY: y, cancelable: true }),
+      {
+        scale,
+      },
+    )
     canvas.dispatchEvent(event)
     return event
   }

@@ -10,10 +10,13 @@ for (const [name, viewport] of Object.entries(SIZES)) {
     test('the map and the preview say that they are loading', async ({ page }) => {
       let release = () => {}
       const held = new Promise<void>((resolve) => (release = resolve))
-      await page.route(/\/assets\/(crowd|stage|sound-desk|night-hills).*\.(webp|jpg)$/, async (route) => {
-        await held
-        await route.continue()
-      })
+      await page.route(
+        /\/assets\/(crowd|stage|sound-desk|night-hills).*\.(webp|jpg)$/,
+        async (route) => {
+          await held
+          await route.continue()
+        },
+      )
       const note = page.getByText('Yükleniyor…')
       await page.goto('/mekan', { waitUntil: 'domcontentloaded' })
       await page.getByRole('button', { name: '3 kişi', exact: true }).click()
