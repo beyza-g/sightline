@@ -80,6 +80,15 @@ describe('v2 colours', () => {
     expect(NIGHT.selected).not.toBe(SPEC.selected.toLowerCase())
   })
 
+  it.each([
+    ['deep background', NIGHT.background, SPEC.background],
+    ['venue shadows', NIGHT.shadow, SPEC.shadow],
+  ])('keep the %s navy, not near-black', (_, drawn, spec) => {
+    expect(drawn).toBe(spec)
+    const [red, green, blue] = paint(drawn)
+    expect(blue - Math.max(red, green)).toBeGreaterThanOrEqual(10)
+  })
+
   it.each([NIGHT.selected, ...seats])('%s reads against the terraces', (color) => {
     expect(contrast(color, NIGHT.surface)).toBeGreaterThanOrEqual(3)
     expect(contrast(color, NIGHT.background)).toBeGreaterThanOrEqual(3)

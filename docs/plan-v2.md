@@ -23,7 +23,7 @@ First, in its own PR. The `describeView` cache key in `sight.ts` ignores `visibl
 
 ## 1. Stage A: 2D grade
 
-- **`render/palette.ts` (new):** spec §3 colours with contrast and saturation already applied, since 2D has no tone mapping. The oracle reads `venue-geometry.json`, so its colours stay; `MapKey.vue`, `SeatLegend.vue` and `tokens.css` get the new ones.
+- **`render/palette.ts` (new):** spec §3 colours with contrast and saturation already applied, since 2D has no tone mapping; the deep background and venue shadows keep the spec's values, so the navy does not turn near-black. The oracle reads `venue-geometry.json`, so its colours stay; `MapKey.vue`, `SeatLegend.vue` and `tokens.css` get the new ones.
 - **`render/map.ts`:** `drawGround` (navy, warm practicals), `drawStage` (warm key; blue, cyan, amber and magenta beams; haze), `drawTerrace` (concrete, lit step edges, stairs in the aisles), `drawDesk` (solid structure), `drawSeats`. Vignette and grain go under the labels, capsule and tooltip.
 - **Seats:** zoomed in, a pre-drawn sprite with pan, back and shadow. On the overview they are a few pixels wide, so they stay batched paths with a highlight. Sold seats are desaturated and folded up. The restricted and wheelchair shapes stay.
 - **`render/view.ts`:** layers 1 (sky), 3 (stage), 4 (beams, haze), 5 (warm rim on heads and towers) and 6 (vignette, grain). Layer 7, "Çizim", is unchanged.

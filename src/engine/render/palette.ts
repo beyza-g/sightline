@@ -165,6 +165,12 @@ export const SPEC = {
 } as const
 
 /** What the 2D renderers draw. */
-export const NIGHT = Object.fromEntries(
-  Object.entries(SPEC).map(([name, hex]) => [name, grade(hex)]),
-) as Record<keyof typeof SPEC, string>
+export const NIGHT = {
+  ...(Object.fromEntries(Object.entries(SPEC).map(([name, hex]) => [name, grade(hex)])) as Record<
+    keyof typeof SPEC,
+    string
+  >),
+  // The background tones are not graded: the contrast step would turn the navy near-black.
+  background: SPEC.background,
+  shadow: SPEC.shadow,
+}
