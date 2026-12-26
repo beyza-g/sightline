@@ -168,3 +168,26 @@ for (const [name, stage] of [
     expect(foreground).toBeLessThan(30)
   })
 }
+
+// The wall is a backdrop (ADR-20): darker than the key light, and without a bright middle.
+test('view-D7-4: the LED wall is darker than the key light and even', async ({ page }) => {
+  await open(page)
+  const camera = CAMERAS.find((c) => c.name === 'view-D7-4')!
+  const { data, width } = PNG.sync.read(await render(page, camera))
+  const mean = (x0: number, y0: number, w: number, h: number) => {
+    let sum = 0
+    for (let y = y0; y < y0 + h; y++) {
+      for (let x = x0; x < x0 + w; x++) {
+        const i = (y * width + x) * 4
+        sum += 0.2126 * data[i]! + 0.7152 * data[i + 1]! + 0.0722 * data[i + 2]!
+      }
+    }
+    return sum / (w * h)
+  }
+  const wall = mean(260, 140, 420, 110)
+  const middle = mean(430, 170, 60, 60)
+  const floor = mean(330, 284, 200, 8)
+  console.log('wall', wall.toFixed(1), 'middle', middle.toFixed(1), 'floor', floor.toFixed(1))
+  expect(wall).toBeLessThan(0.75 * floor)
+  expect(middle).toBeLessThan(1.35 * wall)
+})

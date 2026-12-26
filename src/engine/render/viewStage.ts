@@ -184,14 +184,12 @@ export function createStage(geometry: LinkedGeometry, images: Images, art: Stage
   /** Haze over the stage: in front of the wall and the beams, but behind the band. */
   function drawHaze(shot: Shot) {
     const { ctx } = shot
-    // The bloom of the wall.
     ctx.globalCompositeOperation = 'screen'
-    shot.drawGlow(art.key(), [0, -9, 5.4], 9, 0.7)
-    ctx.globalAlpha = 0.85
+    ctx.globalAlpha = 0.3
     shot.drawGlow(art.coolHaze(), [-3.5, -5, 6.6], 13, 0.46)
-    ctx.globalAlpha = 0.7
+    ctx.globalAlpha = 0.26
     shot.drawGlow(art.coolHaze(), [5, -4, 8.2], 12, 0.42)
-    ctx.globalAlpha = 0.9
+    ctx.globalAlpha = 0.6
     shot.drawGlow(art.warmHaze(), [0.5, -6, 2.6], 11.5, 0.2)
     ctx.globalAlpha = 1
     ctx.globalCompositeOperation = 'source-over'

@@ -168,6 +168,7 @@ The canvas cameras keep the engine's own tweens (ADR-5), with these curves and t
 
 - The band is five cut-outs from one supplied sheet (`band.webp`), without the smoke that was baked into it. The keyboard player is new, and the drums stand beside the singer, so that neither hides the other from the middle seats. The side screens show a close crop of the singer.
 - The LED wall, beams and haze are drawn by code (`led.ts`, `stageArt.ts`). The map shows the same wall, band and side screens.
+- The wall is a calm backdrop: slow, low-contrast colour fields and a faint pixel grid, darker than the key light, so the band stands out as silhouettes. A first version with rays, rings and a bright middle read as a tunnel and overpowered the band.
 - In the seat panel the wall plays for 5 s after each arrival, slows down and holds; its last picture is its first. All other views, and reduced motion, show that still picture.
 - While only the wall moves, what is behind and in front of the stage is kept as two layers (`ViewLayers`), so those frames redraw the stage only.
 - The crowd sheets and `stage-textures` are regraded in `src/assets/venue/`. The files in `design/` stay as they were.

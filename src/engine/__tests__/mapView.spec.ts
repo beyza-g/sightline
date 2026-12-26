@@ -47,6 +47,9 @@ const gradient = { addColorStop: () => {} }
 const methods: Record<string, unknown> = {
   createRadialGradient: () => gradient,
   createLinearGradient: () => gradient,
+  createImageData: (width: number, height: number) => ({
+    data: new Uint8ClampedArray(width * height * 4),
+  }),
   measureText: (text: string) => ({ width: text.length * 4.5 }), // as Archivo at 9 px
   isPointInPath: (path: PolygonPath, x: number, y: number) => path.contains(x, y),
 }

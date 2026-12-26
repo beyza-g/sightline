@@ -179,25 +179,10 @@ export const LIGHT = {
 
 /** The pictures on the LED wall and the side screens. */
 export const LED = {
-  wall: ['#7fa8f4', '#2f6ce0', '#1450bd', '#0a3a97', '#062b78', '#031a4c'],
-  core: [
-    'rgba(255,238,210,.72)',
-    'rgba(255,210,154,.3)',
-    'rgba(150,150,230,.07)',
-    'rgba(40,90,220,0)',
-  ],
-  // "r,g,b" of the colours that drift over the wall.
-  drift: ['86,217,245', '214,91,157', '40,123,255', '255,158,44'],
-  ray: '170,206,255',
-  line: 'rgba(3,8,24,.13)',
-  feed: ['#fff1d8', '#a9c8ff', '#3f7df0', '#1246b4', '#05205e'],
-  feedBeams: [
-    [0.16, 0.42, '86,217,245'],
-    [0.86, 0.6, '255,190,110'],
-    [0.62, 0.9, '214,91,157'],
-  ],
+  // [r, g, b]. All of them are darker than the key light on the stage floor.
+  fields: { deep: [7, 27, 76], blue: [16, 55, 130], cyan: [26, 90, 128], magenta: [92, 42, 104] },
+  grid: 'rgba(3,8,24,.12)',
   feedRim: 'rgba(255,214,160,.9)',
-  feedLine: 'rgba(3,8,26,.26)',
 } as const
 
 export const VIEW = {

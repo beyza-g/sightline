@@ -1,73 +1,67 @@
 // What the LED wall and the two side screens show. Drawn by code, so there is no video file.
 import { makeCanvas } from '../images'
+import { clamp, lerp } from '../math'
 import { BAND_CELLS } from './band'
-import { LED, withAlpha } from './palette'
+import { createNoise } from './noise'
+import { LED } from './palette'
 
 export const LED_WIDTH = 640
 export const LED_HEIGHT = 247
-const TURN = 2 * Math.PI
-const RAYS = 7
+const FIELD_WIDTH = 96 // px; the fields are soft, so they are made small and enlarged
+const FIELD_HEIGHT = 37
+const FIELD_SIZE = 27 // px of a typical field
+const DRIFT = 0.4 // how far the fields move in one loop, in fields
+
+const noise = createNoise(41)
+const between = (from: number, to: number, value: number) => {
+  const t = clamp((value - from) / (to - from), 0, 1)
+  return t * t * (3 - 2 * t)
+}
+let fields: HTMLCanvasElement | undefined
+
+/** Soft areas of colour without a middle or a direction, so that nothing leads the eye off the band. */
+function drawFields(phase: number) {
+  fields ??= makeCanvas(FIELD_WIDTH, FIELD_HEIGHT)
+  const ctx = fields.getContext('2d')!
+  const picture = ctx.createImageData(FIELD_WIDTH, FIELD_HEIGHT)
+  // Each layer of noise moves on its own small circle, so the loop closes without a jump.
+  const a = 2 * Math.PI * phase
+  const [dx, dy] = [Math.cos(a) * DRIFT, Math.sin(a) * DRIFT]
+  const { deep, blue, cyan, magenta } = LED.fields
+  for (let y = 0, i = 0; y < FIELD_HEIGHT; y++) {
+    for (let x = 0; x < FIELD_WIDTH; x++, i += 4) {
+      const u = x / FIELD_SIZE
+      const v = y / FIELD_SIZE
+      const lift = between(0.15, 0.85, noise(u + dx, v + dy))
+      const cool = between(0.4, 0.85, noise(u * 0.8 - dy + 20, v + dx + 7)) * 0.55
+      const warm = between(0.5, 0.85, noise(u * 0.7 + dy + 41, v * 0.9 - dx + 30)) * 0.4
+      for (let c = 0; c < 3; c++) {
+        let value = lerp(deep[c]!, blue[c]!, lift)
+        value = lerp(value, cyan[c]!, cool)
+        picture.data[i + c] = lerp(value, magenta[c]!, warm)
+      }
+      picture.data[i + 3] = 255
+    }
+  }
+  ctx.putImageData(picture, 0, 0)
+  return fields
+}
+
+/** The lamps of an LED panel: a dark line between every row and every column. */
+function drawPixelGrid(ctx: CanvasRenderingContext2D, w: number, h: number, pitch: number) {
+  ctx.fillStyle = LED.grid
+  for (let y = 0; y < h; y += pitch) ctx.fillRect(0, y, w, 1)
+  for (let x = 0; x < w; x += pitch) ctx.fillRect(x, 0, 1, h)
+}
 
 /**
- * The visual on the wall behind the band: slow rays, drifting colour and rings of light. `phase`
- * runs from 0 to 1, and 1 is the same picture as 0, so it loops, and it can stop there.
+ * The visual on the wall behind the band: slow colour fields, darker than the key light on the
+ * stage. `phase` runs from 0 to 1, and 1 is the same picture as 0, so it loops, and can stop there.
  */
 export function drawLed(ctx: CanvasRenderingContext2D, phase: number) {
-  const [w, h] = [LED_WIDTH, LED_HEIGHT]
-  const x = w / 2
-  const y = h * 0.56
-  const fillGlow = (cx: number, cy: number, r: number, colors: readonly string[]) => {
-    const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, r)
-    colors.forEach((color, i) => glow.addColorStop(i / (colors.length - 1), color))
-    ctx.fillStyle = glow
-    ctx.fillRect(0, 0, w, h)
-  }
-  ctx.globalCompositeOperation = 'source-over'
-  fillGlow(x, y, w * 0.58, LED.wall)
-
-  ctx.globalCompositeOperation = 'lighter'
-  LED.drift.forEach((rgb, i) => {
-    const a = TURN * (phase + i / LED.drift.length)
-    const cx = x + Math.cos(a) * w * 0.33
-    const cy = h * 0.5 + Math.sin(a * 2) * h * 0.3
-    fillGlow(cx, cy, w * 0.24, [withAlpha(rgb, 0.3), withAlpha(rgb, 0.09), withAlpha(rgb, 0)])
-  })
-
-  // One turn of the loop moves every ray to the place of the next one of its kind.
-  const reach = w * 0.62
-  for (let i = 0; i < RAYS * 2; i++) {
-    const wide = i % 2 === 0
-    const a = ((i / 2 + phase) / RAYS) * TURN
-    const spread = wide ? 0.085 : 0.03
-    const ray = ctx.createRadialGradient(x, y, h * 0.08, x, y, reach)
-    // Nothing in the middle, where all of them meet.
-    ray.addColorStop(0, withAlpha(LED.ray, 0))
-    ray.addColorStop(0.16, withAlpha(LED.ray, wide ? 0.26 : 0.42))
-    ray.addColorStop(1, withAlpha(LED.ray, 0))
-    ctx.fillStyle = ray
-    ctx.beginPath()
-    ctx.moveTo(x, y)
-    ctx.lineTo(x + Math.cos(a - spread) * reach, y + Math.sin(a - spread) * reach)
-    ctx.lineTo(x + Math.cos(a + spread) * reach, y + Math.sin(a + spread) * reach)
-    ctx.fill()
-  }
-  for (let i = 0; i < 3; i++) {
-    const age = (phase + i / 3) % 1
-    ctx.strokeStyle = withAlpha(LED.ray, 0.2 * Math.sin(Math.PI * age))
-    ctx.lineWidth = 2 + age * 7
-    ctx.beginPath()
-    ctx.arc(x, y, h * 0.16 + age * w * 0.42, 0, TURN)
-    ctx.stroke()
-  }
-  // Screen and not lighter: the core stays round and soft, and never clips to a white disc.
-  ctx.globalCompositeOperation = 'screen'
-  fillGlow(x, y, h * 0.6, LED.core)
-
-  // The rows of the LED panels, and the seams between them.
-  ctx.globalCompositeOperation = 'source-over'
-  ctx.fillStyle = LED.line
-  for (let row = 0; row < h; row += 4) ctx.fillRect(0, row, w, 1)
-  for (let column = 64; column < w; column += 64) ctx.fillRect(column, 0, 1, h)
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(drawFields(phase), 0, 0, LED_WIDTH, LED_HEIGHT)
+  drawPixelGrid(ctx, LED_WIDTH, LED_HEIGHT, 4)
 }
 
 /** The wall as it stands when nothing moves. */
@@ -77,40 +71,22 @@ export function makeLedStill() {
   return canvas
 }
 
-/** The live picture on both side screens: a close crop of the lead singer on a blue wall of light. */
+/** The live picture on both side screens: a close crop of the lead singer in front of the wall. */
 export function drawScreenFeed(band: CanvasImageSource | undefined) {
   const [w, h] = [620, 660]
   const canvas = makeCanvas(w, h)
   const ctx = canvas.getContext('2d')!
-  const glow = ctx.createRadialGradient(w * 0.5, h * 0.36, 10, w * 0.5, h * 0.42, w * 0.86)
-  LED.feed.forEach((color, i) => glow.addColorStop(i / (LED.feed.length - 1), color))
-  ctx.fillStyle = glow
-  ctx.fillRect(0, 0, w, h)
-  ctx.globalCompositeOperation = 'lighter'
-  for (const [from, to, rgb] of LED.feedBeams) {
-    const light = ctx.createLinearGradient(from * w, 0, to * w, h * 0.9)
-    light.addColorStop(0, withAlpha(rgb, 0.5))
-    light.addColorStop(1, withAlpha(rgb, 0))
-    ctx.fillStyle = light
-    ctx.beginPath()
-    ctx.moveTo(from * w - 8, 0)
-    ctx.lineTo(from * w + 8, 0)
-    ctx.lineTo(to * w + 95, h)
-    ctx.lineTo(to * w - 95, h)
-    ctx.fill()
-  }
-  ctx.globalCompositeOperation = 'source-over'
+  // A part of the wall, in its own shape.
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(drawFields(0), 30, 0, FIELD_HEIGHT * (w / h), FIELD_HEIGHT, 0, 0, w, h)
   if (band) {
     // Head, microphone and shoulders.
     const { x, y } = BAND_CELLS.singer
-    ctx.imageSmoothingQuality = 'high'
     ctx.shadowColor = LED.feedRim
     ctx.shadowBlur = 16
     ctx.drawImage(band, x + 22, y, 244, 236, -8, 62, 636, 615)
     ctx.shadowBlur = 0
   }
-  ctx.fillStyle = LED.feedLine
-  for (let row = 0; row < h; row += 5) ctx.fillRect(0, row, w, 1.6)
-  for (let column = 62; column < w; column += 62) ctx.fillRect(column, 0, 1, h)
+  drawPixelGrid(ctx, w, h, 5)
   return canvas
 }
