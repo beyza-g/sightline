@@ -1,10 +1,13 @@
 // The still pictures of the map. Each is drawn once, and only copied in a frame.
 import { makeCanvas, type Images } from '../images'
-import { MAP } from './palette'
+import { createRandom } from '../math'
+import { MAP, withAlpha } from './palette'
 import { makeBloom } from './post'
 import type { StageSprites } from './stageSprites'
 
 export const BLOOM_STRENGTH = 0.5
+const TREE_SIZE = 128 // px
+const TREE_SEED = 21
 
 /** A round light, from its middle to its edge. */
 function makeGlow(colors: readonly string[], size: number) {
@@ -28,22 +31,32 @@ function makeStageGlow() {
   return canvas
 }
 
-/** A tree from above: a clump of leaves, lighter on the side of the stage. */
+/**
+ * Foliage from above. Every lobe fades out to nothing, so a tree has no outline, and neighbours
+ * melt into one dark mass.
+ */
 function makeTree([shade, light]: readonly [string, string], variant: number) {
-  const canvas = makeCanvas(64, 64)
+  const canvas = makeCanvas(TREE_SIZE, TREE_SIZE)
   const ctx = canvas.getContext('2d')!
-  const clump = (color: string, lift: number, size: number) => {
-    ctx.fillStyle = color
-    for (let i = 0; i < 11; i++) {
-      const a = i * 2.4 + variant
-      const r = 21 * Math.sqrt(i / 11)
-      ctx.beginPath()
-      ctx.arc(32 + Math.sin(a) * r, 32 + Math.cos(a) * r - lift, size, 0, 2 * Math.PI)
-      ctx.fill()
+  const random = createRandom(TREE_SEED + variant)
+  const lobes = (rgb: string, alpha: number, count: number, spread: number, size: number) => {
+    for (let i = 0; i < count; i++) {
+      const a = random() * 2 * Math.PI
+      const r = spread * Math.sqrt(random())
+      const reach = size * (0.7 + random() * 0.6)
+      const x = TREE_SIZE / 2 + Math.sin(a) * r
+      const y = TREE_SIZE / 2 + Math.cos(a) * r
+      const lobe = ctx.createRadialGradient(x, y, 0, x, y, reach)
+      lobe.addColorStop(0, withAlpha(rgb, alpha))
+      lobe.addColorStop(0.5, withAlpha(rgb, alpha * 0.45))
+      lobe.addColorStop(1, withAlpha(rgb, 0))
+      ctx.fillStyle = lobe
+      ctx.fillRect(x - reach, y - reach, reach * 2, reach * 2)
     }
   }
-  clump(shade, 0, 10)
-  clump(light, 2.5, 5)
+  // Within the picture: spread + 1.3 × size is at most half of its side.
+  lobes(shade, 0.19, 12, 26, 28)
+  lobes(light, 0.1, 9, 24, 14)
   return canvas
 }
 

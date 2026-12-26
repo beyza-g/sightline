@@ -75,11 +75,11 @@ export const TERRACE_COLORS: Record<string, [string, string]> = {
 export const MAP = {
   groundGlow: ['#1d2a48', NIGHT.background],
   concourse: NIGHT.shadow,
-  // Foliage: [shade, lit side].
+  // Foliage, "r,g,b": [shade, light]. Close to the ground, so the trees stay in the background.
   trees: [
-    ['#090f1b', '#0f1826'],
-    ['#0b1321', '#132032'],
-    ['#0f1a2b', '#1a2a3e'],
+    ['6,11,20', '18,30,44'],
+    ['7,13,23', '21,35,50'],
+    ['9,16,27', '25,41,56'],
   ],
   apron: '#141c2c',
   pit: ['#3f74d8', '#1d459c', '#12295f'],

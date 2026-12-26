@@ -107,7 +107,9 @@ const STAGE_BEAMS: [from: number, to: number, keyof typeof MAP.beams][] = [
 // TECH-DEBT(ADR-6): full circles end at 7, not 2π.
 export function createMapRenderer({ geometry, scene, images, sprites }: MapDeps) {
   const { desk, pit } = geometry
-  const { pitCrowd, trees } = scene
+  const { pitCrowd } = scene
+  // Drawn large and soft, so that they overlap; a third of them make the same masses.
+  const trees = scene.trees.filter((_, i) => i % 3 === 0)
   const outlines = new Map(geometry.sections.map((s) => [s.id, sectionOutlines(s)]))
   const terraces = new Map(geometry.sections.map((s) => [s.id, terraceShape(s)]))
   const aisles = aisleShapes(geometry.sections)
@@ -206,7 +208,7 @@ export function createMapRenderer({ geometry, scene, images, sprites }: MapDeps)
       ctx.fillRect(0, 0, width, height)
       for (const [a, b, size, shade] of trees) {
         const p = project(a, b, 1)
-        const r = size * p[2] * 1.15
+        const r = size * p[2] * 3
         if (p[0] < -r || p[0] > width + r || p[1] < -r || p[1] > height + r) continue
         const tree = art!.trees[shade < 0.4 ? 0 : shade < 0.8 ? 1 : 2]!
         ctx.drawImage(tree, p[0] - r, p[1] - r, r * 2, r * 2)

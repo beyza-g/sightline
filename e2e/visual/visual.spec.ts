@@ -101,3 +101,39 @@ test('map-overview-desktop: the grain has no repeating tile', async ({ page }) =
     expect(Math.abs(repeats(0, size))).toBeLessThan(0.2)
   }
 })
+
+// Hard edges make the trees read as dark blocks. The means of 4 px boxes leave the grain out.
+test('map-overview-desktop: the trees have no hard edges', async ({ page }) => {
+  await open(page)
+  const camera = CAMERAS.find((c) => c.name === 'map-overview-desktop')!
+  const { data, width } = PNG.sync.read(await render(page, camera))
+  const mean = (x0: number, y0: number) => {
+    let sum = 0
+    for (let y = y0; y < y0 + 4; y++) {
+      for (let x = x0; x < x0 + 4; x++) {
+        const i = (y * width + x) * 4
+        sum += data[i]! + data[i + 1]! + data[i + 2]!
+      }
+    }
+    return sum / 48 // 16 pixels, 3 channels
+  }
+  let steepest = 0
+  // The top right corner and the left edge, outside the venue.
+  for (const [left, top, right, bottom] of [
+    [1200, 0, 1432, 380],
+    [0, 0, 120, 380],
+  ] as const) {
+    for (let y = top; y < bottom; y += 4) {
+      for (let x = left; x < right; x += 4) {
+        const here = mean(x, y)
+        steepest = Math.max(
+          steepest,
+          Math.abs(here - mean(x + 4, y)),
+          Math.abs(here - mean(x, y + 4)),
+        )
+      }
+    }
+  }
+  console.log('steepest tree edge', steepest.toFixed(2))
+  expect(steepest).toBeLessThan(6)
+})
