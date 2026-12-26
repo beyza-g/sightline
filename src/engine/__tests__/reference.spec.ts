@@ -70,8 +70,6 @@ describe('spec §8', () => {
     [3, 367, ['C 8 5–7 7350', 'H 11 11–13 5850', 'L 1 9–11 3450']],
     [8, 27, ['I 12 5–12 15600', 'F 15 15–22 11600', 'R 1 3–10 9200']],
   ])('N=%i: %i groups and three suggestions', (size, count, expected) => {
-    // A fresh engine, as after a page load: the view cache ignores visibleShare (ADR-6), so an
-    // earlier group size can change a pick.
     const fresh = createVenueEngine(geometry)
     expect(fresh.allGroups(size)).toHaveLength(count)
     const picks = fresh.recommend(size).map(({ group }) => {

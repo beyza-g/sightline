@@ -53,6 +53,9 @@ export const isRestrictedView = (visibleShare: number, angle: number) =>
 /** Degrees from straight ahead, measured to the singer's spot, 2.5 m behind the stage edge. */
 export const azimuthOf = (x: number, y: number) => Math.atan2(x, y + 2.5) * DEG // + = right side
 
+/** Room for every seat and a scroll journey. */
+export const VIEW_CACHE_CAP = 4000
+
 export function createSight(geometry: LinkedGeometry) {
   const blockers = createBlockers(geometry)
 
@@ -107,7 +110,8 @@ export function createSight(geometry: LinkedGeometry) {
     return { mainBlocker, screens, stageShare: Math.round((free / points) * 100) }
   }
 
-  const viewCache: Record<string, View> = {}
+  // Least recently used first: a Map keeps the order of insertion.
+  const viewCache = new Map<string, View>()
 
   /**
    * The view in words. Returns three chips (distance, angle, sight), a rating, and the score
@@ -115,11 +119,14 @@ export function createSight(geometry: LinkedGeometry) {
    * so it is computed.
    */
   function describeView(place: Place): View {
-    // TECH-DEBT(ADR-6): the key ignores visibleShare, so two places at the same point with
-    // different shares get whichever view was asked for first.
-    const cacheKey = [place.x, place.y, place.eye].map((v) => v.toFixed(2)).join()
-    const cached = viewCache[cacheKey]
-    if (cached) return cached
+    // Every input, unrounded (ADR-15). A missing visibleShare joins as ''.
+    const cacheKey = [place.x, place.y, place.eye, place.visibleShare].join()
+    const cached = viewCache.get(cacheKey)
+    if (cached) {
+      viewCache.delete(cacheKey)
+      viewCache.set(cacheKey, cached)
+      return cached
+    }
 
     // Measured to a point 2.5 m behind the stage edge, where the singer stands.
     const distance = Math.hypot(place.x, place.y + 2.5)
@@ -182,7 +189,7 @@ export function createSight(geometry: LinkedGeometry) {
       (Math.min(leftScreen, rightScreen) < 90 ? 0.05 : 0) +
       clamp((place.eye - 1.7) / 3, 0, 1) * 0.08
 
-    return (viewCache[cacheKey] = {
+    const view: View = {
       distance,
       azimuth,
       visibleShare,
@@ -195,10 +202,13 @@ export function createSight(geometry: LinkedGeometry) {
       score,
       blockedBy: blocked ? sight.mainBlocker : null,
       screens: sight.screens,
-    })
+    }
+    if (viewCache.size >= VIEW_CACHE_CAP) viewCache.delete(viewCache.keys().next().value!)
+    viewCache.set(cacheKey, view)
+    return view
   }
 
-  return { blockers, lineOfSight, describeView }
+  return { blockers, lineOfSight, describeView, cachedViews: () => viewCache.size }
 }
 
 export type Sight = ReturnType<typeof createSight>
