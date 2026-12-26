@@ -67,7 +67,7 @@ Short ADRs for the Sightline build. Status is "Accepted" unless noted. Reference
 
 **Context.** The prototype loads Archivo from Google Fonts. The map draws its labels on a canvas, so the font is also part of visual parity.
 **Decision.** Ship the files of `@fontsource-variable/archivo` with the app; no request goes to Google. `src/styles/fonts.css` declares them as `Archivo`, the name the engine asks for, with the weight and width axes (display text uses `font-stretch: 125%`). Subsets: latin, latin-ext (Turkish letters, ₺) and the two arrows ← → from the extra file. The parity harness and the dev pages use the same file.
-**Consequences.** No third-party request, and the same font in tests and production. A character outside these ranges falls back to Helvetica or Arial; a new one needs its range added. The six characters the app uses from latin-ext (Ğ ğ İ Ş ş ₺) are a file of their own, `src/assets/fonts/archivo-turkish-wdth.woff2`, made with `pyftsubset --unicodes=U+11E-11F,U+130,U+15E-15F,U+20BA --layout-features='*'`; the full file loads only for other letters. Archivo's OFL must be listed in `ASSETS-LICENSE.md` (plan, task P).
+**Consequences.** No third-party request, and the same font in tests and production. A character outside these ranges falls back to Helvetica or Arial; a new one needs its range added. The six characters the app uses from latin-ext (Ğ ğ İ Ş ş ₺) are a file of their own, `src/assets/fonts/archivo-turkish-wdth.woff2`, made with `pyftsubset --unicodes=U+11E-11F,U+130,U+15E-15F,U+20BA --layout-features='*'`; the full file loads only for other letters.
 
 ## ADR-9: Performance budget of 250 KB initial JavaScript
 
@@ -120,3 +120,9 @@ Short ADRs for the Sightline build. Status is "Accepted" unless noted. Reference
 - The "Kısıtlı … 'den" lines are on the same sections with the same prices, because Sol Yan and Sağ Yan already had restricted seats.
 
 **Consequences.** The oracle gets the same difference in its data: `repriced.ts` reprices the seats that `design/engine.js` itself rates "Kısıtlı", so the unit and drawing parity stay exact for everything else. A group is rated from its middle, so a group rated "İyi" can hold a seat at the restricted price.
+
+## ADR-14: No image credits; modified photos used in a non-commercial demo with a removal note; site stays noindex
+
+**Context.** The images are made from photos whose photographers and sources are not recorded. Sightline is a non-commercial portfolio demo.
+**Decision.** No per-image credits or table of rights. The README says that the photos are modified, that rights stay with their owners, and that an owner can open an issue to have one removed. The site stays noindex (ADR-12). `design/assets.md` keeps which photo each file comes from and how it was edited.
+**Consequences.** The note and noindex give no permission to use the photos; an owner can still object. A removal means replacing every file made from that photo, listed in `design/assets.md`.
