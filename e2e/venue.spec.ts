@@ -37,6 +37,17 @@ async function openD(page: Page) {
 test.describe('desktop', () => {
   test.use({ viewport: DESKTOP })
 
+  test('"Tüm mekân" is off on the overview, and on in a section', async ({ page }) => {
+    await openVenue(page)
+    const overview = page.getByRole('button', { name: 'Tüm mekân' })
+    await expect(overview).toHaveAttribute('aria-disabled', 'true')
+    await openD(page)
+    await expect(overview).toHaveAttribute('aria-disabled', 'false')
+    await overview.click()
+    await expect(crumbs(page)).toHaveText('Mekân')
+    await expect(overview).toHaveAttribute('aria-disabled', 'true')
+  })
+
   test('three people on D7-4', async ({ page }) => {
     await openVenue(page)
     await openD(page)
