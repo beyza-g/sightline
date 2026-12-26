@@ -1,0 +1,14 @@
+# v2 backlog
+
+Design critique of the full flow at 1440 and 390 wide, ordered by user impact.
+
+1. **[390, seat map]** Seats are about 15 px apart and one tap places the group, so picking the intended seat by finger is hit and miss.
+2. **[390 and 1440, venue]** Browser or Android Back from an open section or seat panel leaves the venue for the event page instead of closing one layer.
+3. **[390, seat panel]** The seat view, the reason to choose here, is a short strip crowded by the plan inset, Çizim, ✕ and four step buttons, with two more buttons just above it.
+4. **[390, compare]** Columns stack one per screen, so two views cannot be seen together and comparing relies on memory.
+5. **[390, venue overview]** The map uses only about a quarter of the screen height, leaving 10 px labels packed together with empty space above and below.
+6. **[390 and 1440, open section]** Prices vanish once a section is open, so on touch a seat's price shows only after placing the group there.
+7. **[390 and 1440, suggestions]** "Kısıtlı görüş" on the cheapest card is the same small grey text as "Mükemmel görüş", so the trade-off is easy to miss.
+8. **[390 and 1440, seat map]** Sold seats are small dark dots on dark terraces that are barely visible, so a row's gaps and a sold-out block are hard to read.
+9. **[390 and 1440, event timeline]** Stopping the scroll between two hours leaves the time and text half faded over the photo and hard to read.
+10. **[390, summary]** The final check shows the view only 170 px high with the plan inset over it, too small to confirm the band and obstructions.
