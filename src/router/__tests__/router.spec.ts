@@ -28,6 +28,17 @@ describe('router', () => {
     expect((await open(path)).path).toBe(path)
   })
 
+  it.each([
+    ['/', 'Sightline'],
+    ['/mekan', 'Venue · Sightline'],
+    ['/ozet', 'Summary · Sightline'],
+    ['/onay', 'Confirmation · Sightline'],
+  ])('titles %s "%s"', async (path, title) => {
+    useFlowStore().pick(useEngine().standingGroup(2, 0, 5))
+    await open(path)
+    expect(document.title).toBe(title)
+  })
+
   it('sends an unknown path to the event page', async () => {
     expect((await open('/yok/boyle')).path).toBe('/')
   })
