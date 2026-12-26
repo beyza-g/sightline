@@ -63,7 +63,7 @@ const words = computed(() => {
 }
 .preview {
   position: relative;
-  aspect-ratio: 7 / 8;
+  min-height: 0;
   overflow: clip;
   border-radius: var(--radius-card);
 }
@@ -111,6 +111,17 @@ h3,
 }
 .button {
   font-weight: 400;
+}
+/* A low window: the button stays at the bottom while its column scrolls. */
+@media (max-height: 799.98px) {
+  .button {
+    position: sticky;
+    bottom: var(--space-12);
+    box-shadow: 0 0 0 var(--space-12) var(--white);
+  }
+  .button.outline {
+    background: var(--white);
+  }
 }
 @container app (max-width: 760px) {
   .preview {
