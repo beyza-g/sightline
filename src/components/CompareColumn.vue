@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, useTemplateRef } from 'vue'
 
 import { useEngine } from '@/composables/useEngine'
+import { useSlideIn } from '@/composables/useSlideIn'
 import { compare, panel, placeTitle } from '@/copy'
 import type { Group } from '@/engine'
 import AppButton from './AppButton.vue'
@@ -19,6 +20,8 @@ const props = defineProps<{
 defineEmits<{ choose: [] }>()
 
 const { describeView, placeLabel, formatPrice, compareDifferences } = useEngine()
+useSlideIn(useTemplateRef('column'), () => ({ x: 24, opacity: 0 }), 0.35, 'power2.out')
+
 const view = computed(() => describeView(props.group))
 const title = computed(() => placeTitle(props.group, placeLabel(props.group)))
 const alt = computed(() =>
@@ -34,7 +37,7 @@ const words = computed(() => {
 </script>
 
 <template>
-  <li class="column">
+  <li ref="column" class="column">
     <div class="preview">
       <SeatViewCanvas :place="group" :label="alt" thumb />
       <PlanInset class="inset" :place="group" />

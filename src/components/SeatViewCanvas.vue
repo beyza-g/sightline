@@ -15,6 +15,8 @@ const props = defineProps<{
   duration?: number
   showLines?: boolean
   thumb?: boolean
+  /** The LED wall plays for a moment after each arrival. */
+  live?: boolean
   /** The alt text, "{yer} konumundan sahne görünümü: {etiketler}". */
   label?: string
 }>()
@@ -27,7 +29,7 @@ let view: SeatView | null = null
 let observer: ResizeObserver | null = null
 
 onMounted(() => {
-  view = new (useEngine().SeatView)(canvas.value!, { thumb: props.thumb })
+  view = new (useEngine().SeatView)(canvas.value!, { thumb: props.thumb, live: props.live })
   view.setShowLines(!!props.showLines)
   view.go(props.place)
   observer = new ResizeObserver(() => view?.resize())

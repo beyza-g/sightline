@@ -1,10 +1,10 @@
-import type { Images } from '../images'
 import { clamp, formatPrice } from '../math'
 import type { createScene } from '../scene'
 import type { Group, LinkedGeometry, Seat, SeatGroup, SeatState, Section } from '../types'
 import { restrictedFrom } from '../venue'
 import type { Vec3 } from './project3d'
-import type { StageSprites } from './stageSprites'
+import { placeBand } from './band'
+import type { StageArt } from './stageArt'
 import { AMBER, CATEGORY_COLORS, MAP, TERRACE_COLORS, withAlpha } from './palette'
 import { BLOOM_STRENGTH, createMapArt, type MapArt } from './mapArt'
 import {
@@ -55,6 +55,8 @@ export interface MapFrame {
   sectionId: string | null
   hoveredSection: string | null
   selection: Group | null
+  /** 0 to 1 while a new selection grows in. */
+  selectionIn: number
   ghost: Ghost | null
   groupSize: number
 }
@@ -73,11 +75,11 @@ export interface MapHits {
 export interface MapDeps {
   geometry: LinkedGeometry
   scene: ReturnType<typeof createScene>
-  images: Images
-  sprites: StageSprites
+  art: StageArt
 }
 
 const STAGE_X = 11
+const PERSON = 1.85 // metres
 /** Pixels per metre. Above it seats are sprites, below it batched paths. */
 const SPRITE_SCALE = 20
 const LAMP_REACH = 0.55 // metres
@@ -105,7 +107,7 @@ const STAGE_BEAMS: [from: number, to: number, keyof typeof MAP.beams][] = [
 // bloom, crowd, terraces with their seats, vignette and grain, the selected and hovered groups,
 // tooltip, section labels.
 // TECH-DEBT(ADR-6): full circles end at 7, not 2π.
-export function createMapRenderer({ geometry, scene, images, sprites }: MapDeps) {
+export function createMapRenderer({ geometry, scene, art: stageArt }: MapDeps) {
   const { desk, pit } = geometry
   const { pitCrowd } = scene
   // Drawn large and soft, so that they overlap; a third of them make the same masses.
@@ -114,6 +116,7 @@ export function createMapRenderer({ geometry, scene, images, sprites }: MapDeps)
   const terraces = new Map(geometry.sections.map((s) => [s.id, terraceShape(s)]))
   const aisles = aisleShapes(geometry.sections)
   const lamps = placeLamps(aisles)
+  const band = placeBand(geometry)
   const finish = createFinish()
   const seatSprite = createSeatSprites()
   let art: MapArt | undefined // drawn on first use
@@ -132,7 +135,7 @@ export function createMapRenderer({ geometry, scene, images, sprites }: MapDeps)
 
   return function drawMap(frame: MapFrame): MapHits {
     const { ctx, width, height, ratio, project, scale, zoom, insets } = frame
-    const { sectionId, hoveredSection, selection, ghost } = frame
+    const { sectionId, hoveredSection, selection, selectionIn, ghost } = frame
     const hits: MapHits = {
       pit: new Path2D(),
       floors: new Map(),
@@ -178,7 +181,7 @@ export function createMapRenderer({ geometry, scene, images, sprites }: MapDeps)
       else ctx.rect(x, y, w, h)
     }
 
-    art ??= createMapArt(images, sprites)
+    art ??= createMapArt(stageArt)
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
     drawGround()
     drawPit()
@@ -267,20 +270,15 @@ export function createMapRenderer({ geometry, scene, images, sprites }: MapDeps)
         const b = project(STAGE_X, -9, 10)
         return [a[0], a[1], b[0] - a[0], project(-STAGE_X, -9, 1.5)[1] - a[1]]
       })()
-      if (art!.wall && wall[3] > 2) ctx.drawImage(art!.wall, ...wall)
+      if (wall[3] > 2) ctx.drawImage(art!.wall, ...wall)
 
-      const figures = sprites.bandFigures()
-      const band: [HTMLCanvasElement, number, number][] = [
-        [figures.drum, 0, -7],
-        [figures.gtr, -5, -4.2],
-        [figures.bass, 5, -4.4],
-        [figures.sing, 0, -2.5],
-      ]
-      for (const [figure, x, y] of band) {
-        const feet = project(x, y, 1.5)
-        const head = project(x, y, 3.35)
-        const h = Math.max(feet[1] - head[1], feet[2] * 0.75) * 1.12
-        ctx.drawImage(figure, feet[0] - h * 0.49, feet[1] - h * 0.95, h * 0.98, h)
+      const drawMember = stageArt.band()
+      for (const { role, x, y, z } of band) {
+        const feet = project(x, y, z)
+        const head = project(x, y, z + PERSON)
+        // Seen from above a person is short, so they are kept at least three quarters of their height.
+        const metre = Math.max((feet[1] - head[1]) / PERSON, feet[2] * 0.4)
+        drawMember?.(ctx, role, feet[0], feet[1], metre)
       }
 
       const screens = geometry.screens.map((screen): Box => {
@@ -291,7 +289,7 @@ export function createMapRenderer({ geometry, scene, images, sprites }: MapDeps)
       for (const [x, y, w, h] of screens) {
         ctx.fillStyle = MAP.screenFrame
         ctx.fillRect(x - 1, y - 1, w + 2, h + 2)
-        if (art!.feed) ctx.drawImage(art!.feed, x, y, w, h)
+        ctx.drawImage(art!.feed, x, y, w, h)
       }
 
       // The roof frame.
@@ -703,6 +701,20 @@ export function createMapRenderer({ geometry, scene, images, sprites }: MapDeps)
 
     function drawSelection() {
       if (!selection) return
+      ctx.save()
+      ctx.globalAlpha = selectionIn
+      if (selectionIn < 1) {
+        const [x, y] = project(selection.x, selection.y, selection.pit ? 0.1 : selection.z)
+        const size = 0.7 + 0.3 * selectionIn
+        ctx.translate(x, y)
+        ctx.scale(size, size)
+        ctx.translate(-x, -y)
+      }
+      drawSelected(selection)
+      ctx.restore()
+    }
+
+    function drawSelected(selection: Group) {
       if (selection.pit) {
         const [x, y, k] = project(selection.x, selection.y, 0.1)
         ctx.fillStyle = MAP.pitHalo

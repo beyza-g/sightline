@@ -12,7 +12,7 @@ let requested = false
 let frame: number | null = null
 let timer: ReturnType<typeof setTimeout> | null = null
 
-// After the next paint: on a slow line the pictures (430 kB) would hold back the screen's
+// After the next paint: on a slow line the pictures (340 kB) would hold back the screen's
 // words and font. The canvases can wait, and say that they are loading.
 function scheduleImages({ loadImages }: VenueEngine) {
   if (requested || frame !== null || timer !== null) return

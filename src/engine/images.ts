@@ -1,4 +1,4 @@
-export const IMAGE_KEYS = ['heads', 'stage', 'haze', 'desk', 'hill', 'near'] as const
+export const IMAGE_KEYS = ['heads', 'stage', 'band', 'desk', 'hill', 'near'] as const
 
 export type ImageKey = (typeof IMAGE_KEYS)[number]
 export type ImageUrls = Record<ImageKey, string>
@@ -24,10 +24,10 @@ export function makeCanvas(width: number, height: number) {
   return canvas
 }
 
-/** The crowd sheet at 1, 1/2, 1/4 ... size, so far heads stay smooth. */
-function makeHeadMips(heads: HTMLImageElement) {
-  let { width, height } = heads
-  let source: HTMLImageElement | HTMLCanvasElement = heads
+/** A sheet at 1, 1/2, 1/4 ... size, so that small copies of it stay smooth. */
+export function makeMips(sheet: HTMLImageElement | HTMLCanvasElement) {
+  let { width, height } = sheet
+  let source = sheet
   const mips: (HTMLImageElement | HTMLCanvasElement)[] = [source]
   for (let i = 0; i < 5; i++) {
     width >>= 1
@@ -45,7 +45,6 @@ function makeHeadMips(heads: HTMLImageElement) {
 /** The image store of one engine. Creating it needs no DOM. */
 export function createImages() {
   const loaded: Partial<Record<ImageKey, HTMLImageElement>> = {}
-  const headMips: (HTMLImageElement | HTMLCanvasElement)[] = []
   let pending: number = IMAGE_KEYS.length
   let loadStarted = false
   const readyCallbacks: (() => void)[] = []
@@ -60,7 +59,6 @@ export function createImages() {
   function imageSettled() {
     pending--
     if (pending === 0) {
-      if (loaded.heads) headMips.push(...makeHeadMips(loaded.heads))
       readyCallbacks.splice(0).forEach((callback) => callback())
     }
   }
@@ -80,7 +78,7 @@ export function createImages() {
     })
   }
 
-  return { loaded, headMips, isReady: () => pending <= 0, whenReady, loadImages }
+  return { loaded, isReady: () => pending <= 0, whenReady, loadImages }
 }
 
 export type Images = ReturnType<typeof createImages>

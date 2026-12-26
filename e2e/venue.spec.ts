@@ -17,8 +17,8 @@ const tab = (page: Page) =>
   )
 const focused = (page: Page) => page.locator(':focus')
 
-/** The camera glides for 700 ms. A focused control or a click needs the end position. */
-const glide = (page: Page) => page.waitForTimeout(850) // eslint-disable-line playwright/no-wait-for-timeout
+/** The camera glides for up to 850 ms. A focused control or a click needs the end position. */
+const glide = (page: Page) => page.waitForTimeout(1000) // eslint-disable-line playwright/no-wait-for-timeout
 
 async function openVenue(page: Page, size = 3) {
   await page.goto('/mekan')

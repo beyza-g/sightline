@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import geometryJson from '../../../design/venue-geometry.json'
 import { createVenueEngine, type VenueGeometry } from '..'
+import { ledProgress } from '../SeatView'
 
 const geometry = geometryJson as unknown as VenueGeometry
 const frames = new Map<number, FrameRequestCallback>()
@@ -61,7 +62,7 @@ const loadImages = (engine: ReturnType<typeof createVenueEngine>) => {
     },
   )
   vi.mocked(HTMLCanvasElement.prototype.getContext).mockReturnValue(context as never)
-  engine.loadImages({ heads: '', near: '', stage: '', haze: '', desk: '', hill: '' })
+  engine.loadImages({ heads: '', near: '', stage: '', band: '', desk: '', hill: '' })
 }
 
 describe('SeatView frames', () => {
@@ -114,6 +115,60 @@ describe('SeatView frames', () => {
     view.go(next, 480)
     view.setShowLines(true)
     view.redraw()
+    expect(frames.size).toBe(0)
+  })
+})
+
+describe('the live LED wall', () => {
+  const createLive = () => {
+    const engine = createVenueEngine(geometry)
+    const view = new engine.SeatView(document.createElement('canvas'), { live: true })
+    loadImages(engine)
+    return { view, place: engine.standingGroup(2, 0, 5), next: engine.standingGroup(2, 1.4, 5) }
+  }
+
+  it('starts and ends on the still picture, and only slows down', () => {
+    expect(ledProgress(0)).toBe(0)
+    expect(ledProgress(1)).toBeCloseTo(1)
+    const steps = Array.from(
+      { length: 20 },
+      (_, i) => ledProgress((i + 1) / 20) - ledProgress(i / 20),
+    )
+    expect(Math.min(...steps)).toBeGreaterThan(0)
+    const gains = steps.slice(1).map((step, i) => step - steps[i]!)
+    expect(Math.max(...gains)).toBeLessThan(1e-9)
+  })
+
+  it('plays for 5 s after an arrival, then holds without frames', () => {
+    const { view, place } = createLive()
+    view.go(place)
+    tick(0)
+    tick(2500)
+    expect(view['phase']).toBeGreaterThan(0)
+    tick(4990)
+    expect(frames.size).toBe(1)
+    tick(5000)
+    expect(view['phase']).toBe(0)
+    expect(frames.size).toBe(0)
+  })
+
+  it('goes on from where a move interrupted it', () => {
+    const { view, place, next } = createLive()
+    view.go(place)
+    tick(2000)
+    const phase = view['phase']
+    view.go(next, 480)
+    tick(480)
+    tick(0) // the clock stands at 0, so this is the first frame after the arrival
+    expect(view['phase']).toBeCloseTo(phase, 1)
+  })
+
+  it('stays still with reduced motion', () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    const { view, place } = createLive()
+    view.go(place)
+    tick(1000)
+    expect(view['phase']).toBe(0)
     expect(frames.size).toBe(0)
   })
 })

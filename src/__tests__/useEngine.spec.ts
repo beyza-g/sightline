@@ -73,7 +73,7 @@ describe('loadImages', () => {
     vi.stubGlobal('Image', undefined)
     const images = createImages()
     expect(() =>
-      images.loadImages({ heads: '', near: '', stage: '', haze: '', desk: '', hill: '' }),
+      images.loadImages({ heads: '', near: '', stage: '', band: '', desk: '', hill: '' }),
     ).not.toThrow()
     expect(images.isReady()).toBe(false)
   })

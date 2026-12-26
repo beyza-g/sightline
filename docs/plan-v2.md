@@ -28,7 +28,7 @@ First, in its own PR. The `describeView` cache key in `sight.ts` ignores `visibl
 - **Seats:** zoomed in, a pre-drawn sprite with pan, back and shadow. On the overview they are a few pixels wide, so they stay batched paths with a highlight. Sold seats are desaturated and folded up. The restricted and wheelchair shapes stay.
 - **`render/view.ts`:** layers 1 (sky), 3 (stage), 4 (beams, haze), 5 (warm rim on heads and towers) and 6 (vignette, grain). Layer 7, "Çizim", is unchanged.
 - **`render/post.ts` (new):** bloom on stage and LED only, by scaling down and up. Grain is one static tile with its own random seed (ADR-6 fixes the scene's).
-- **`render/screenFeed.ts` and `stage-textures.jpg`:** regraded to LED blue and warm white.
+- **Side screens, LED wall and `stage-textures`:** regraded to LED blue and warm white; the band is photo cut-outs (ADR-20).
 
 ## 2. Stage B: WebGL with three.js
 
@@ -84,7 +84,7 @@ First, in its own PR. The `describeView` cache key in `sight.ts` ignores `visibl
 - **Speed:** 60 fps on desktop at 1440×900 during a fly-in, on a named test machine; no frames when idle.
 - **Initial JS:** 74 KB gzip today. `check:size` enforces both initial-JS rules of [CLAUDE.md](../CLAUDE.md).
 - **3D chunk:** target ≤ 180 KB gzip, hard limit 220 KB (ADR-16). `check:size` warns above the target and fails above the limit. A test build of `three` and `postprocessing` alone is 159 KB, which leaves about 21 KB to the target and 61 KB to the limit for the adapter and the scene. Session 4 measures the real size and reports it in ADR-16. Pin `three` to 0.187; `postprocessing` does not support 0.188 yet.
-- **Assets, both renderers:** v1 sprites, hills, haze and desk, 179 KB, unchanged; stage textures as WebP, ≤ 200 KB (now 247).
+- **Assets, both renderers:** crowd, band, hills, desk and stage textures, ≤ 380 KB together (now 340; v1 had 426).
 - **Assets, 3D only:** concrete texture ≤ 80 KB; self-made LED loop (5 s, 960×370, VP9) ≤ 900 KB.
 
 ## 6. Backlog

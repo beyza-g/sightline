@@ -1,16 +1,30 @@
 import type { Images } from './images'
 import { clamp, easeInOutCubic, lerp, prefersReducedMotion } from './math'
-import type { createViewRenderer, ViewCamera } from './render/view'
+import { ViewLayers, type createViewRenderer, type ViewCamera } from './render/view'
 import type { Sight } from './sight'
 import type { Place } from './types'
 
 export interface SeatViewOptions {
   /** Lower resolution, for the suggestion cards. */
   thumb?: boolean
+  /** The LED wall plays for 5 s after each arrival, then holds. Without it the wall is still. */
+  live?: boolean
 }
 
 /** A group, a point, or journeyCamera(). */
 export type ViewPlace = Place & { nearLimit?: number }
+
+const LED_PLAY = 5000 // ms; short enough to need no pause button (WCAG 2.2.2)
+const LED_STEADY = 0.7 // the share of that time before it slows down
+const LINES_STAY = 420 // ms after an arrival, and the same again to fade out
+
+/** The way of the LED picture from 0 to 1: steady, then slowing down to a stop. */
+export function ledProgress(u: number) {
+  const speed = 2 / (1 + LED_STEADY)
+  if (u <= LED_STEADY) return speed * u
+  const rest = Math.min(1, u) - LED_STEADY
+  return speed * (LED_STEADY + rest - (rest * rest) / (2 * (1 - LED_STEADY)))
+}
 
 export function createSeatView(
   images: Images,
@@ -29,6 +43,9 @@ export function createSeatView(
     private showLines = false
     private raf = 0
     private moving = false
+    /** The LED picture, 0 to 1. It stops at a whole number, which is the still picture. */
+    private phase = 0
+    private readonly layers = new ViewLayers()
     private dead = false
 
     constructor(canvas: HTMLCanvasElement, options: SeatViewOptions = {}) {
@@ -61,11 +78,13 @@ export function createSeatView(
       this.blockedBy = describeView(place).blockedBy
       cancelAnimationFrame(this.raf)
       this.moving = false
+      this.layers.clear()
       const from = this.cam && { ...this.cam }
       if (!from || !duration || prefersReducedMotion()) {
         this.cam = target
         this.lineOpacity = this.showLines ? 1 : 0
-        this.redraw()
+        if (this.options.live && !prefersReducedMotion()) this.settle(false)
+        else this.redraw()
         return
       }
       const startTime = performance.now()
@@ -78,19 +97,40 @@ export function createSeatView(
           y: lerp(from.y, target.y, k),
           eye: lerp(from.eye, target.eye, k),
         }
-        const after = now - startTime - duration
-        // The outline drawing fades in while moving, stays 420 ms after arrival, then fades out in 420 ms.
-        // This helps the eye follow what moved. With "Çizim" on it simply stays.
-        this.lineOpacity = this.showLines
-          ? 1
-          : u < 1
-            ? Math.min(1, u * 5)
-            : clamp(1 - (after - 420) / 420, 0, 1)
+        // The outline drawing fades in while moving. This helps the eye follow what moved.
+        this.lineOpacity = this.showLines ? 1 : Math.min(1, u * 5)
         this.draw()
-        this.moving = u < 1 || (!this.showLines && after < 860)
-        if (this.moving) this.raf = requestAnimationFrame(frame)
+        if (u < 1) this.raf = requestAnimationFrame(frame)
+        else this.settle(true)
       }
       this.moving = true
+      this.raf = requestAnimationFrame(frame)
+    }
+
+    /**
+     * After the camera stops: the outline drawing stays for a moment and fades out (with "Çizim" on
+     * it stays), and a live LED wall plays on to its still picture. The camera is still, so these
+     * frames only redraw the stage.
+     */
+    private settle(fadeLines: boolean) {
+      const startTime = performance.now()
+      const { live } = this.options
+      const from = this.phase
+      // A move can interrupt the wall. It goes on from there, and never races to its end.
+      const way = (from > 0.6 ? 2 : 1) - from
+      const total = Math.max(live ? LED_PLAY : 0, fadeLines ? LINES_STAY * 2 : 0)
+      this.moving = true
+      const frame = (now: number) => {
+        if (this.dead) return
+        const after = Math.max(0, now - startTime)
+        if (this.showLines) this.lineOpacity = 1
+        else this.lineOpacity = fadeLines ? clamp(2 - after / LINES_STAY, 0, 1) : 0
+        this.moving = after < total
+        if (live) this.phase = this.moving ? (from + way * ledProgress(after / LED_PLAY)) % 1 : 0
+        this.draw(this.layers)
+        if (this.moving) this.raf = requestAnimationFrame(frame)
+        else this.layers.clear()
+      }
       this.raf = requestAnimationFrame(frame)
     }
 
@@ -112,17 +152,20 @@ export function createSeatView(
 
     /** The box changed. */
     resize() {
+      this.layers.clear()
       this.redraw()
     }
 
-    private draw() {
+    private draw(layers?: ViewLayers) {
       if (this.dead || !this.cam || !images.isReady() || !this.size()) return
       const { width, height } = this.canvas
-      renderView(this.ctx, width, height, this.cam, this.lineOpacity, this.blockedBy)
+      const { lineOpacity, blockedBy, phase } = this
+      renderView(this.ctx, width, height, this.cam, { lineOpacity, blockedBy, phase, layers })
     }
 
     destroy() {
       this.dead = true
+      this.layers.clear()
       cancelAnimationFrame(this.raf)
     }
   }

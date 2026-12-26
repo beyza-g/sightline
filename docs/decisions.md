@@ -152,7 +152,7 @@ Short ADRs for the Sightline build. Status is "Accepted" unless noted. Reference
 | Panel, suggestions, plan cone, chip | 340–1500 ms  | Unchanged: not in the spec                       |
 
 The canvas cameras keep the engine's own tweens (ADR-5), with these curves and times. Every new motion has a reduced-motion path.
-**Consequences.** Applied in session 3; until then the app moves as in v1. The e2e `glide()` helpers go from 850 to 1,000 ms then.
+**Consequences.** Applied in session 3. The e2e `glide()` helpers wait 1,000 ms. The panel that opens for a chosen group changes the map's insets; during a fly-in that belongs to the fly-in.
 
 ## ADR-18: Pixel parity with the prototype is retired
 
@@ -160,3 +160,17 @@ The canvas cameras keep the engine's own tweens (ADR-5), with these curves and t
 **Decision.** The 13 cameras are now visual regression tests of the app's own drawing: at most 0.1% of pixels may differ from a committed baseline, at pixelmatch threshold 0.05. 3D, from session 8, allows 1%. Baselines are made only by `.github/workflows/baselines.yml`, in the Playwright container that CI uses, with the version in `package-lock.json`. Beyza looks at them and commits them. CI never writes one.
 **Why 0.05.** The old threshold of 0.1 is lenient on a night scene: with every map terrace 16 levels lighter, it counted no pixel as different on either overview. At 0.05 the same lift is 6.8% of the desktop overview and 1.7% of the mobile one. `visual.spec.ts` draws both and checks that the lift is over the limits.
 **Consequences.** Logic parity with `design/engine.js` is unchanged. The label mask of ADR-10 is gone. On another system, text and images render differently, so `npm run test:visual` can fail there on an unchanged drawing. A drawing change needs new baselines in the same PR.
+
+## ADR-20: The show in the seat view
+
+**Context.** The v2 seat view needs real performers, an LED wall that moves, and light in haze. v1 drew the band by code and used a photo for the wall, with the photo's own stage in it. Its haze photo has a hard grey corner.
+**Decision.**
+
+- The band is five cut-outs from one supplied sheet (`band.webp`), without the smoke that was baked into it. The keyboard player is new, and the drums stand beside the singer, so that neither hides the other from the middle seats. The side screens show a close crop of the singer.
+- The LED wall, beams and haze are drawn by code (`led.ts`, `stageArt.ts`). The map shows the same wall, band and side screens.
+- The wall is a calm backdrop: slow, low-contrast colour fields and a faint pixel grid, darker than the key light, so the band stands out as silhouettes. A first version with rays, rings and a bright middle read as a tunnel and overpowered the band.
+- In the seat panel the wall plays for 5 s after each arrival, slows down and holds; its last picture is its first. All other views, and reduced motion, show that still picture.
+- While only the wall moves, what is behind and in front of the stage is kept as two layers (`ViewLayers`), so those frames redraw the stage only.
+- The crowd sheets and `stage-textures` are regraded in `src/assets/venue/`. The files in `design/` stay as they were.
+
+**Consequences.** The haze photo is no longer loaded. The venue pictures are 340 KB instead of 426 KB. The seat view and map baselines change together.

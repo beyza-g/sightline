@@ -47,6 +47,9 @@ const gradient = { addColorStop: () => {} }
 const methods: Record<string, unknown> = {
   createRadialGradient: () => gradient,
   createLinearGradient: () => gradient,
+  createImageData: (width: number, height: number) => ({
+    data: new Uint8ClampedArray(width * height * 4),
+  }),
   measureText: (text: string) => ({ width: text.length * 4.5 }), // as Archivo at 9 px
   isPointInPath: (path: PolygonPath, x: number, y: number) => path.contains(x, y),
 }
@@ -95,7 +98,7 @@ afterEach(() => {
 
 type Engine = Pick<VenueEngine, 'MapView' | 'loadImages'>
 
-const NO_IMAGES = { heads: '', near: '', stage: '', haze: '', desk: '', hill: '' }
+const NO_IMAGES = { heads: '', near: '', stage: '', band: '', desk: '', hill: '' }
 
 function createMap(engine: Engine, width = WIDTH, height = HEIGHT) {
   engine.loadImages(NO_IMAGES)
@@ -588,5 +591,44 @@ describe('MapView frames', () => {
     map.destroy()
     port.loadImages(NO_IMAGES)
     expect(frames.size).toBe(0)
+  })
+})
+
+describe('motion (ADR-17)', () => {
+  const PANEL = { left: 0, right: 420, top: 0, bottom: 0 }
+
+  /** How long the camera glides after a change, to the nearest 10 ms. */
+  const glideTime = (change: () => void) => {
+    change()
+    let time = 0
+    while (frames.size && time < 2000) {
+      tick(10)
+      time += 10
+    }
+    return time
+  }
+
+  it('flies into a section in 850 ms and back in 650 ms', () => {
+    const { map } = open()
+    expect(glideTime(() => map.set({ sectionId: 'D' }))).toBe(850)
+    expect(glideTime(() => map.set({ sectionId: null }))).toBe(650)
+  })
+
+  it('settles on a chosen group in 450 ms, also when its panel opens', () => {
+    const { engine, map } = open({ sectionId: 'D' })
+    const seat = engine.allSeats.find((s) => s.id === 'D7-4')!
+    const group = engine.fitGroup(seat, 3)!
+    expect(glideTime(() => map.set({ selection: group }))).toBe(450)
+    expect(glideTime(() => map.set({ insets: PANEL }))).toBe(450)
+  })
+
+  it('adds no settle to the fly-in that brings a group with it', () => {
+    const { engine, map } = open()
+    const group = engine.recommend(3)[0]!.group
+    const time = glideTime(() => {
+      map.set({ sectionId: group.section.id, selection: group })
+      map.set({ insets: PANEL })
+    })
+    expect(time).toBe(850)
   })
 })
