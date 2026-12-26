@@ -79,6 +79,23 @@ describe('SeatView frames', () => {
     expect(frames.size).toBe(0)
   })
 
+  it('keeps going when a new place comes in the middle of a move', () => {
+    const { engine, view, place, next } = createView()
+    const third = engine.standingGroup(2, 2.8, 5)
+    loadImages(engine)
+    view.go(place)
+    tick(0)
+    view.go(next, 480)
+    tick(240)
+    const halfway = view['cam']!.x
+    view.go(third, 480)
+    tick(48) // the clock stands at 0: this is 48 ms into the second move
+    // A tenth of the time: an ease from a standstill would have covered 0.4 % of the way.
+    expect((view['cam']!.x - halfway) / (third.x - halfway)).toBeGreaterThan(0.1)
+    for (let now = 64; now <= 2000 && frames.size; now += 16) tick(now)
+    expect(view['cam']).toMatchObject({ x: third.x, y: third.y })
+  })
+
   it.each([
     ['"Çizim" on', (view: ReturnType<typeof createView>['view']) => view.setShowLines(true)],
     ['"Çizim" off', (view: ReturnType<typeof createView>['view']) => view.setShowLines(false)],

@@ -1,5 +1,5 @@
 import type { Images } from './images'
-import { clamp, easeInOutCubic, lerp, prefersReducedMotion } from './math'
+import { clamp, easeInOutCubic, easeOutPower2, lerp, prefersReducedMotion } from './math'
 import { ViewLayers, type createViewRenderer, type ViewCamera } from './render/view'
 import type { Sight } from './sight'
 import type { Place } from './types'
@@ -43,6 +43,8 @@ export function createSeatView(
     private showLines = false
     private raf = 0
     private moving = false
+    /** The camera is between two places. Not true while it only settles. */
+    private gliding = false
     /** The LED picture, 0 to 1. It stops at a whole number, which is the still picture. */
     private phase = 0
     private readonly layers = new ViewLayers()
@@ -78,6 +80,9 @@ export function createSeatView(
       this.blockedBy = describeView(place).blockedBy
       cancelAnimationFrame(this.raf)
       this.moving = false
+      // A new place during a glide: the camera goes on from where it is, without stopping first.
+      const ease = this.gliding ? easeOutPower2 : easeInOutCubic
+      this.gliding = false
       this.layers.clear()
       const from = this.cam && { ...this.cam }
       if (!from || !duration || prefersReducedMotion()) {
@@ -88,22 +93,27 @@ export function createSeatView(
         return
       }
       const startTime = performance.now()
+      const lines = this.lineOpacity
       const frame = (now: number) => {
         if (this.dead) return
         const u = clamp((now - startTime) / duration, 0, 1)
-        const k = easeInOutCubic(u)
+        const k = ease(u)
         this.cam = {
           x: lerp(from.x, target.x, k),
           y: lerp(from.y, target.y, k),
           eye: lerp(from.eye, target.eye, k),
         }
         // The outline drawing fades in while moving. This helps the eye follow what moved.
-        this.lineOpacity = this.showLines ? 1 : Math.min(1, u * 5)
+        this.lineOpacity = this.showLines ? 1 : Math.max(lines, Math.min(1, u * 5))
         this.draw()
         if (u < 1) this.raf = requestAnimationFrame(frame)
-        else this.settle(true)
+        else {
+          this.gliding = false
+          this.settle(true)
+        }
       }
       this.moving = true
+      this.gliding = true
       this.raf = requestAnimationFrame(frame)
     }
 
