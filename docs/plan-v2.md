@@ -119,17 +119,17 @@ After v2.0.0: breadcrumb segments as dropdown selectors (Overrides, 7), because 
 
 ## 7. Sessions (one PR each, CI green)
 
-| #   | Model  | Work                                                | Accepted when                                                                                                             |
-| --- | ------ | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| 0   | Sonnet | View cache fix, ADR-15 (§0)                         | New test fails before and passes after; oracle sweep green. **Release v1.0.1**                                            |
-| 1a  | Sonnet | Baseline workflow, pinned CI container              | A dispatched run uploads an artifact and commits nothing                                                                  |
-| 1   | Sonnet | ADR-18, ADR-17, palette, baselines, contrast test   | Moving v1's colours changes 0 pixels; only then is parity retired                                                         |
-| 2   | Opus   | Map grade, seats, `post.ts`                         | Stage is brightest; states readable in greyscale (backlog 8); prices visible; ≤ 20% slower per frame than v1              |
-| 3   | Opus   | Seat view grade, motion                             | Front, far, side and blocked views clearly differ. **Beyza approves the 2D baselines; Stage A ships as v1.1.0**           |
-| U1  | Opus   | Backlog 1, 2, 5, 6; ADR-19                          | Proposals A and B decided before the start; §6 rows met; e2e at 390 for what was approved; new overview baseline approved |
-| U2  | Sonnet | Backlog 3, 4, 7, 9, 10                              | Proposals C and D decided before the start; §6 rows met; screenshots at 390 and 1440. **Release v1.2.0**                  |
-| 4   | Opus   | ADR-16, adapter, layered canvases, flag, test scene | WebGL matches `projection()` within 0.5 px; copy approach and 3D chunk size measured and in ADR-16; every fallback tested |
-| 5   | Sonnet | Full venue, seat instances, states                  | 2,012 seats at their JSON positions; map e2e passes in 3D; ≤ 100 draw calls                                               |
-| 6   | Opus   | Lights, post-processing, quality steps              | Bloom only on stage and LED; 60 fps; forced slow frames end in 2D                                                         |
-| 7   | Opus   | 3D seat view, crowd, LED video                      | Blocked seats show the blocker the chip names; thumbnails share one context                                               |
-| 8   | Sonnet | Hardening, 3D baselines, README, `auto`             | e2e and axe pass in both; Lighthouse ≥ 90; budgets met. **Beyza approves the 3D baselines first; release v2.0.0**         |
+| #   | Model  | Work                                                | Accepted when                                                                                                                                                     |
+| --- | ------ | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0   | Sonnet | View cache fix, ADR-15 (§0)                         | New test fails before and passes after; oracle sweep green. **Release v1.0.1**                                                                                    |
+| 1a  | Sonnet | Baseline workflow, pinned CI container              | A dispatched run uploads an artifact and commits nothing                                                                                                          |
+| 1   | Sonnet | ADR-18, ADR-17, palette, baselines, contrast test   | Moving v1's colours changes 0 pixels; only then is parity retired                                                                                                 |
+| 2   | Opus   | Map grade, seats, `post.ts`                         | Stage is brightest; states readable in greyscale (backlog 8); prices visible; contrast sampled behind the HTML controls (spec §9); ≤ 20% slower per frame than v1 |
+| 3   | Opus   | Seat view grade, motion                             | Front, far, side and blocked views clearly differ. **Beyza approves the 2D baselines; Stage A ships as v1.1.0**                                                   |
+| U1  | Opus   | Backlog 1, 2, 5, 6; ADR-19                          | Proposals A and B decided before the start; §6 rows met; e2e at 390 for what was approved; new overview baseline approved                                         |
+| U2  | Sonnet | Backlog 3, 4, 7, 9, 10                              | Proposals C and D decided before the start; §6 rows met; screenshots at 390 and 1440. **Release v1.2.0**                                                          |
+| 4   | Opus   | ADR-16, adapter, layered canvases, flag, test scene | WebGL matches `projection()` within 0.5 px; copy approach and 3D chunk size measured and in ADR-16; every fallback tested                                         |
+| 5   | Sonnet | Full venue, seat instances, states                  | 2,012 seats at their JSON positions; map e2e passes in 3D; ≤ 100 draw calls                                                                                       |
+| 6   | Opus   | Lights, post-processing, quality steps              | Bloom only on stage and LED; 60 fps; forced slow frames end in 2D                                                                                                 |
+| 7   | Opus   | 3D seat view, crowd, LED video                      | Blocked seats show the blocker the chip names; thumbnails share one context                                                                                       |
+| 8   | Sonnet | Hardening, 3D baselines, README, `auto`             | e2e and axe pass in both; Lighthouse ≥ 90; budgets met. **Beyza approves the 3D baselines first; release v2.0.0**                                                 |
