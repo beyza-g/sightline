@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 // @vitest-environment node
 // Unofficial brand concept: search engines must stay out (ADR-12).
 import { expect, it } from 'vitest'
@@ -10,6 +11,11 @@ it('robots.txt closes the whole site to every crawler', () => {
 })
 
 it('the page asks not to be indexed, and keeps its description', () => {
-  expect(html).toContain('<meta name="robots" content="noindex, nofollow">')
-  expect(html).toContain('<meta name="description"')
+  const doc = new DOMParser().parseFromString(html, 'text/html')
+
+  const robots = doc.querySelector('meta[name="robots"]')?.getAttribute('content')
+  expect(robots).toBe('noindex, nofollow')
+
+  const description = doc.querySelector('meta[name="description"]')?.getAttribute('content')
+  expect(description).toBeTruthy()
 })
