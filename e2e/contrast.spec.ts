@@ -1,0 +1,107 @@
+// Text of the HTML controls over the map (docs/v2-visual-spec.md §9). The plates let a little of the
+// canvas through, so the contrast depends on what is drawn behind them. axe cannot see a canvas.
+import { expect, test, type Page } from '@playwright/test'
+
+/** The worst contrast of each text over the canvas, for the lightest and darkest pixel behind it. */
+const readContrast = (page: Page) =>
+  page.evaluate(() => {
+    type Rgba = [number, number, number, number]
+    const canvas = document.querySelector<HTMLCanvasElement>('canvas[role=img]')!
+    const ctx = canvas.getContext('2d')!
+    const box = canvas.getBoundingClientRect()
+    const scale = canvas.width / box.width
+
+    const parse = (color: string): Rgba => {
+      const [r = 0, g = 0, b = 0, a = 1] = (color.match(/[\d.]+/g) ?? []).map(Number)
+      return [r, g, b, a]
+    }
+    const over = (top: Rgba, under: Rgba): Rgba => {
+      const mix = (i: 0 | 1 | 2) => top[i] * top[3] + under[i] * (1 - top[3])
+      return [mix(0), mix(1), mix(2), 1]
+    }
+    const luminance = ([r, g, b]: Rgba) => {
+      const linear = (value: number) =>
+        value / 255 <= 0.04045 ? value / 255 / 12.92 : ((value / 255 + 0.055) / 1.055) ** 2.4
+      return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
+    }
+
+    const results: { text: string; ratio: number }[] = []
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+    while (walker.nextNode()) {
+      const text = walker.currentNode.textContent!.trim()
+      const element = walker.currentNode.parentElement!
+      if (!text || element.closest('[aria-disabled=true], :disabled, dialog, [role=grid]')) continue
+      if (!element.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
+      const range = document.createRange()
+      range.selectNodeContents(walker.currentNode)
+      const rect = range.getBoundingClientRect()
+      const isOverMap = rect.width > 2 && rect.top >= box.top && rect.bottom <= box.bottom
+      if (!isOverMap || rect.left < 0 || rect.right > box.right) continue
+
+      // The backgrounds behind the text, from the top down to the first opaque one.
+      const layers: Rgba[] = []
+      for (let at: Element | null = element; at && !at.contains(canvas); at = at.parentElement) {
+        const layer = parse(getComputedStyle(at).backgroundColor)
+        if (layer[3] > 0) layers.push(layer)
+        if (layer[3] === 1) break
+      }
+      const { data } = ctx.getImageData(
+        (rect.left - box.left) * scale,
+        (rect.top - box.top) * scale,
+        Math.ceil(rect.width * scale),
+        Math.ceil(rect.height * scale),
+      )
+      let lightest: Rgba = [0, 0, 0, 1]
+      let darkest: Rgba = [255, 255, 255, 1]
+      for (let i = 0; i < data.length; i += 4) {
+        const pixel: Rgba = [data[i]!, data[i + 1]!, data[i + 2]!, 1]
+        if (luminance(pixel) > luminance(lightest)) lightest = pixel
+        if (luminance(pixel) < luminance(darkest)) darkest = pixel
+      }
+      const ratios = [lightest, darkest].map((pixel) => {
+        const surface = layers.reduceRight((under, layer) => over(layer, under), pixel)
+        const ink = over(parse(getComputedStyle(element).color), surface)
+        const [low, high] = [luminance(ink), luminance(surface)].sort((a, b) => a - b)
+        return (high! + 0.05) / (low! + 0.05)
+      })
+      results.push({ text, ratio: Math.min(...ratios) })
+    }
+    return results
+  })
+
+async function expectReadable(page: Page, texts: string[]) {
+  const results = await readContrast(page)
+  // The samples must include the controls that this test is about.
+  for (const text of texts) expect(results.map((result) => result.text)).toContain(text)
+  expect(results.filter(({ ratio }) => ratio < 4.5)).toEqual([])
+}
+
+for (const [width, height] of [
+  [1440, 900],
+  [390, 844],
+] as const) {
+  test.describe(`${width} wide`, () => {
+    test.use({ viewport: { width, height } })
+
+    for (const [name, title] of [
+      [null, 'the overview'],
+      ['D Blok', 'an open section'],
+      ['Ayakta', 'the standing area'],
+    ] as const) {
+      test(`text over ${title} is at least 4.5:1`, async ({ page }) => {
+        await page.goto('/mekan')
+        await page.getByRole('button', { name: '3 kişi', exact: true }).click()
+        await expect(page.getByRole('dialog')).toHaveCount(0)
+        await page.waitForLoadState('networkidle') // eslint-disable-line playwright/no-networkidle
+        // eslint-disable-next-line playwright/no-conditional-in-test
+        if (name) {
+          const list = page.getByRole('navigation', { name: 'Bölümler' })
+          await list.getByRole('button', { name: new RegExp(`^${name}`) }).dispatchEvent('click')
+          // The glide: the canvas is read at its end.
+          await page.waitForTimeout(1000) // eslint-disable-line playwright/no-wait-for-timeout
+        }
+        await expectReadable(page, name === null ? ['Kategori 1', 'Bana öner'] : ['Tüm mekân'])
+      })
+    }
+  })
+}
