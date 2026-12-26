@@ -1,10 +1,13 @@
-// Parity with design/engine.js. --bypass-lock lets it run next to your own `npm run dev`.
+// Visual regression and the dev pages. --bypass-lock lets it run next to your own `npm run dev`.
 // It needs the dev server: the harness and /dev/view exist only there.
 import process from 'node:process'
 import { defineConfig, devices } from '@playwright/test'
 
 export default defineConfig({
-  testDir: './e2e/parity',
+  testDir: './e2e/visual',
+  snapshotPathTemplate: '{testDir}/baselines/{arg}{ext}',
+  // Only baselines.yml writes baselines; it passes --update-snapshots=all.
+  updateSnapshots: 'none',
   forbidOnly: !!process.env.CI,
   workers: 1,
   reporter: 'list',

@@ -1,0 +1,109 @@
+// @vitest-environment node
+// Contrast on the palette (spec §9, docs/plan-v2.md §4).
+import { describe, expect, it } from 'vitest'
+
+import geometry from '../../../design/venue-geometry.json'
+import { AMBER, MAP, NIGHT, SPEC, TERRACE_COLORS, grade } from '../render/palette'
+
+type Rgb = [number, number, number]
+
+/** "#rgb", "#rrggbb" or "rgba(r,g,b,a)", painted over an opaque colour. */
+function paint(color: string, under: Rgb = [0, 0, 0]): Rgb {
+  if (color.startsWith('#')) {
+    const hex = color.length === 4 ? color.replace(/[^#]/g, '$&$&') : color
+    return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as Rgb
+  }
+  const [r, g, b, a] = color.match(/[\d.]+/g)!.map(Number)
+  return [r!, g!, b!].map((value, i) => value * a! + under[i]! * (1 - a!)) as Rgb
+}
+
+function luminance(rgb: Rgb) {
+  const [r, g, b] = rgb.map((value) => {
+    const v = value / 255
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
+  })
+  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!
+}
+
+function ratio(a: Rgb, b: Rgb) {
+  const [low, high] = [luminance(a), luminance(b)].sort((x, y) => x - y)
+  return (high! + 0.05) / (low! + 0.05)
+}
+
+/** Text or a mark on a surface, which may let the colour below it through. */
+const contrast = (ink: string, surface: string, below = '#000000') => {
+  const background = paint(surface, paint(below))
+  return ratio(paint(ink, background), background)
+}
+
+// The label colours of the seated sections. Ayakta has its own (ADR-6).
+const categories = geometry.categories
+  .filter((category) => category.id !== 'P')
+  .map((category) => category.color)
+
+describe('text on the canvas', () => {
+  // The plates let a little of the picture through; white below them is the worst case.
+  const WHITE = '#ffffff'
+
+  it.each([MAP.labelText, MAP.pitLabel, ...categories])('section label, %s', (ink) => {
+    expect(contrast(ink, MAP.label, WHITE)).toBeGreaterThanOrEqual(4.5)
+  })
+
+  const plates: [string, string, string][] = [
+    ['sold-out label', MAP.labelOffText, MAP.labelOff],
+    ['tooltip title', MAP.tooltipTitle, MAP.tooltip],
+    ['tooltip detail', MAP.tooltipDetail, MAP.tooltip],
+    ['seat number', MAP.seatNumber, AMBER],
+    ['sound desk', MAP.deskText, MAP.deskTop],
+    ...Object.values(TERRACE_COLORS)
+      .flat()
+      .map((terrace): [string, string, string] => ['row number', MAP.rowNumber, terrace]),
+  ]
+
+  it.each(plates)('%s: %s on %s', (_, ink, surface) => {
+    expect(contrast(ink, surface, WHITE)).toBeGreaterThanOrEqual(4.5)
+  })
+})
+
+describe('v2 colours', () => {
+  const seats = [
+    NIGHT.category1,
+    NIGHT.category2,
+    NIGHT.category3,
+    NIGHT.standing,
+    NIGHT.accessible,
+  ]
+
+  it('are the spec colours with saturation and contrast applied', () => {
+    expect(grade('#808080', 1, 1)).toBe('#808080')
+    expect(NIGHT.selected).toBe(grade(SPEC.selected))
+    expect(NIGHT.selected).not.toBe(SPEC.selected.toLowerCase())
+  })
+
+  it.each([
+    ['deep background', NIGHT.background, SPEC.background],
+    ['venue shadows', NIGHT.shadow, SPEC.shadow],
+  ])('keep the %s navy, not near-black', (_, drawn, spec) => {
+    expect(drawn).toBe(spec)
+    const [red, green, blue] = paint(drawn)
+    expect(blue - Math.max(red, green)).toBeGreaterThanOrEqual(10)
+  })
+
+  it.each([NIGHT.selected, ...seats])('%s reads against the terraces', (color) => {
+    expect(contrast(color, NIGHT.surface)).toBeGreaterThanOrEqual(3)
+    expect(contrast(color, NIGHT.background)).toBeGreaterThanOrEqual(3)
+  })
+
+  // Known problem 1: amber on Category 2 is about 1:1. The selection needs a dark outline.
+  it('separates the selection from seats by a dark outline, not by amber', () => {
+    expect(contrast(NIGHT.selected, NIGHT.category2)).toBeLessThan(1.1)
+    for (const color of [NIGHT.selected, ...seats]) {
+      expect(contrast(NIGHT.background, color)).toBeGreaterThanOrEqual(3)
+    }
+  })
+
+  // Known problem 2: sold seats are too close to the terrace. The folded shape carries the state.
+  it('cannot show a sold seat by colour alone', () => {
+    expect(contrast(NIGHT.sold, NIGHT.surface)).toBeLessThan(3)
+  })
+})

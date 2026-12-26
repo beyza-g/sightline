@@ -5,7 +5,7 @@ import type { Group, LinkedGeometry, Seat, SeatGroup, SeatState, Section } from 
 import { restrictedFrom } from '../venue'
 import type { Vec3 } from './project3d'
 import type { StageSprites } from './stageSprites'
-import { AMBER } from './view'
+import { AMBER, MAP, TERRACE_COLORS, withAlpha } from './palette'
 
 /** [canvasX, canvasY, pixelsPerMetre] */
 export type Projected = [number, number, number]
@@ -65,12 +65,6 @@ export interface MapDeps {
 
 const STAGE_X = 11
 const ARC_STEPS = 14
-const TERRACE_COLORS: Record<string, [string, string]> = {
-  1: ['#33426e', '#3e4f80'],
-  2: ['#1a4a78', '#20598e'],
-  3: ['#3a3478', '#473f8e'],
-}
-
 /** Points on a circle around the stage front, from angle a0 to a1 in degrees. */
 function arcPoints(radius: number, a0: number, a1: number, z: number, steps: number) {
   const points: Vec3[] = []
@@ -176,20 +170,20 @@ export function createMapRenderer({ geometry, scene, images, sprites }: MapDeps)
     return hits
 
     function drawGround() {
-      ctx.fillStyle = '#040818'
+      ctx.fillStyle = MAP.night
       ctx.fillRect(0, 0, width, height)
       const [x, y] = project(0, 9, 0)
       const glow = ctx.createRadialGradient(x, y, 0, x, y, scale * 62)
-      glow.addColorStop(0, '#16306e')
-      glow.addColorStop(0.55, '#0b1a42')
-      glow.addColorStop(1, '#050a1c')
+      glow.addColorStop(0, MAP.groundGlow[0])
+      glow.addColorStop(0.55, MAP.groundGlow[1])
+      glow.addColorStop(1, MAP.groundGlow[2])
       ctx.fillStyle = glow
       ctx.fillRect(0, 0, width, height)
       for (const [a, b, size, shade] of trees) {
         const p = project(a, b, 1)
         const r = size * p[2]
         if (p[0] < -r || p[0] > width + r || p[1] < -r || p[1] > height + r) continue
-        ctx.fillStyle = shade < 0.4 ? '#061029' : shade < 0.8 ? '#081432' : '#0b1b40'
+        ctx.fillStyle = shade < 0.4 ? MAP.trees[0] : shade < 0.8 ? MAP.trees[1] : MAP.trees[2]
         ctx.beginPath()
         ctx.arc(p[0], p[1], r, 0, 7)
         ctx.fill()
@@ -198,13 +192,13 @@ export function createMapRenderer({ geometry, scene, images, sprites }: MapDeps)
 
     function drawPit() {
       // The apron, then the standing area. The clickable shape also covers the corners by the stage.
-      fillPoly([...arcPoints(17.6, -84, 84, 0, 40), [0, -2, 0]], '#0d1d49')
+      fillPoly([...arcPoints(17.6, -84, 84, 0, 40), [0, -2, 0]], MAP.apron)
       const arc = arcPoints(14, -78, 78, 0, 40)
       trace(hits.pit, [...arc, [10.9, 0, 0], [-10.9, 0, 0]], ratio)
       ctx.globalAlpha = sectionId && sectionId !== 'P' ? 0.45 : 1
       fillPoly(
         [...arc, [2, 0, 0], [-2, 0, 0]],
-        hoveredSection === 'P' && sectionId !== 'P' ? '#1660ff' : '#0A4BE0',
+        hoveredSection === 'P' && sectionId !== 'P' ? MAP.pitHover : MAP.pit,
       )
       ctx.globalAlpha = 1
     }
@@ -213,9 +207,9 @@ export function createMapRenderer({ geometry, scene, images, sprites }: MapDeps)
       const floorBack = project(0, -10, 1.5)
       const floorFront = project(0, 0, 1.5)
       const floor = ctx.createLinearGradient(0, floorBack[1], 0, floorFront[1])
-      floor.addColorStop(0, '#cfe4ff')
-      floor.addColorStop(0.5, '#4a86ff')
-      floor.addColorStop(1, '#1546b8')
+      floor.addColorStop(0, MAP.stageFloor[0])
+      floor.addColorStop(0.5, MAP.stageFloor[1])
+      floor.addColorStop(1, MAP.stageFloor[2])
       fillPoly(
         [
           [-STAGE_X, -10, 1.5],
@@ -232,7 +226,7 @@ export function createMapRenderer({ geometry, scene, images, sprites }: MapDeps)
           [STAGE_X, 0, 0],
           [-STAGE_X, 0, 0],
         ],
-        '#071233',
+        MAP.stageFront,
       )
       const backdrop = images.loaded.stage
       if (backdrop) {
@@ -260,13 +254,13 @@ export function createMapRenderer({ geometry, scene, images, sprites }: MapDeps)
       for (const screen of geometry.screens) {
         const a = project(screen.x[0], screen.y, screen.z[1])
         const b = project(screen.x[1], screen.y, screen.z[0])
-        ctx.fillStyle = '#02050f'
+        ctx.fillStyle = MAP.screenFrame
         ctx.fillRect(a[0] - 1, a[1] - 1, b[0] - a[0] + 2, b[1] - a[1] + 2)
         if (feed) ctx.drawImage(feed, 0, 0, 620, 660, a[0], a[1], b[0] - a[0], b[1] - a[1])
       }
 
       // The roof frame.
-      ctx.strokeStyle = 'rgba(190,212,255,.55)'
+      ctx.strokeStyle = MAP.roof
       ctx.lineWidth = Math.max(1, scale * 0.05)
       const drawLine = (from: Vec3, to: Vec3) => {
         const p = project(...from)
@@ -298,8 +292,8 @@ export function createMapRenderer({ geometry, scene, images, sprites }: MapDeps)
         const p = project(fromX, 0, 11)
         const q = project(toX, toY, 3)
         const light = ctx.createLinearGradient(p[0], p[1], q[0], q[1])
-        light.addColorStop(0, `rgba(170,205,255,${0.3 * (1 - zoom * 0.75)})`)
-        light.addColorStop(1, 'rgba(40,100,255,0)')
+        light.addColorStop(0, withAlpha(MAP.beam, 0.3 * (1 - zoom * 0.75)))
+        light.addColorStop(1, MAP.beamEnd)
         ctx.fillStyle = light
         const w = q[2] * 2.4
         ctx.beginPath()
@@ -312,15 +306,15 @@ export function createMapRenderer({ geometry, scene, images, sprites }: MapDeps)
       const [x, y] = project(0, -3, 2)
       const radius = scale * 26
       const glow = ctx.createRadialGradient(x, y, 0, x, y, radius)
-      glow.addColorStop(0, 'rgba(80,140,255,.42)')
-      glow.addColorStop(1, 'rgba(10,40,160,0)')
+      glow.addColorStop(0, MAP.stageGlow[0])
+      glow.addColorStop(1, MAP.stageGlow[1])
       ctx.fillStyle = glow
       ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2)
       ctx.globalCompositeOperation = 'source-over'
     }
 
     function drawPitCrowd() {
-      ctx.fillStyle = sectionId === 'P' ? 'rgba(3,12,48,.72)' : 'rgba(3,12,48,.6)'
+      ctx.fillStyle = sectionId === 'P' ? MAP.crowdOpen : MAP.crowd
       ctx.beginPath()
       for (const person of pitCrowd) {
         const p = project(person.x, person.y, 1.6)
@@ -329,7 +323,7 @@ export function createMapRenderer({ geometry, scene, images, sprites }: MapDeps)
         ctx.arc(p[0], p[1], r, 0, 7)
       }
       ctx.fill()
-      ctx.fillStyle = 'rgba(170,205,255,.6)'
+      ctx.fillStyle = MAP.crowdLight
       ctx.beginPath()
       for (const person of pitCrowd) {
         const p = project(person.x, person.y, 1.7)
@@ -350,12 +344,12 @@ export function createMapRenderer({ geometry, scene, images, sprites }: MapDeps)
           [desk.x[1], desk.y[1], 0],
           [desk.x[0], desk.y[1], 0],
         ],
-        '#050c24',
+        MAP.deskSide,
       )
-      ctx.fillStyle = '#22366f'
+      ctx.fillStyle = MAP.deskTop
       ctx.fillRect(a[0], a[1], b[0] - a[0], b[1] - a[1])
       if (scale > 7.5 && b[0] - a[0] > 58) {
-        ctx.fillStyle = '#dbe6ff'
+        ctx.fillStyle = MAP.deskText
         ctx.font = `600 ${clamp(scale * 0.62, 10, 15)}px Archivo, sans-serif`
         ctx.textAlign = 'center'
         ctx.textBaseline = 'middle'
@@ -383,7 +377,7 @@ export function createMapRenderer({ geometry, scene, images, sprites }: MapDeps)
       if (isHovered) {
         ctx.save()
         ctx.setTransform(1, 0, 0, 1, 0, 0)
-        ctx.strokeStyle = '#fff'
+        ctx.strokeStyle = MAP.sectionHover
         ctx.lineWidth = 2 * ratio
         ctx.stroke(floor)
         ctx.restore()
@@ -407,7 +401,7 @@ export function createMapRenderer({ geometry, scene, images, sprites }: MapDeps)
               [x1, y1, row.z],
               [x0, y1, row.z],
             ],
-            soldOut ? '#16203e' : isHovered || i % 2 ? light : dark,
+            soldOut ? MAP.soldSide : isHovered || i % 2 ? light : dark,
           )
           fillPoly(
             [
@@ -416,7 +410,7 @@ export function createMapRenderer({ geometry, scene, images, sprites }: MapDeps)
               [x1, y1, 0],
               [x0, y1, 0],
             ],
-            '#0a1430',
+            MAP.sideWall,
           )
         })
         return
@@ -424,7 +418,7 @@ export function createMapRenderer({ geometry, scene, images, sprites }: MapDeps)
       const [a0, a1] = section.angle!
       rows.forEach((row, i) => {
         const depth = i === rows.length - 1 ? 0.86 : 0.9
-        const [even, odd] = soldOut ? ['#141d38', '#18223f'] : [isHovered ? light : dark, light]
+        const [even, odd] = soldOut ? MAP.soldRows : [isHovered ? light : dark, light]
         fillPoly(
           [
             ...arcPoints(row.radius!, a0, a1, row.z, ARC_STEPS),
@@ -433,7 +427,7 @@ export function createMapRenderer({ geometry, scene, images, sprites }: MapDeps)
           i % 2 ? odd : even,
         )
       })
-      fillPoly(wall, '#0a1533')
+      fillPoly(wall, MAP.arcWall)
     }
 
     // One path per state, so 2,012 seats need only a few fills.
@@ -463,7 +457,7 @@ export function createMapRenderer({ geometry, scene, images, sprites }: MapDeps)
         }
       }
       ctx.globalAlpha = isDimmed ? 0.4 : 1
-      ctx.fillStyle = section.soldOut ? 'rgba(140,155,195,.22)' : 'rgba(5,10,30,.5)'
+      ctx.fillStyle = section.soldOut ? MAP.seatSoldOut : MAP.seatSold
       traceDots(byState.sold, scale > 24 ? 0.13 : 0.2)
       ctx.fill()
       ctx.fillStyle = color
@@ -502,7 +496,7 @@ export function createMapRenderer({ geometry, scene, images, sprites }: MapDeps)
       roundedRect(x - r, y - r, 2 * r, 2 * r, r * 0.4)
       ctx.fill()
       if (r <= 5) return
-      ctx.strokeStyle = '#0a1a4a'
+      ctx.strokeStyle = MAP.wheelchair
       ctx.lineWidth = r * 0.2
       ctx.lineCap = 'round'
       ctx.beginPath()
@@ -514,14 +508,14 @@ export function createMapRenderer({ geometry, scene, images, sprites }: MapDeps)
       ctx.lineTo(x + r * 0.38, y + r * 0.12)
       ctx.lineTo(x + r * 0.52, y + r * 0.55)
       ctx.stroke()
-      ctx.fillStyle = '#0a1a4a'
+      ctx.fillStyle = MAP.wheelchair
       ctx.beginPath()
       ctx.arc(x - r * 0.08, y - r * 0.62, r * 0.17, 0, 7)
       ctx.fill()
     }
 
     function drawRowNumbers(section: Section) {
-      ctx.fillStyle = 'rgba(215,226,255,.85)'
+      ctx.fillStyle = MAP.rowNumber
       ctx.font = `600 ${clamp(scale * 0.33, 10, 14)}px Archivo, sans-serif`
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
@@ -555,7 +549,7 @@ export function createMapRenderer({ geometry, scene, images, sprites }: MapDeps)
       strokeLine(stroke, Math.max(r * 2 + 4, 13))
       strokeLine(fill, Math.max(r * 2, 9))
       if (showNumbers && r > 8) {
-        ctx.fillStyle = '#1a1200'
+        ctx.fillStyle = MAP.seatNumber
         ctx.font = `700 ${Math.min(14, r * 1.05)}px Archivo, sans-serif`
         ctx.textAlign = 'center'
         ctx.textBaseline = 'middle'
@@ -569,19 +563,19 @@ export function createMapRenderer({ geometry, scene, images, sprites }: MapDeps)
       if (!selection) return
       if (selection.pit) {
         const [x, y, k] = project(selection.x, selection.y, 0.1)
-        ctx.fillStyle = 'rgba(255,178,36,.3)'
+        ctx.fillStyle = MAP.pitHalo
         ctx.beginPath()
         ctx.arc(x, y, Math.max(16, 1.5 * k), 0, 7)
         ctx.fill()
         ctx.fillStyle = AMBER
-        ctx.strokeStyle = '#fff'
+        ctx.strokeStyle = MAP.selectionEdge
         ctx.lineWidth = 2.5
         ctx.beginPath()
         ctx.arc(x, y, 9, 0, 7)
         ctx.fill()
         ctx.stroke()
       } else {
-        drawCapsule(selection, AMBER, '#fff', true)
+        drawCapsule(selection, AMBER, MAP.selectionEdge, true)
       }
       if (selection.y <= 3) return
       // The sight cone, to both ends of the stage front.
@@ -589,8 +583,8 @@ export function createMapRenderer({ geometry, scene, images, sprites }: MapDeps)
       const left = project(-STAGE_X, 0, 1.5)
       const right = project(STAGE_X, 0, 1.5)
       const cone = ctx.createLinearGradient(eye[0], eye[1], (left[0] + right[0]) / 2, left[1])
-      cone.addColorStop(0, 'rgba(255,170,30,.34)')
-      cone.addColorStop(1, 'rgba(255,170,30,.05)')
+      cone.addColorStop(0, MAP.cone[0])
+      cone.addColorStop(1, MAP.cone[1])
       ctx.globalCompositeOperation = 'lighter'
       ctx.fillStyle = cone
       ctx.beginPath()
@@ -606,8 +600,8 @@ export function createMapRenderer({ geometry, scene, images, sprites }: MapDeps)
       const { group, failedSeat } = ghost
       drawCapsule(
         group,
-        failedSeat ? 'rgba(255,178,36,.25)' : 'rgba(255,214,140,.92)',
-        failedSeat ? 'rgba(255,178,36,.9)' : '#fff',
+        failedSeat ? MAP.ghostFailed : MAP.ghost,
+        failedSeat ? MAP.ghostFailedEdge : MAP.ghostEdge,
         false,
       )
       const first = group.seats[0]!
@@ -638,18 +632,18 @@ export function createMapRenderer({ geometry, scene, images, sprites }: MapDeps)
       // Above the seat, or below it when there is no room.
       const above = seatY - scale * 0.5
       const y = above - 66 < 8 ? seatY + scale * 0.5 + 10 : above - 62
-      ctx.fillStyle = '#fff'
-      ctx.shadowColor = 'rgba(0,0,0,.4)'
+      ctx.fillStyle = MAP.tooltip
+      ctx.shadowColor = MAP.tooltipShadow
       ctx.shadowBlur = 18
       roundedRect(x, y, w, 54, 12)
       ctx.fill()
       ctx.shadowBlur = 0
       ctx.textAlign = 'left'
       ctx.textBaseline = 'alphabetic'
-      ctx.fillStyle = '#0b1020'
+      ctx.fillStyle = MAP.tooltipTitle
       ctx.fillText(title, x + 14, y + 23)
       ctx.font = '500 13px Archivo, sans-serif'
-      ctx.fillStyle = '#4a5168'
+      ctx.fillStyle = MAP.tooltipDetail
       ctx.fillText(detail, x + 14, y + 42)
     }
 
@@ -692,16 +686,16 @@ export function createMapRenderer({ geometry, scene, images, sprites }: MapDeps)
         if (opacity > 0.5) {
           hits.labels.push({ id, x: x - w / 2, y: y - h / 2, width: w, height: h })
         }
-        ctx.fillStyle = off ? 'rgba(20,28,54,.9)' : 'rgba(4,9,28,.88)'
+        ctx.fillStyle = off ? MAP.labelOff : MAP.label
         roundedRect(x - w / 2, y - h / 2, w, h, narrow ? 7 : 12)
         ctx.fill()
-        ctx.strokeStyle = off ? 'rgba(150,165,200,.3)' : color
+        ctx.strokeStyle = off ? MAP.labelOffEdge : color
         ctx.lineWidth = 1.5
         ctx.stroke()
-        ctx.fillStyle = off ? '#9aa6c6' : '#fff'
+        ctx.fillStyle = off ? MAP.labelOffText : MAP.labelText
         ctx.font = nameFont
         ctx.fillText(name, x, top + base * 0.3)
-        ctx.fillStyle = off ? '#9aa6c6' : color
+        ctx.fillStyle = off ? MAP.labelOffText : color
         ctx.font = priceFont
         ctx.fillText(price, x, top + base * 0.72)
         ctx.font = extraFont
@@ -730,7 +724,7 @@ export function createMapRenderer({ geometry, scene, images, sprites }: MapDeps)
           extra,
         )
       }
-      drawLabel('P', [0, 6.4, 0], 'Ayakta', formatPrice(pit.price), '#A9CBFF')
+      drawLabel('P', [0, 6.4, 0], 'Ayakta', formatPrice(pit.price), MAP.pitLabel)
     }
   }
 }

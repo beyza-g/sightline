@@ -1,5 +1,5 @@
 // MapView's hit tests (against the oracle), input and frame scheduling.
-// jsdom has no canvas, so paths are kept as polygons; the drawing is covered by the parity e2e.
+// jsdom has no canvas, so paths are kept as polygons; the drawing is covered by the visual tests (ADR-18).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { MapCamera, MapHandlers, MapPoint, MapState, MapView, Section, VenueEngine } from '..'

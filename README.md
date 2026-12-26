@@ -79,19 +79,22 @@ The engine sits outside Vue's reactivity (`markRaw`): its objects are cyclic and
 
 The design handoff includes a working engine, [design/engine.js](design/engine.js). Tests import it and compare the TypeScript port against it.
 
-| Parity  | How                                                                    | Pass rule                |
-| ------- | ---------------------------------------------------------------------- | ------------------------ |
-| Logic   | Every seat × group size 1–8, sight lines, standing area, scroll camera | Exact match              |
-| Drawing | 13 camera positions, oracle and port drawn in the same browser         | ≤ 0.05% of pixels differ |
+| Parity | How                                                                    | Pass rule   |
+| ------ | ---------------------------------------------------------------------- | ----------- |
+| Logic  | Every seat × group size 1–8, sight lines, standing area, scroll camera | Exact match |
 
 Intended differences are written down, for example restricted pricing ([ADR-13](docs/decisions.md#adr-13-every-kısıtlı-seat-has-the-restricted-price)) and the extra price line on map labels ([ADR-10](docs/decisions.md#adr-10-restricted-prices-on-the-labels-and-keyboard-access-to-the-canvas)).
+
+### Visual regression
+
+Thirteen camera positions are compared with committed images; at most 0.1% of pixels may differ, at a per-pixel threshold of 0.05 ([ADR-18](docs/decisions.md#adr-18-pixel-parity-with-the-prototype-is-retired)). To regenerate them after a drawing change, run the **Baselines** workflow on the branch, download its artifact, look at the images and commit them under `e2e/visual/baselines/`.
 
 ### CI
 
 GitHub Actions runs on every pull request and on `main`:
 
 - type-check, lint, format check, unit tests, build
-- end-to-end and drawing parity tests (Playwright, Chromium)
+- end-to-end and visual regression tests (Playwright, Chromium)
 - Lighthouse on desktop and mobile
 - commit message check (pull requests only)
 
@@ -140,7 +143,7 @@ npm run dev            # development server
 npm run test:unit      # unit and logic parity tests
 npx playwright install # once, before the browser tests
 npm run test:e2e       # end-to-end tests
-npm run test:parity    # drawing parity
+npm run test:visual    # drawing; the baselines match only in the CI container
 ```
 
 Commit conventions: [CONTRIBUTING.md](CONTRIBUTING.md).

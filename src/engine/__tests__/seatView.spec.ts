@@ -1,4 +1,4 @@
-// SeatView's frame scheduling. Drawing itself is covered by the parity e2e (jsdom has no canvas).
+// SeatView's frame scheduling. Drawing itself is covered by the visual tests (jsdom has no canvas).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import geometryJson from '../../../design/venue-geometry.json'

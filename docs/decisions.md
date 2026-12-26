@@ -19,6 +19,7 @@ Short ADRs for the Sightline build. Status is "Accepted" unless noted. Reference
 **Context.** The handoff says `design/engine.js` matches the running prototype exactly. It imports in Node with no shim (checked): browser APIs are used only inside the drawing code.
 **Decision.** Tests import `design/engine.js` and compare the TS port with it. Logic must match **exactly**: an every-seat × N 1–8 sweep and the spec §8 tables. Drawings must match **within tolerance**: 12 key cameras, pixelmatch threshold 0.1, ≤ 0.05% differing pixels.
 **Change (2026-12-25, session 3b).** The limit was 0.5%. Every camera, the map included, differs by 0.000%, because the port makes the same canvas calls in the same browser. At 0.5%, a 1440×900 map could differ by 6,480 pixels, enough to hide a missing label or tooltip; at 0.05% it is 648. The pixelmatch threshold stays at 0.1: it sets how different one pixel's colour may be, not how many pixels may differ.
+**Change (v2, session 1).** Drawings are no longer compared with the prototype (ADR-18). The logic comparison stays.
 **Consequences.** `design/engine.js` is read-only. A deliberate change in behaviour updates the oracle expectation in the same PR and is listed as an intended difference (the first is the restricted-price label line; ADR-13 changes prices).
 
 ## ADR-4: Breakpoints follow container width
@@ -133,3 +134,29 @@ Short ADRs for the Sightline build. Status is "Accepted" unless noted. Reference
 **Decision.** The key is `x`, `y`, `eye` and `visibleShare`, unrounded. This replaces the quirk in ADR-13. `design/engine.js` is unchanged.
 **Intended difference from the prototype.** Every view equals the prototype's view with a cold cache. The oracle tests get this by giving the prototype the same complete key (`oracle.ts`). After the suggestions for 1 person, the pick for 3 is no longer changed by the cache.
 **Consequences.** `viewCache.spec.ts` covers this. The standing area and the scroll story add one entry per distinct point, so the cache is an LRU of 4,000 views.
+
+## ADR-17: v2 motion values
+
+**Context.** The v2 visual spec (§8) gives durations and easings that differ from v1's. Amends ADR-5.
+**Decision.**
+
+| Interaction                         | v1           | v2                                               |
+| ----------------------------------- | ------------ | ------------------------------------------------ |
+| Section fly-in                      | 700 ms       | 850 ms, `power3.inOut`                           |
+| Return to full venue                | 700 ms       | 650 ms, `power3.inOut`                           |
+| Group selected (camera settle)      | 700 ms       | 450 ms, `power2.out`; not added after the fly-in |
+| Seat to seat, same / other section  | 480 / 700 ms | Unchanged                                        |
+| Compare reveal / card               | none         | 550 / 350 ms, `power2.out`, starting together    |
+| Seat selection                      | none         | 180 ms, `power2.out`                             |
+| Confirmation ticket                 | 950 ms       | 700 ms, `power3.out`                             |
+| Panel, suggestions, plan cone, chip | 340–1500 ms  | Unchanged: not in the spec                       |
+
+The canvas cameras keep the engine's own tweens (ADR-5), with these curves and times. Every new motion has a reduced-motion path.
+**Consequences.** Applied in session 3; until then the app moves as in v1. The e2e `glide()` helpers go from 850 to 1,000 ms then.
+
+## ADR-18: Pixel parity with the prototype is retired
+
+**Context.** Stage A of [plan-v2.md](plan-v2.md) redraws the venue, so a comparison with the prototype's drawing (ADR-3) would fail on purpose. Before it was retired, the colours moved into `render/palette.ts`, and 41 renders of the port were byte-identical before and after. The old check was looser than its report: it printed 0.000% for `map-section-D-selection` and `map-section-P-standing`, whose raw pixels differed from the prototype's in 186 and 642 places, because pixelmatch counted none of them (threshold 0.1, anti-aliasing left out).
+**Decision.** The 13 cameras are now visual regression tests of the app's own drawing: at most 0.1% of pixels may differ from a committed baseline, at pixelmatch threshold 0.05. 3D, from session 8, allows 1%. Baselines are made only by `.github/workflows/baselines.yml`, in the Playwright container that CI uses, with the version in `package-lock.json`. Beyza looks at them and commits them. CI never writes one.
+**Why 0.05.** The old threshold of 0.1 is lenient on a night scene: with every map terrace 16 levels lighter, it counted no pixel as different on either overview. At 0.05 the same lift is 6.8% of the desktop overview and 1.7% of the mobile one. `visual.spec.ts` draws both and checks that the lift is over the limits.
+**Consequences.** Logic parity with `design/engine.js` is unchanged. The label mask of ADR-10 is gone. On another system, text and images render differently, so `npm run test:visual` can fail there on an unchanged drawing. A drawing change needs new baselines in the same PR.
