@@ -4,9 +4,7 @@
 
 [Live demo](https://sightline-five-tawny.vercel.app) · Independent concept, not affiliated with Biletix. All data is demo data.
 
-<!-- Hero GIF: save it as docs/hero.gif, then replace the line below with ![The flow from event page to seat view](docs/hero.gif) -->
-
-> _Hero GIF to come._
+![Sightline: pick a group, see the view from your seat, compare places](docs/hero.gif)
 
 ## The problem
 
