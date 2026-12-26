@@ -87,7 +87,7 @@ Intended differences are written down, for example restricted pricing ([ADR-13](
 
 ### Visual regression
 
-Thirteen camera positions are compared with committed images; at most 0.1% of pixels may differ ([ADR-18](docs/decisions.md#adr-18-pixel-parity-with-the-prototype-is-retired)). To regenerate them after a drawing change, run the **Baselines** workflow on the branch, download its artifact, look at the images and commit them under `e2e/visual/baselines/`.
+Thirteen camera positions are compared with committed images; at most 0.1% of pixels may differ, at a per-pixel threshold of 0.05 ([ADR-18](docs/decisions.md#adr-18-pixel-parity-with-the-prototype-is-retired)). To regenerate them after a drawing change, run the **Baselines** workflow on the branch, download its artifact, look at the images and commit them under `e2e/visual/baselines/`.
 
 ### CI
 

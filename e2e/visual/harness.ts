@@ -2,6 +2,7 @@
 import geometry from '../../design/venue-geometry.json'
 import { venueImageUrls } from '../../src/assets/venue'
 import { createVenueEngine, type VenueGeometry } from '../../src/engine'
+import { TERRACE_COLORS } from '../../src/engine/render/palette'
 import '../../src/styles/fonts.css'
 import type { Camera, MapCamera, PlaceRef } from './cameras'
 
@@ -85,10 +86,26 @@ async function render(engine: Engine, camera: Camera) {
   return url
 }
 
+/** Every channel of a "#rrggbb" colour, raised by `levels`. */
+const lift = (hex: string, levels: number) =>
+  `#${[1, 3, 5]
+    .map((i) => Math.min(255, parseInt(hex.slice(i, i + 2), 16) + levels))
+    .map((value) => value.toString(16).padStart(2, '0'))
+    .join('')}`
+
 declare global {
   interface Window {
     renderCamera: (camera: Camera) => Promise<string>
+    /** For the sensitivity test: the map draws its terraces lighter from now on. */
+    liftTerraces: (levels: number) => void
   }
 }
 
 window.renderCamera = async (camera) => render(await engine, camera)
+
+window.liftTerraces = (levels) => {
+  for (const colors of Object.values(TERRACE_COLORS)) {
+    colors[0] = lift(colors[0], levels)
+    colors[1] = lift(colors[1], levels)
+  }
+}
