@@ -470,5 +470,30 @@ for (const width of [390, 320]) {
       const actions = (await page.getByRole('button', { name: 'Tüm mekân' }).boundingBox())!
       expect(actions.y + actions.height).toBeLessThanOrEqual(box.y)
     })
+
+    test('compare shows every part of a place, one under the other', async ({ page }) => {
+      await openVenue(page)
+      await page.getByRole('button', { name: 'Bana öner' }).click()
+      await sheet(page).getByRole('button', { name: 'Karşılaştır' }).click()
+      const columns = compare(page).locator('.column')
+      await expect(columns).toHaveCount(3)
+      for (const column of await columns.all()) {
+        const boxes = await column.evaluate((e) =>
+          [...e.children].map((child) => {
+            const { top, bottom } = child.getBoundingClientRect()
+            return { top, bottom }
+          }),
+        )
+        expect(boxes).toHaveLength(5)
+        for (let i = 1; i < boxes.length; i++) {
+          expect(boxes[i]!.top).toBeGreaterThanOrEqual(boxes[i - 1]!.bottom)
+        }
+      }
+      await columns
+        .nth(1)
+        .getByRole('button', { name: /^Bunu seç/ })
+        .click()
+      await expect(title(page)).toHaveText('H Blok, sıra 11, koltuk 11–13')
+    })
   })
 }
