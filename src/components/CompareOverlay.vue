@@ -47,8 +47,9 @@ useFocusTrap(useTemplateRef('overlay'))
   position: absolute;
   inset: 0;
   z-index: var(--z-compare);
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-18);
   padding: var(--pad-compare);
   overflow: auto;
@@ -71,17 +72,36 @@ h2 {
   line-height: 1.12;
   letter-spacing: -0.028em;
 }
-/* The rows of the columns are shared (subgrid in CompareColumn), so their parts line up. */
+/* The rows of the columns are shared (subgrid in CompareColumn), so their parts line up.
+   The previews take the height that the info rows leave. */
 ul {
   display: grid;
+  grid-template-rows: minmax(0, 1fr) repeat(4, auto);
+  min-height: 0;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   column-gap: var(--space-18);
   margin: 0;
   padding: 0;
   list-style: none;
 }
-@container app (max-width: 760px) {
+/* A low window: the previews keep a usable height and the overlay scrolls. */
+@media (max-height: 799.98px) {
+  .compare {
+    grid-template-rows: auto auto;
+    align-content: start;
+  }
   ul {
+    grid-template-rows: clamp(200px, 40vh, 320px) repeat(4, auto);
+  }
+}
+/* One column: each place has its own rows, and the overlay scrolls. */
+@container app (max-width: 760px) {
+  .compare {
+    grid-template-rows: auto auto;
+    align-content: start;
+  }
+  ul {
+    grid-template-rows: none;
     grid-template-columns: minmax(0, 1fr);
   }
   ul > * + * {

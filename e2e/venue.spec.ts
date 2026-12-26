@@ -330,6 +330,31 @@ test.describe('panel, suggestions, compare', () => {
     await expect(panel(page)).toBeFocused()
   })
 
+  test('compare fits the window, with every button on screen', async ({ page }) => {
+    await openVenue(page)
+    await openD(page)
+    await page.mouse.click(SEAT_D7_4.x, SEAT_D7_4.y)
+    await panel(page).getByRole('button', { name: 'Karşılaştır' }).click()
+    const buttons = compare(page).locator('.column button')
+    await expect(buttons).toHaveCount(3)
+
+    for (const size of [DESKTOP, { width: 1280, height: 800 }]) {
+      await page.setViewportSize(size)
+      const label = `${size.width}×${size.height}`
+      for (const button of await buttons.all()) {
+        await expect(button, label).toBeInViewport({ ratio: 1 })
+      }
+      const overflow = await compare(page).evaluate((e) => e.scrollHeight - e.clientHeight)
+      expect(overflow, label).toBe(0)
+    }
+
+    // Lower than 800 px it may scroll, and the buttons stay at the bottom.
+    await page.setViewportSize({ width: 1280, height: 600 })
+    for (const button of await buttons.all()) {
+      await expect(button).toBeInViewport({ ratio: 1 })
+    }
+  })
+
   test('Esc closes one layer at a time and gives the focus back', async ({ page }) => {
     await openVenue(page)
     const suggest = page.getByRole('button', { name: 'Bana öner' })
