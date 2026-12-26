@@ -8,6 +8,8 @@ declare module 'vue-router' {
     step?: 'event' | 'venue' | 'sum' | 'done'
     /** Opening it without a selection redirects to /mekan. */
     needsSelection?: boolean
+    /** The tab title, before " · Sightline". */
+    title?: string
     /** Without the app frame (development pages). */
     bare?: boolean
   }
@@ -15,16 +17,20 @@ declare module 'vue-router' {
 
 export const routes: RouteRecordRaw[] = [
   { path: '/', component: () => import('@/views/EventView.vue'), meta: { step: 'event' } },
-  { path: '/mekan', component: () => import('@/views/VenueView.vue'), meta: { step: 'venue' } },
+  {
+    path: '/mekan',
+    component: () => import('@/views/VenueView.vue'),
+    meta: { step: 'venue', title: 'Venue' },
+  },
   {
     path: '/ozet',
     component: () => import('@/views/SummaryView.vue'),
-    meta: { step: 'sum', needsSelection: true },
+    meta: { step: 'sum', title: 'Summary', needsSelection: true },
   },
   {
     path: '/onay',
     component: () => import('@/views/ConfirmationView.vue'),
-    meta: { step: 'done', needsSelection: true },
+    meta: { step: 'done', title: 'Confirmation', needsSelection: true },
   },
   ...(import.meta.env.DEV
     ? [
@@ -48,6 +54,11 @@ export function createAppRouter(history: RouterHistory) {
     if (!to.meta.needsSelection) return true
     const { useFlowStore } = await import('@/stores/flow')
     return useFlowStore().selection ? true : '/mekan'
+  })
+
+  router.afterEach((to, _from, failure) => {
+    if (failure) return
+    document.title = to.meta.title ? `${to.meta.title} · Sightline` : 'Sightline'
   })
 
   addCrossFade(router)

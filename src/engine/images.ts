@@ -65,9 +65,9 @@ export function createImages() {
     }
   }
 
-  /** Only the first call loads. */
+  /** Only the first call loads. Without a DOM (Node, a torn-down test) it does nothing. */
   function loadImages(urls: ImageUrls) {
-    if (loadStarted) return
+    if (loadStarted || typeof Image === 'undefined') return
     loadStarted = true
     IMAGE_KEYS.forEach((key) => {
       const image = new Image()

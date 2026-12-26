@@ -11,6 +11,7 @@
     "test:e2e": "playwright test",
     "test:parity": "playwright test -c playwright.parity.config.ts",
     "build-only": "vite build",
+    "og:image": "npm run build-only && node scripts/og-image.mjs",
     "type-check": "vue-tsc --build",
     "lint": "run-s \"lint:*\"",
     "lint:oxlint": "oxlint . --fix",

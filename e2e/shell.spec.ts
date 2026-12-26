@@ -55,7 +55,7 @@ test('Archivo comes from our own server', async ({ page, baseURL }) => {
 
 test('the page describes itself and has a robots.txt', async ({ page, request }) => {
   await page.goto('/')
-  await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /demo veriler/)
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /Demo data/)
   const robots = await request.get('/robots.txt')
   expect(await robots.text()).toMatch(/^User-agent: \*$/m)
 })
