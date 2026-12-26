@@ -33,6 +33,11 @@ export interface Head {
 
 export function createCrowd({ loaded }: Images, crowd: Crowd) {
   let sheets: { shades: Sheet[][]; near: Sheet[] } | undefined
+  /** The shade of each person by their distance from the stage, which no camera changes. */
+  const shades = crowd.map((c) => {
+    const fromStage = Math.hypot(c.x, c.y)
+    return fromStage < LIT ? 0 : fromStage < HALF_LIT ? 1 : 2
+  })
 
   /** The sheet in the light of each distance, so that a frame needs no blending per head. */
   function makeSheets() {
@@ -69,7 +74,6 @@ export function createCrowd({ loaded }: Images, crowd: Crowd) {
         if (Math.hypot(a, b) < 0.75) return
         if (depth < 1.7 && Math.abs(r) < 0.42 && c.z > cam.eye - 0.02) return
       }
-      const fromStage = Math.hypot(c.x, c.y)
       heads.push({
         depth,
         x,
@@ -77,10 +81,7 @@ export function createCrowd({ loaded }: Images, crowd: Crowd) {
         scale,
         sprite: c.sprite,
         flip: c.flip,
-        shade: Math.max(
-          fromStage < LIT ? 0 : fromStage < HALF_LIT ? 1 : 2,
-          depth < 4 ? 2 : depth < 8 ? 1 : 0,
-        ),
+        shade: Math.max(shades[i]!, depth < 4 ? 2 : depth < 8 ? 1 : 0),
         standing: !c.seated,
         phone: i % PHONES === 5 && depth > 4,
       })
@@ -114,21 +115,22 @@ export function createCrowd({ loaded }: Images, crowd: Crowd) {
         ctx.fillRect(head.x - head.scale * 0.2, top, head.scale * 0.4, bottom - top)
       }
     }
-    ctx.save()
-    ctx.translate(head.x, head.y)
-    if (head.flip) ctx.scale(-1, 1)
+    // Hundreds of heads in a frame, so no save() and restore() for each. The seat view draws in
+    // device pixels: without a flip there is nothing to transform.
+    const top = head.y - m.headY * s
+    if (head.flip) ctx.setTransform(-1, 0, 0, 1, head.x, 0)
     ctx.drawImage(
       sheet,
       m.x * k,
       m.y * k,
       m.w * k,
       m.h * k,
-      -m.headX * s,
-      -m.headY * s,
+      (head.flip ? 0 : head.x) - m.headX * s,
+      top,
       m.w * s,
       m.h * s,
     )
-    ctx.restore()
+    if (head.flip) ctx.setTransform(1, 0, 0, 1, 0, 0)
     if (head.phone) {
       const x = head.x + head.scale * (head.flip ? -0.24 : 0.24)
       const y = head.y - head.scale * 0.16
