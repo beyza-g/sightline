@@ -126,3 +126,10 @@ Short ADRs for the Sightline build. Status is "Accepted" unless noted. Reference
 **Context.** The images are made from photos whose photographers and sources are not recorded. Sightline is a non-commercial portfolio demo.
 **Decision.** No per-image credits or table of rights. The README says that the photos are modified, that rights stay with their owners, and that an owner can open an issue to have one removed. The site stays noindex (ADR-12). `design/assets.md` keeps which photo each file comes from and how it was edited.
 **Consequences.** The note and noindex give no permission to use the photos; an owner can still object. A removal means replacing every file made from that photo, listed in `design/assets.md`.
+
+## ADR-15: The view cache key holds every input
+
+**Context.** The prototype caches a view by `x`, `y` and `eye`, rounded to 2 decimals (ADR-6, ADR-13). `visibleShare` was left out, so groups of different sizes at one point shared a view, and standing points less than 1 cm apart could too. A chip or rating could then disagree with the picture or the seat, depending on what had been asked for first.
+**Decision.** The key is `x`, `y`, `eye` and `visibleShare`, unrounded. This replaces the quirk in ADR-13. `design/engine.js` is unchanged.
+**Intended difference from the prototype.** Every view equals the prototype's view with a cold cache. The oracle tests get this by giving the prototype the same complete key (`oracle.ts`). After the suggestions for 1 person, the pick for 3 is no longer changed by the cache.
+**Consequences.** `viewCache.spec.ts` covers this. The standing area and the scroll story add one entry per distinct point, more than with rounded keys.

@@ -115,9 +115,8 @@ export function createSight(geometry: LinkedGeometry) {
    * so it is computed.
    */
   function describeView(place: Place): View {
-    // TECH-DEBT(ADR-6): the key ignores visibleShare, so two places at the same point with
-    // different shares get whichever view was asked for first.
-    const cacheKey = [place.x, place.y, place.eye].map((v) => v.toFixed(2)).join()
+    // Every input, unrounded (ADR-15). A missing visibleShare joins as ''.
+    const cacheKey = [place.x, place.y, place.eye, place.visibleShare].join()
     const cached = viewCache[cacheKey]
     if (cached) return cached
 

@@ -22,6 +22,7 @@ type OracleEngine = Omit<VenueEngine, 'scene' | Drawing> & {
  */
 function loadOracle(): (g: VenueGeometry) => OracleEngine {
   const marker = 'return {\n    // data\n'
+  const prototypeKey = '[place.x, place.y, place.eye].map((v) => v.toFixed(2)).join()'
   const patched = source
     .replace(/\r\n/g, '\n')
     .replace('export function createVenueEngine', 'function createVenueEngine')
@@ -29,7 +30,10 @@ function loadOracle(): (g: VenueGeometry) => OracleEngine {
       marker,
       'return {\n    internals: { pitCrowd, crowd, trees, blockers, categoriesById, PIT_BOUNDS },\n',
     )
+    // The prototype's view cache key is incomplete. A complete key gives its cold-cache results (ADR-15).
+    .replace(prototypeKey, '[place.x, place.y, place.eye, place.visibleShare].join()')
   if (!patched.includes('internals:')) throw new Error('oracle: return block not found')
+  if (patched.includes(prototypeKey)) throw new Error('oracle: cache key not replaced')
   return new Function(patched + '\nreturn createVenueEngine')()
 }
 
