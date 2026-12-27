@@ -550,6 +550,17 @@ for (const viewport of [
       await expect(price(page)).toHaveText('Tükendi')
     })
 
+    test('the hint of the standing area is under it, above the price', async ({ page }) => {
+      await openVenue(page)
+      await open(page, /^Ayakta alan/)
+      await expect(price(page)).toHaveText('Kişi başı 1.650 ₺')
+      await expect(toast(page)).toContainText('dokun')
+      const hint = (await toast(page).locator('.toast').boundingBox())!
+      const line = (await price(page).boundingBox())!
+      expect(hint.y).toBeGreaterThan(viewport.height * 0.6)
+      expect(hint.y + hint.height).toBeLessThanOrEqual(line.y)
+    })
+
     test('"Tüm mekân" brings the overview back and keeps the focus', async ({ page }) => {
       await openVenue(page)
       await open(page, /^D Blok/)

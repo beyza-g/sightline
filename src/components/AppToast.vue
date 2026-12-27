@@ -1,9 +1,10 @@
 <script setup lang="ts">
 // One message at a time, for 7 seconds. The timer waits while the pointer or the focus is on it.
-import { onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 
 import { toast } from '@/copy'
 import { useFlowStore } from '@/stores/flow'
+import { useUiStore } from '@/stores/ui'
 import AppButton from './AppButton.vue'
 
 const STAY = 7000
@@ -12,6 +13,9 @@ const STAY = 7000
 const emit = defineEmits<{ acted: [placed: boolean] }>()
 
 const flow = useFlowStore()
+const ui = useUiStore()
+/** On a phone the hint of the standing area is under it: at the top it would cover the stage. */
+const low = computed(() => ui.isMobile && flow.sectionId === 'P' && !flow.selection?.pit)
 const card = useTemplateRef('card')
 const id = ref(0)
 let timer = 0
@@ -47,7 +51,7 @@ function onLeave() {
 
 <template>
   <!-- Always in the page: a live region must exist before its text does. -->
-  <div class="place" role="status" data-testid="toast">
+  <div class="place" :class="{ low }" role="status" data-testid="toast">
     <div
       v-if="flow.message"
       :key="id"
@@ -100,6 +104,11 @@ function onLeave() {
   .toast {
     width: 100%;
     font-size: 15px;
+  }
+  /* Right above the price line (SectionPrice.vue). */
+  .low {
+    top: auto;
+    bottom: calc(128px + env(safe-area-inset-bottom));
   }
 }
 </style>
