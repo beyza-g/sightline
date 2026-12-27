@@ -103,7 +103,11 @@ onBeforeUnmount(() => media?.revert())
   position: absolute;
   inset: auto 0 0;
   height: 31%;
-  background: linear-gradient(rgba(4, 8, 24, 0), rgba(4, 8, 24, 0.62) 55%, rgba(4, 8, 24, 0.9));
+  background: linear-gradient(
+    rgb(var(--night-rgb) / 0),
+    rgb(var(--night-rgb) / 0.62) 55%,
+    rgb(var(--night-rgb) / 0.9)
+  );
   pointer-events: none;
 }
 .bottom {

@@ -147,6 +147,11 @@ test.describe('mobile, 390 px', () => {
     expect(await overflow()).toBe(0)
     const preview = (await page.getByRole('img', { name: /sahne görünümü/ }).boundingBox())!
     expect(preview.width).toBe(358)
+    // One row: the mark, and the button on one line.
+    const change = (await page.getByRole('link', { name: 'Yeri değiştir' }).boundingBox())!
+    const mark = (await page.getByText('Sightline', { exact: true }).boundingBox())!
+    expect(change.height).toBeLessThan(60)
+    expect(mark.y + mark.height).toBeGreaterThan(change.y)
 
     await page.getByRole('button', { name: 'Demoyu tamamla' }).click()
     const ticket = page.getByRole('article', { name: 'Demo bilet' })

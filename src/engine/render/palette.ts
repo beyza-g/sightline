@@ -38,13 +38,18 @@ export const SPEC = {
   haze: '#9EACC7',
   crowd: '#090D16',
   crowdLight: '#8E8290',
-  category1: '#E9E5DC',
-  category2: '#71C8DB',
-  category3: '#A99ACF',
-  standing: '#347BFA',
   accessible: '#83C7B2',
   selected: '#FFB224',
   sold: '#394354',
+} as const
+
+/** The brand's colours (ADR-21). Final values, so they are drawn as written, not graded. */
+export const BRAND = {
+  mapGround: '#070b1b',
+  category1: '#f6f1e4',
+  category2: '#56cbe3',
+  category3: '#b79cf0',
+  standing: '#5b90ff',
 } as const
 
 /** What the 2D renderers draw. */
@@ -60,9 +65,9 @@ export const NIGHT = {
 
 /** Seats and labels by category. The geometry keeps v1's colours, which the oracle reads. */
 export const CATEGORY_COLORS: Record<string, string> = {
-  1: NIGHT.category1,
-  2: NIGHT.category2,
-  3: NIGHT.category3,
+  1: BRAND.category1,
+  2: BRAND.category2,
+  3: BRAND.category3,
 }
 
 /** Terrace rows by category: [even, odd]. Dark concrete with a hint of the category. */
@@ -73,7 +78,7 @@ export const TERRACE_COLORS: Record<string, [string, string]> = {
 }
 
 export const MAP = {
-  groundGlow: ['#1d2a48', NIGHT.background],
+  groundGlow: ['#1d2a48', BRAND.mapGround],
   concourse: NIGHT.shadow,
   // Foliage, "r,g,b": [shade, light]. Close to the ground, so the trees stay in the background.
   trees: [
@@ -97,7 +102,7 @@ export const MAP = {
     magenta: '214,91,157',
     key: '255,240,214',
   },
-  stageGlow: ['rgba(255,214,160,.13)', 'rgba(60,110,230,.13)', 'rgba(8,13,25,0)'],
+  stageGlow: ['rgba(255,214,160,.13)', 'rgba(60,110,230,.13)', 'rgba(7,11,27,0)'],
   lamp: ['rgba(255,226,170,1)', 'rgba(255,170,76,.5)', 'rgba(255,140,40,0)'],
   crowd: 'rgba(9,13,22,.72)',
   crowdOpen: 'rgba(9,13,22,.8)',
@@ -125,7 +130,7 @@ export const MAP = {
   rowNumber: 'rgba(226,232,244,.88)',
   seatNumber: '#1a1200',
   selectionEdge: '#fff',
-  selectionOutline: NIGHT.background,
+  selectionOutline: BRAND.mapGround,
   pitHalo: 'rgba(255,178,36,.3)',
   cone: ['rgba(255,170,30,.34)', 'rgba(255,170,30,.05)'],
   ghost: 'rgba(255,214,140,.92)',
@@ -136,7 +141,7 @@ export const MAP = {
   tooltipShadow: 'rgba(0,0,0,.4)',
   tooltipTitle: '#0b1020',
   tooltipDetail: '#4a5168',
-  label: 'rgba(8,13,25,.88)',
+  label: 'rgba(7,11,27,.88)',
   labelText: '#fff',
   labelOff: 'rgba(26,33,46,.92)',
   labelOffText: '#a7b0c2',
@@ -228,11 +233,11 @@ export const VIEW = {
 /** The inset with the sight cone. */
 export const PLAN = {
   section: 'rgba(158,172,199,.3)',
-  ownSection: 'rgba(233,229,220,.72)',
-  pit: 'rgba(52,123,250,.62)',
+  ownSection: 'rgba(246,241,228,.72)',
+  pit: 'rgba(91,144,255,.62)',
   desk: 'rgba(158,172,199,.55)',
   stage: NIGHT.keyLight,
   screens: '#8fb2ff',
   cone: 'rgba(255,178,36,.36)',
-  dotEdge: NIGHT.background,
+  dotEdge: BRAND.mapGround,
 } as const

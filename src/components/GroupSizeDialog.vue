@@ -48,7 +48,7 @@ useFocusTrap(useTemplateRef('dialog'), () => props.returnFocus())
   display: grid;
   place-items: center;
   padding: var(--pad-venue);
-  background: rgba(3, 7, 22, 0.6);
+  background: var(--backdrop);
 }
 .dialog {
   padding: 40px 44px 44px;

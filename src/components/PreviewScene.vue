@@ -95,8 +95,8 @@ p {
   }
   .shade {
     background:
-      linear-gradient(rgba(4, 8, 24, 0.78), rgba(4, 8, 24, 0) 38%),
-      linear-gradient(transparent 62%, rgba(4, 8, 24, 0.86) 88%);
+      linear-gradient(rgb(var(--night-rgb) / 0.78), rgb(var(--night-rgb) / 0) 38%),
+      linear-gradient(transparent 62%, rgb(var(--night-rgb) / 0.86) 88%);
   }
   h2 {
     position: absolute;

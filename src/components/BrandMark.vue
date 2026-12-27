@@ -1,12 +1,14 @@
 <script setup lang="ts">
-// The plain-text wordmark with its "Konsept" tag. No logo file.
-import { event } from '@/copy'
+// The plain-text mark: wordmark, tag, divider and product name. No logo file.
+import { PRODUCT, TAG, WORDMARK } from '@/brand'
 </script>
 
 <template>
   <p class="brand">
-    <span class="wordmark">{{ event.wordmark }}</span>
-    <span class="tag">{{ event.tag }}</span>
+    <span class="wordmark">{{ WORDMARK }}</span>
+    <span class="tag">{{ TAG }}</span>
+    <span class="divider" aria-hidden="true"></span>
+    <span class="product">{{ PRODUCT }}</span>
   </p>
 </template>
 
@@ -30,5 +32,36 @@ import { event } from '@/copy'
   font-size: 12px;
   font-weight: 600;
   line-height: 18px;
+}
+.divider {
+  width: 1px;
+  height: 22px;
+  margin: 0 var(--space-4);
+  background: currentcolor;
+  opacity: 0.35;
+}
+.product {
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+/* Smaller on phones, so the summary's button stays beside the mark. */
+@container app (max-width: 760px) {
+  .brand {
+    gap: 6px;
+  }
+  .wordmark {
+    font-size: 20px;
+  }
+  .tag {
+    padding: 0 5px;
+    font-size: 11px;
+  }
+  .divider {
+    margin: 0;
+  }
+  .product {
+    font-size: 16px;
+  }
 }
 </style>

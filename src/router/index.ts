@@ -1,3 +1,4 @@
+import { PRODUCT } from '@/brand'
 import { createRouter, createWebHistory, type RouteRecordRaw, type RouterHistory } from 'vue-router'
 
 import { addCrossFade } from './crossFade'
@@ -8,7 +9,7 @@ declare module 'vue-router' {
     step?: 'event' | 'venue' | 'sum' | 'done'
     /** Opening it without a selection redirects to /mekan. */
     needsSelection?: boolean
-    /** The tab title, before " · Sightline". */
+    /** The tab title, before the product name. */
     title?: string
     /** Without the app frame (development pages). */
     bare?: boolean
@@ -58,7 +59,7 @@ export function createAppRouter(history: RouterHistory) {
 
   router.afterEach((to, _from, failure) => {
     if (failure) return
-    document.title = to.meta.title ? `${to.meta.title} · Sightline` : 'Sightline'
+    document.title = to.meta.title ? `${to.meta.title} · ${PRODUCT}` : PRODUCT
   })
 
   addCrossFade(router)

@@ -36,7 +36,7 @@ defineEmits<{ overview: []; size: [size: number] }>()
   align-items: center;
   gap: 22px;
   padding: 12px var(--pad-venue) 20px;
-  background: linear-gradient(rgba(4, 8, 24, 0.85), rgba(4, 8, 24, 0));
+  background: linear-gradient(rgb(var(--night-rgb) / 0.85), rgb(var(--night-rgb) / 0));
   pointer-events: none;
 }
 .header > * {

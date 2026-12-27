@@ -36,10 +36,15 @@ header {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  /* Very narrow: the button goes under the mark, at the right. */
+  flex-wrap: wrap;
+  gap: var(--space-8);
   padding: var(--space-20) var(--pad-event) 0;
 }
 .change {
+  margin-left: auto;
   font-weight: 400;
+  white-space: nowrap;
 }
 .content {
   max-width: var(--summary-width);

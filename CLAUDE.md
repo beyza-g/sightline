@@ -27,8 +27,10 @@ v2 renderer: plain three.js + postprocessing (no TresJS), lazy-loaded.
 - Human words in the UI; metres/degrees only behind "Detaylar". Groups never split across sections.
 - Prices on the venue overview stay visible and include the service fee.
 - Animate transform/opacity only; every animation has a prefers-reduced-motion path.
-- Ribbon "Bağımsız tasarım konsepti · Biletix ile bağlantılı değildir · Demo veriler" on every
-  screen; plain-text wordmark, no official logo. Site stays noindex.
+- Ribbon "Bağımsız konsept · Biletix ile bağlantılı değildir · Demo veriler" on every screen;
+  plain-text wordmark, no official logo. Site stays noindex.
+- Brand layer (ADR-21): colours and font in src/styles/brand.css and render/palette.ts, brand
+  words in src/brand.ts. No colour literals in components or views.
 - Budgets: initial JS ≤ 250 KB gzip; three must never enter the initial graph.
 - One feature per branch and PR; conventional commits; one fix per commit with a test.
 - Wrap commit bodies at 72 characters.

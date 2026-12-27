@@ -77,10 +77,10 @@ useScrollScene(section, (progress) => {
   position: absolute;
   inset: 0;
   background: linear-gradient(
-    rgba(4, 8, 24, 0),
-    rgba(4, 8, 24, 0.12) 45%,
-    rgba(4, 8, 24, 0.66) 78%,
-    rgba(4, 8, 24, 0.9)
+    rgb(var(--night-rgb) / 0),
+    rgb(var(--night-rgb) / 0.12) 45%,
+    rgb(var(--night-rgb) / 0.66) 78%,
+    rgb(var(--night-rgb) / 0.9)
   );
   content: '';
 }
@@ -115,7 +115,7 @@ h3 {
 .rail {
   position: absolute;
   inset: 5px 6px;
-  background: rgba(255, 255, 255, 0.36);
+  background: var(--rail);
 }
 .line {
   height: 100%;
