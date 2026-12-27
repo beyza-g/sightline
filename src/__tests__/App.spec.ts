@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory } from 'vue-router'
 
 import App from '../App.vue'
-import { RIBBON } from '../copy'
+import { RIBBON } from '../brand'
 import { createAppRouter } from '../router'
 
 beforeEach(() => {

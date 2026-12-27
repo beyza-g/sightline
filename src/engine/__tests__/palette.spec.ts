@@ -3,7 +3,16 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
-import { AMBER, CATEGORY_COLORS, MAP, NIGHT, SPEC, TERRACE_COLORS, grade } from '../render/palette'
+import {
+  AMBER,
+  BRAND,
+  CATEGORY_COLORS,
+  MAP,
+  NIGHT,
+  SPEC,
+  TERRACE_COLORS,
+  grade,
+} from '../render/palette'
 
 type Rgb = [number, number, number]
 
@@ -67,10 +76,10 @@ describe('text on the canvas', () => {
 
 describe('v2 colours', () => {
   const seats = [
-    NIGHT.category1,
-    NIGHT.category2,
-    NIGHT.category3,
-    NIGHT.standing,
+    BRAND.category1,
+    BRAND.category2,
+    BRAND.category3,
+    BRAND.standing,
     NIGHT.accessible,
   ]
 
@@ -92,11 +101,12 @@ describe('v2 colours', () => {
   it.each([NIGHT.selected, ...seats])('%s reads against the terraces', (color) => {
     expect(contrast(color, NIGHT.surface)).toBeGreaterThanOrEqual(3)
     expect(contrast(color, NIGHT.background)).toBeGreaterThanOrEqual(3)
+    expect(contrast(color, BRAND.mapGround)).toBeGreaterThanOrEqual(3)
   })
 
   // Known problem 1: amber on Category 2 is about 1:1. The selection needs a dark outline.
   it('separates the selection from seats by a dark outline, not by amber', () => {
-    expect(contrast(NIGHT.selected, NIGHT.category2)).toBeLessThan(1.1)
+    expect(contrast(NIGHT.selected, BRAND.category2)).toBeLessThan(1.2)
     for (const color of [NIGHT.selected, ...seats]) {
       expect(contrast(NIGHT.background, color)).toBeGreaterThanOrEqual(3)
     }
@@ -119,8 +129,8 @@ describe('v2 colours', () => {
   })
 })
 
-describe('tokens.css', () => {
-  const tokens = readFileSync('src/styles/tokens.css', 'utf8')
+describe('brand.css', () => {
+  const tokens = readFileSync('src/styles/brand.css', 'utf8')
   const token = (name: string) => new RegExp(`--${name}: ([^;]+);`).exec(tokens)?.[1]
 
   it.each(Object.keys(CATEGORY_COLORS))('has the map colours of category %s', (id) => {
@@ -130,7 +140,7 @@ describe('tokens.css', () => {
   })
 
   it('has the map colours of the standing area and the sold seats', () => {
-    expect(token('pit-dot')).toBe(NIGHT.standing)
+    expect(token('pit-dot')).toBe(BRAND.standing)
     expect(token('sold-seat')).toBe(MAP.seatSold)
     expect(token('sold-seat-edge')).toBe(MAP.seatSoldEdge)
     expect([token('sold-terrace'), token('sold-terrace-alt')]).toEqual(MAP.soldRows)

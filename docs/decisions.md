@@ -174,3 +174,15 @@ The canvas cameras keep the engine's own tweens (ADR-5), with these curves and t
 - The crowd sheets and `stage-textures` are regraded in `src/assets/venue/`. The files in `design/` stay as they were.
 
 **Consequences.** The haze photo is no longer loaded. The venue pictures are 340 KB instead of 426 KB. The seat view and map baselines change together.
+
+## ADR-21: The brand is a layer
+
+**Context.** The v1.2 handoff ([v1.2-design.md](v1.2-design.md)) draws option A, plain text "biletix · Konsept · Sightline", with its own palette. Option B, an original Sightline identity, is still open.
+**Decision.**
+
+- Every colour and the font family are in `src/styles/brand.css`, which `tokens.css` imports. Sizes, spacing and motion stay in `tokens.css`.
+- The canvas colours are in `src/engine/render/palette.ts`. The handoff's category, standing and map ground colours are in `BRAND` there, drawn as written; the other spec colours are still graded. The seat view keeps its night colour.
+- The brand's words are in `src/brand.ts`, and `BrandMark` draws the mark.
+- One ribbon text at every width: "Bağımsız konsept · Biletix ile bağlantılı değildir · Demo veriler". It may wrap below 390 px.
+
+**Consequences.** `brand.spec.ts` rejects a colour literal in components and views, and a brand word outside `brand.ts`. Outside the layer, and to be changed by hand for another brand: the static title and description in `index.html`, the favicon, the share image, and the font name in the engine's canvas text and `fonts.css`. Amber on Category 2 is now 1.1:1 instead of 1:1; the dark outline of the selection still carries it.

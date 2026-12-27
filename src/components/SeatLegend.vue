@@ -11,10 +11,10 @@ import { seatState } from '@/copy'
     <li>
       <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
         <rect width="16" height="16" rx="3.5" fill="var(--category-1)" />
-        <g fill="none" stroke="#0c1a33" stroke-width="1.5" stroke-linecap="round">
+        <g fill="none" stroke="var(--wheelchair)" stroke-width="1.5" stroke-linecap="round">
           <path d="M9.6 11.6a3 3 0 1 1-3.4-4.2M7.4 6v3h2.7l1.2 2.8" />
         </g>
-        <circle cx="7.3" cy="3.8" r="1.3" fill="#0c1a33" />
+        <circle cx="7.3" cy="3.8" r="1.3" fill="var(--wheelchair)" />
       </svg>
       {{ seatState.accessible }}
     </li>
