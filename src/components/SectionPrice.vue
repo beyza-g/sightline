@@ -26,32 +26,38 @@ const section = computed(() =>
 </template>
 
 <style scoped>
-/* Above the seat legend, or in its place in the standing area, which has none. */
 .price {
-  position: absolute;
-  right: var(--pad-venue);
-  bottom: calc(122px + env(safe-area-inset-bottom));
-  left: var(--pad-venue);
-  z-index: var(--z-legend);
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: var(--space-16);
   height: 36px;
   margin: 0;
-  padding: 0 var(--space-12);
+  padding: 0 var(--space-14);
   border-radius: var(--radius-button);
   background: var(--glass-soft);
   font-size: 15px;
   font-weight: 650;
   white-space: nowrap;
-  pointer-events: none;
-}
-.alone {
-  bottom: calc(84px + env(safe-area-inset-bottom));
 }
 .restricted {
   color: var(--map-key-text);
   font-weight: 500;
+}
+/* Above the seat legend, or in its place in the standing area, which has none. */
+@container app (max-width: 760px) {
+  .price {
+    position: absolute;
+    right: var(--pad-venue);
+    bottom: calc(122px + env(safe-area-inset-bottom));
+    left: var(--pad-venue);
+    z-index: var(--z-legend);
+    justify-content: space-between;
+    padding: 0 var(--space-12);
+    pointer-events: none;
+  }
+  .alone {
+    bottom: calc(84px + env(safe-area-inset-bottom));
+  }
 }
 @container app (max-width: 370px) {
   .price {

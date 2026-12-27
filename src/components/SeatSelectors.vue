@@ -1,10 +1,12 @@
 <script setup lang="ts">
-// Blok ▾ · Sıra ▾ · Koltuk ▾: any place without the map. Row and seat only show for a chosen seat.
+// Blok ▾ · Sıra ▾ · Koltuk ▾: any place without the map. A phone shows row and seat only for a
+// chosen seat. Desktop always shows them: the row is on in an open section, the seat with a seat.
 import { computed, nextTick, useTemplateRef, watch } from 'vue'
 
 import { useEngine } from '@/composables/useEngine'
 import { seatNumbers, seatState, selectors, venue } from '@/copy'
 import type { Group, SeatGroup } from '@/engine'
+import { useUiStore } from '@/stores/ui'
 import SelectMenu from './SelectMenu.vue'
 
 const props = defineProps<{
@@ -16,7 +18,16 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ section: [id: string]; pick: [group: SeatGroup] }>()
 
-const { sectionOptions, rowsWithRoom, rowGroups, placeInRow, formatPrice } = useEngine()
+const ui = useUiStore()
+const {
+  sectionsById,
+  sectionOptions,
+  rowsWithRoom,
+  rowGroups,
+  placeInRow,
+  middleOfRow,
+  formatPrice,
+} = useEngine()
 
 const sections = sectionOptions().map(({ id, name, price, restrictedPrice, soldOut }) => ({
   value: id,
@@ -33,11 +44,16 @@ const sectionText = computed(
   () => sections.find(({ value }) => value === props.sectionId)?.label ?? selectors.section,
 )
 
-const seated = computed(() => (props.place && !props.place.pit ? props.place : null))
+/** Only a seat of the open section: the desktop panel may still show one of another. */
+const seated = computed(() => {
+  const { place, sectionId } = props
+  return place && !place.pit && place.section.id === sectionId ? place : null
+})
+const section = computed(() => seated.value?.section ?? sectionsById[props.sectionId ?? ''])
 
 const rows = computed(() =>
-  seated.value
-    ? rowsWithRoom(seated.value.section, props.size).map(({ row, rowIndex, accessibleOnly }) => ({
+  section.value
+    ? rowsWithRoom(section.value, props.size).map(({ row, rowIndex, accessibleOnly }) => ({
         value: rowIndex,
         label: venue.row(row.row),
         details: accessibleOnly ? [seatState.accessible] : [],
@@ -71,8 +87,10 @@ watch(
 
 function chooseRow(rowIndex: number) {
   const { value: current } = seated
-  if (!current || rowIndex === current.rowIndex) return
-  const group = placeInRow(current, rowIndex)
+  if (rowIndex === current?.rowIndex) return
+  const group = current
+    ? placeInRow(current, rowIndex)
+    : middleOfRow(section.value!, rowIndex, props.size)
   if (group) emit('pick', group)
 }
 function chooseSeat(key: string) {
@@ -92,19 +110,21 @@ function chooseSeat(key: string) {
       :current="sectionId"
       @choose="$emit('section', $event)"
     />
-    <template v-if="seated">
+    <template v-if="seated || !ui.isMobile">
       <SelectMenu
         :name="selectors.row"
-        :text="venue.row(seated.row.row)"
+        :text="seated ? venue.row(seated.row.row) : selectors.row"
         :options="rows"
-        :current="seated.rowIndex"
+        :current="seated?.rowIndex"
+        :disabled="!rows.length"
         @choose="chooseRow"
       />
       <SelectMenu
         :name="selectors.seat"
-        :text="seatNumbers(seated)"
+        :text="seated ? seatNumbers(seated) : selectors.seat"
         :options="seats"
-        :current="seated.key"
+        :current="seated?.key"
+        :disabled="!seated"
         @choose="chooseSeat"
       />
     </template>

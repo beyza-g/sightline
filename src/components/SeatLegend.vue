@@ -26,27 +26,25 @@ const ui = useUiStore()
 
 <style scoped>
 .legend {
-  position: absolute;
-  right: var(--pad-venue);
-  bottom: 24px;
-  z-index: var(--z-legend);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-18);
-  height: 48px;
+  gap: var(--space-4) var(--space-10);
+  max-width: 100%;
+  min-height: 40px;
   margin: 0;
-  padding: 0 var(--space-18);
+  padding: var(--space-8) var(--space-10);
   border-radius: var(--radius-button);
   background: var(--glass-soft);
-  font-size: var(--size-small);
+  font-size: 13px;
   font-weight: 500;
   list-style: none;
-  pointer-events: none;
 }
 li {
   display: flex;
   align-items: center;
-  gap: var(--space-8);
+  gap: 5px;
+  white-space: nowrap;
 }
 i {
   width: 14px;
@@ -79,16 +77,21 @@ i {
   border: 1.5px solid var(--category-1);
   background: linear-gradient(90deg, var(--category-1) 50%, transparent 50%);
 }
-/* No room next to the actions between the two layouts (spec §1). Phones show it above them, like
-   the map key; without the group, which is not on the map while the legend is. */
-@container app (min-width: 761px) and (max-width: 1180px) {
-  .legend {
-    display: none;
-  }
-}
+/* Phones show it above the actions, like the map key; without the group, which is not on the map
+   while the legend is. */
 @container app (max-width: 760px) {
+  li {
+    gap: 5px;
+  }
   .legend {
+    padding-inline: var(--space-12);
+    position: absolute;
+    right: var(--pad-venue);
     left: var(--pad-venue);
+    z-index: var(--z-legend);
+    flex-wrap: nowrap;
+    min-height: 0;
+    pointer-events: none;
     bottom: calc(84px + env(safe-area-inset-bottom));
     justify-content: space-between;
     gap: 0;

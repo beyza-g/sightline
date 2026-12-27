@@ -19,6 +19,8 @@ const props = defineProps<{
   text: string
   options: MenuOption<T>[]
   current?: T | null
+  /** The button stays, and keeps the focus, but the list does not open. */
+  disabled?: boolean
 }>()
 const emit = defineEmits<{ choose: [value: T] }>()
 
@@ -38,7 +40,7 @@ let typedAt = 0
 const focusTrigger = () => trigger.value?.focus({ preventScroll: true })
 
 function show() {
-  if (!props.options.length) return
+  if (props.disabled || !props.options.length) return
   const current = props.options.findIndex((option) => option.value === props.current)
   const first = props.options.findIndex((option) => !option.disabled)
   open.value = true
@@ -149,6 +151,7 @@ function onTriggerKey(e: KeyboardEvent) {
       type="button"
       class="trigger"
       aria-haspopup="listbox"
+      :aria-disabled="disabled || undefined"
       :aria-expanded="open"
       :aria-controls="open ? id : undefined"
       :aria-label="text === name ? undefined : `${name}: ${text}`"
@@ -213,6 +216,11 @@ function onTriggerKey(e: KeyboardEvent) {
 .trigger:hover,
 .trigger[aria-expanded='true'] {
   background: var(--glass-hover);
+}
+.trigger[aria-disabled='true'] {
+  background: none;
+  color: var(--step-off-text);
+  cursor: default;
 }
 .caret {
   flex: none;

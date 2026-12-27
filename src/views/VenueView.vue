@@ -15,15 +15,17 @@ import BottomActions from '@/components/BottomActions.vue'
 import CompareOverlay from '@/components/CompareOverlay.vue'
 import GroupSizeDialog from '@/components/GroupSizeDialog.vue'
 import MapKey from '@/components/MapKey.vue'
+import OverviewCard from '@/components/OverviewCard.vue'
 import SeatLegend from '@/components/SeatLegend.vue'
 import SectionPrice from '@/components/SectionPrice.vue'
-import SectionList from '@/components/SectionList.vue'
 import SeatPanel from '@/components/SeatPanel.vue'
 import SeatSheet from '@/components/SeatSheet.vue'
+import SiteHeader from '@/components/SiteHeader.vue'
 import type { Spot } from '@/components/SuggestionMarkers.vue'
 import SuggestionsSheet from '@/components/SuggestionsSheet.vue'
 import VenueHeader from '@/components/VenueHeader.vue'
 import VenueMap from '@/components/VenueMap.vue'
+import ZoomControls from '@/components/ZoomControls.vue'
 import { useEngine } from '@/composables/useEngine'
 import { useLayerHistory } from '@/composables/useLayerHistory'
 import { panel as panelCopy, placeTitle, venue } from '@/copy'
@@ -44,7 +46,7 @@ const router = useRouter()
 useLayerHistory()
 const { geometry, sectionsById, describeView, formatPrice, placeLabel, recommend } = useEngine()
 const map = useTemplateRef('map')
-const list = useTemplateRef('list')
+const header = useTemplateRef('header')
 
 const sectionName = computed(() => {
   if (!flow.sectionId) return null
@@ -54,6 +56,7 @@ const seatsOpen = computed(() => !!flow.sectionId && flow.sectionId !== 'P')
 
 const panel = useTemplateRef('panel')
 const actions = useTemplateRef('actions')
+const card = useTemplateRef('card')
 /** On a phone only in the open section, so that the map, the title and the selectors agree. */
 const place = computed(() => {
   const { sectionId, selection } = flow
@@ -92,11 +95,6 @@ async function choose(group: Group) {
   panel.value?.focus()
 }
 
-/** From the keyboard list: the focus goes on to the seats, which exist after the next render. */
-async function openFromList(id: string) {
-  flow.openSection(id)
-  await focusPlace()
-}
 async function focusPlace() {
   await nextTick()
   map.value?.focusPlace()
@@ -107,30 +105,30 @@ function afterToast(placed: boolean) {
   else void focusPlace()
 }
 
-/** The panel closed with the focus inside: on to the seats, or the section in the list. */
-function refocus(id: string) {
+/** The panel closed with the focus inside: on to the seats, or to Blok ▾. */
+function refocus() {
   if (flow.sectionId && !sectionsById[flow.sectionId]?.soldOut) map.value?.focusPlace()
-  else list.value?.button(id)?.focus()
+  else header.value?.sectionButton()?.focus({ preventScroll: true })
 }
 
-/** ← and "Tüm mekân" on a phone: as Back and Esc. Both buttons go with the section. */
+/** ← and "Tüm mekân": as Back and Esc. "Tüm mekân" goes with the section. */
 async function back() {
   const id = flow.sectionId
   flow.closeLayer()
   if (!id || flow.sectionId) return
   await nextTick()
-  list.value?.button(id)?.focus()
+  header.value?.sectionButton()?.focus({ preventScroll: true })
 }
 
 // The seats disappear with their section. When they held the focus, it goes to the new seats, or
-// back to the button of the section in the list.
+// back to Blok ▾.
 watch(
   () => flow.sectionId,
-  async (id, old) => {
+  async (id) => {
     if (!map.value?.holdsFocus()) return
     await nextTick()
     if (id && !sectionsById[id]?.soldOut) map.value?.focusPlace()
-    else list.value?.button(id ?? old!)?.focus()
+    else header.value?.sectionButton()?.focus({ preventScroll: true })
   },
 )
 
@@ -151,75 +149,102 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 <template>
   <main class="venue">
     <h1 class="sr-only">{{ venue.title }}</h1>
-    <!-- Before the dialog: when it closes, this must be usable again before it gets the focus. -->
-    <div
-      class="layer"
-      :inert="!flow.asked"
-      :style="{
-        '--panel-width': `${ui.isMobile ? 0 : (panelBox?.width ?? 0)}px`,
-        '--sheet-height': `${ui.isMobile && !suggesting ? (panelBox?.height ?? 0) : 0}px`,
-      }"
-    >
-      <VenueHeader
-        :section="sectionName"
-        :section-id="flow.sectionId"
-        :place="place"
-        :size="flow.size"
-        @overview="flow.openSection(null)"
-        @back="back"
-        @size="flow.setSize"
-        @section="flow.chooseSection"
-        @pick="flow.pick"
-      />
-      <SectionList ref="list" :current="flow.sectionId" @open="openFromList" />
-      <VenueMap
-        ref="map"
-        :panel="panelBox"
-        :suggested="suggested"
-        :inert="covered || suggesting"
-        @marks="marks = $event"
-      />
-      <AppToast @acted="afterToast" />
-      <template v-if="flow.asked && !suggesting">
-        <MapKey v-if="!flow.sectionId" />
-        <SeatLegend v-else-if="seatsOpen && !place" />
-        <SectionPrice v-if="ui.isMobile && flow.sectionId && !place" :section-id="flow.sectionId" />
-      </template>
-      <div class="sr-only" role="status" data-testid="selected-place">{{ announcement }}</div>
-      <component
-        :is="ui.isMobile ? SeatSheet : SeatPanel"
-        v-if="place"
-        v-show="!suggesting"
-        ref="panel"
-        :place="place"
-        @box="panelBox = $event"
-        :lost-focus="refocus"
-        @proceed="router.push('/ozet')"
-      />
-      <BottomActions
-        ref="actions"
-        :inert="covered"
-        @overview="ui.isMobile ? back() : flow.openSection(null)"
-      />
-      <SuggestionsSheet
-        v-if="flow.suggestions"
-        :return-focus="() => actions?.suggestButton()"
-        :spots="suggested ? marks : undefined"
-        @box="sheetHeight = $event"
-        @choose="choose"
+    <SiteHeader v-if="!ui.isMobile" bar :inert="!flow.asked" />
+    <div class="area">
+      <!-- Before the dialog: when it closes, this must be usable again before it gets the focus. -->
+      <div
+        class="layer"
+        :inert="!flow.asked"
+        :style="{
+          '--panel-width': `${ui.isMobile ? 0 : (panelBox?.width ?? 0)}px`,
+          '--sheet-height': `${ui.isMobile && !suggesting ? (panelBox?.height ?? 0) : 0}px`,
+        }"
+      >
+        <VenueHeader
+          ref="header"
+          :section="sectionName"
+          :section-id="flow.sectionId"
+          :place="place"
+          :size="flow.size"
+          @back="back"
+          @size="flow.setSize"
+          @section="flow.chooseSection"
+          @pick="flow.pick"
+        />
+        <VenueMap
+          ref="map"
+          :panel="panelBox"
+          :suggested="suggested"
+          :inert="covered || suggesting"
+          @marks="marks = $event"
+        />
+        <AppToast @acted="afterToast" />
+        <ZoomControls
+          v-show="!suggesting"
+          :class="{
+            desktop: !ui.isMobile,
+            open: flow.sectionId,
+            standing: flow.sectionId === 'P',
+            seated: place && ui.isMobile,
+          }"
+          :inert="covered"
+          :can-zoom="map?.canZoom ?? { in: true, out: false }"
+          @step="map?.step($event)"
+        />
+        <div class="sr-only" role="status" data-testid="selected-place">{{ announcement }}</div>
+        <component
+          :is="ui.isMobile ? SeatSheet : SeatPanel"
+          v-if="place"
+          v-show="!suggesting"
+          ref="panel"
+          :place="place"
+          @box="panelBox = $event"
+          :lost-focus="refocus"
+          @proceed="router.push('/ozet')"
+        />
+        <!-- On desktop a column at the bottom left; on a phone each of them places itself. -->
+        <div class="dock">
+          <template v-if="flow.asked && !suggesting">
+            <SectionPrice v-if="flow.sectionId && !place" :section-id="flow.sectionId" />
+          </template>
+          <BottomActions
+            v-if="ui.isMobile || flow.sectionId"
+            ref="actions"
+            :inert="covered"
+            @overview="back"
+          />
+          <template v-if="flow.asked && !suggesting">
+            <MapKey v-if="!flow.sectionId" />
+            <SeatLegend v-else-if="seatsOpen && (!ui.isMobile || !place)" />
+          </template>
+        </div>
+        <OverviewCard v-if="!ui.isMobile && !flow.sectionId" ref="card" />
+        <SuggestionsSheet
+          v-if="flow.suggestions"
+          :return-focus="() => card?.suggestButton() ?? actions?.suggestButton()"
+          :spots="suggested ? marks : undefined"
+          @box="sheetHeight = $event"
+          @choose="choose"
+        />
+      </div>
+      <CompareOverlay v-if="flow.compare" :groups="flow.compare" @choose="choose" />
+      <GroupSizeDialog
+        v-if="!flow.asked"
+        :return-focus="() => header?.sectionButton()"
+        @choose="flow.setSize"
       />
     </div>
-    <CompareOverlay v-if="flow.compare" :groups="flow.compare" @choose="choose" />
-    <GroupSizeDialog
-      v-if="!flow.asked"
-      :return-focus="() => list?.button()"
-      @choose="flow.setSize"
-    />
   </main>
 </template>
 
 <style scoped>
 .venue {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  overflow: clip;
+}
+.area {
   position: relative;
   flex: 1;
   overflow: clip;
@@ -227,5 +252,43 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 .layer {
   position: absolute;
   inset: 0;
+}
+/* Right above the legend of the overview, the price line of a section, or the seat panel. */
+.zoom {
+  --zoom-bottom: 152px;
+}
+.zoom.open {
+  --zoom-bottom: 170px;
+}
+.zoom.standing {
+  --zoom-bottom: 132px;
+}
+.zoom.seated {
+  --zoom-bottom: 12px;
+  transform: translateY(calc(-1 * var(--sheet-height, 0px)));
+  transition: transform var(--time-sheet) var(--ease-out);
+}
+.zoom.desktop {
+  right: auto;
+  bottom: 24px;
+  left: var(--pad-venue);
+}
+.dock {
+  position: absolute;
+  right: calc(var(--panel-width) + var(--space-12));
+  bottom: 24px;
+  /* Right of the zoom buttons. */
+  left: calc(var(--pad-venue) + 56px);
+  z-index: var(--z-header);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-8);
+  pointer-events: none;
+}
+@container app (max-width: 760px) {
+  .dock {
+    display: contents;
+  }
 }
 </style>

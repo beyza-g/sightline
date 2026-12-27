@@ -76,6 +76,14 @@ export function placeInRow(group: SeatGroup, rowIndex: number): SeatGroup | null
   return find(accessible) ?? find(true)
 }
 
+/** Where a group starts in a row chosen without a seat: its middle, on wheelchair seats last. */
+export function middleOfRow(section: Section, rowIndex: number, size: number): SeatGroup | null {
+  return (
+    nearestInRow(section, rowIndex, size, 0.5, false) ??
+    nearestInRow(section, rowIndex, size, 0.5, true)
+  )
+}
+
 export function createOptions({ geometry }: Venue, { nearestGroup }: Groups) {
   /** Every section with its prices, and the standing area at the end. */
   function sectionOptions(): SectionOption[] {

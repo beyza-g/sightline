@@ -11,7 +11,6 @@ import { useUiStore } from '@/stores/ui'
 import LoadingNote from './LoadingNote.vue'
 import SeatGrid, { type Spot } from './SeatGrid.vue'
 import type { Spot as Mark } from './SuggestionMarkers.vue'
-import ZoomControls from './ZoomControls.vue'
 
 /** Where Enter puts the group in the standing area: in the middle, 5 m from the stage. */
 const STANDING_START = [0, 5] as const
@@ -43,14 +42,27 @@ const standing = computed(() =>
 // The header, the actions and the key at the bottom, as in design/screens, and the seat panel: on
 // the right on desktop, at the bottom on mobile.
 const PHONE_OVERVIEW = 148
+/** The legend, and in a narrow window also the card above it, which would cover J and K. */
+const DESKTOP_OVERVIEW = 80
+const NARROW_OVERVIEW = 180
 /** The actions above the seat sheet, which must not cover the selected seat. */
 const PHONE_ACTIONS = 72
+/** The zoom buttons of desktop: multiples of the overview, or of the open section. */
+const DESKTOP_ZOOM = { steps: [1, 1.4, 1.9], ofView: true }
+const PHONE_ZOOM = { steps: [1, 2, 4, 7], ofView: false }
 const insets = computed<MapInsets>(() => {
   const side = ui.isMobile ? 6 : 0
   // Phones: the price of the section is above the actions, and the seat legend between them, which
   // the standing area does not have. On the overview the key, "Bana öner" and its hint.
-  const open = !ui.isMobile ? 90 : flow.sectionId === 'P' ? 128 : 166
-  const bottom = flow.sectionId ? open : ui.isMobile ? PHONE_OVERVIEW : 20
+  // Desktop: the legend and the actions are at the bottom left.
+  const open = !ui.isMobile ? 130 : flow.sectionId === 'P' ? 128 : 166
+  const bottom = flow.sectionId
+    ? open
+    : ui.isMobile
+      ? PHONE_OVERVIEW
+      : ui.isNarrow
+        ? NARROW_OVERVIEW
+        : DESKTOP_OVERVIEW
   const { panel, suggested } = props
   if (suggested) return { left: side, right: side, top: 64, bottom: suggested.height + 8 }
   if (panel && ui.isMobile) {
@@ -110,6 +122,7 @@ const state = () => ({
   sectionId: props.suggested ? null : flow.sectionId,
   selection: props.suggested ? null : flow.selection,
   groupSize: flow.size,
+  zoom: ui.isMobile ? PHONE_ZOOM : DESKTOP_ZOOM,
   insets: insets.value,
   overviewInsets: ui.isMobile ? { left: 6, right: 6, top: 64, bottom: PHONE_OVERVIEW } : undefined,
 })
@@ -137,7 +150,10 @@ function focusPlace() {
   else standingButton.value?.focus({ preventScroll: true })
 }
 
-defineExpose({ holdsFocus, focusPlace })
+/** For the zoom buttons, which are after the toast in VenueView, so Tab reaches the toast first. */
+const step = (direction: 1 | -1) => map?.step(direction)
+
+defineExpose({ holdsFocus, focusPlace, canZoom, step })
 </script>
 
 <template>
@@ -164,13 +180,6 @@ defineExpose({ holdsFocus, focusPlace })
       :style="spot ? { transform: `translate(${spot.x - 22}px, ${spot.y - 22}px)` } : undefined"
       @click="flow.pick(standing)"
     ></button>
-    <ZoomControls
-      v-if="ui.isMobile"
-      v-show="!suggested"
-      :class="{ open: flow.sectionId, standing: flow.sectionId === 'P', seated: panel }"
-      :can-zoom="canZoom"
-      @step="map?.step($event)"
-    />
   </div>
 </template>
 
@@ -186,21 +195,6 @@ canvas {
   display: block;
   width: 100%;
   height: 100%;
-}
-/* Right above the legend of the overview, the price line of a section, or the seat panel. */
-.zoom {
-  --zoom-bottom: 152px;
-}
-.zoom.open {
-  --zoom-bottom: 170px;
-}
-.zoom.standing {
-  --zoom-bottom: 132px;
-}
-.zoom.seated {
-  --zoom-bottom: 12px;
-  transform: translateY(calc(-1 * var(--sheet-height, 0px)));
-  transition: transform var(--time-sheet) var(--ease-out);
 }
 button.standing {
   position: absolute;

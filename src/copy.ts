@@ -107,6 +107,9 @@ export const venue = {
   title: 'Mekân',
   /** Starts with the words on the link (new), so that speech input finds it by them. */
   back: 'NOVA ECHO, etkinliğe dön',
+  /** The header of the venue on desktop (docs/v1.2-design.md). */
+  toEvent: 'Etkinlik',
+  event: 'NOVA ECHO',
   breadcrumb: 'Konum',
   size: 'Kişi sayısı',
   less: 'Bir kişi azalt',
@@ -121,12 +124,12 @@ export const venue = {
     const press = isMobile ? 'dokun' : 'tıkla'
     return `Yamaç Açıkhava haritası. Bölüme ${press}, yaklaş; koltuğa ${press}, grubunu yerleştir.`
   },
-  hint: 'Bir bölüme tıkla, yaklaş.',
+  /** The card on the overview of the desktop (docs/v1.2-design.md). */
+  askTitle: 'Nereden izlemek istersin?',
+  askText: 'Bir bölüme tıkla, koltuğundan ne göreceğini gör.',
   /** Under "Bana öner" on a phone (docs/v1.2-design.md). */
   suggestHint: 'ya da bir bölüme dokun, yaklaş',
   category: 'Kategori',
-  /** new */
-  sections: 'Bölümler',
   soldOut: 'Tükendi',
   /** new, as on the map labels */
   restrictedFrom: (price: string) => `Kısıtlı ${price}'den`,

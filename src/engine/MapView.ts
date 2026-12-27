@@ -34,8 +34,16 @@ export interface MapState {
   insets?: MapInsets
   /** The insets on the overview, which the zoom steps start from. Default: insets. */
   overviewInsets?: MapInsets
+  /** The zoom buttons of desktop. Default: the steps of a phone, counted from the overview. */
+  zoom?: ZoomSteps
   /** Of the glide, in ms. Default: by what changed (MOTIONS); 0 = jump. */
   duration?: number
+}
+
+export interface ZoomSteps {
+  steps: readonly number[]
+  /** In a section, count from its own camera and not from the overview. */
+  ofView: boolean
 }
 
 /** Safari's trackpad pinch. Not in the DOM types: no other browser has it. */
@@ -49,8 +57,8 @@ const DRAG_START = 5 // px
 const WHEEL_PAUSE = 200 // ms without wheel events that end a wheel gesture
 const PINCH_OPEN = 1.15 // spread that opens a section on the overview
 const NARROW_CROP = 1.15 // the venue's width in a narrow box, as a share of the box (ADR-19)
-/** The zoom buttons of a phone, as multiples of the overview. */
-const ZOOM_STEPS = [1, 2, 4, 7]
+/** The zoom buttons of a phone, as multiples of the overview (ADR-19). */
+const PHONE_STEPS: ZoomSteps = { steps: [1, 2, 4, 7], ofView: false }
 const STEP_SLACK = 1.15 // a step this close to the current zoom would look like no step
 /** Where the middle of the free part may go while the overview is dragged, in metres. */
 const ROAM = { x0: -34, x1: 34, y0: -4, y1: 38 }
@@ -96,6 +104,7 @@ export function createMapView(
     private sectionId: string | null = null
     private selection: Group | null = null
     private groupSize = 2
+    private steps = PHONE_STEPS
     private ghost: Ghost | null = null
     private keyboardSeat: Seat | null = null
     private hoveredSection: string | null = null
@@ -264,6 +273,7 @@ export function createMapView(
     set(next: MapState) {
       if (this.dead) return
       const { sectionId, selection, groupSize, insets, overviewInsets, duration } = next
+      if (next.zoom) this.steps = next.zoom
       const cameraChanged =
         (sectionId !== undefined && sectionId !== this.sectionId) ||
         (insets !== undefined && !sameInsets(insets, this.insets)) ||
@@ -694,7 +704,9 @@ export function createMapView(
       const now = (this.flying ? this.goal : this.cam)?.scale
       if (!now) return null
       const lowest = this.stepBase()
-      const scales = ZOOM_STEPS.map((step) => Math.min(step * lowest, MAX_SCALE))
+      const { steps, ofView } = this.steps
+      const base = ofView && this.sectionId ? this.target().scale : lowest
+      const scales = steps.map((step) => Math.min(step * base, MAX_SCALE))
       if (direction > 0) return scales.find((scale) => scale > now * STEP_SLACK) ?? null
       const lower = scales.filter((scale) => scale * STEP_SLACK < now).at(-1)
       // A section is never the overview, however close its zoom is.

@@ -1,15 +1,18 @@
 // The lists of the mobile top bar: keyboard, focus and what they offer.
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { nextTick } from 'vue'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useEngine } from '@/composables/useEngine'
-import type { Group } from '@/engine'
+import type { Group, SeatGroup } from '@/engine'
+import { useUiStore } from '@/stores/ui'
 import PeopleMenu from '../PeopleMenu.vue'
 import SeatSelectors from '../SeatSelectors.vue'
 import SelectMenu from '../SelectMenu.vue'
 
 let wrapper: VueWrapper
+beforeEach(() => setActivePinia(createPinia()))
 afterEach(() => {
   wrapper.unmount()
   vi.useRealTimers()
@@ -142,6 +145,7 @@ describe('SelectMenu', () => {
 
 describe('the selectors', () => {
   const engine = useEngine()
+  beforeEach(() => (useUiStore().width = 390))
   const seat = (id: string) => engine.allSeats.find((s) => s.id === id)!
 
   function mountFor(place: Group | null, sectionId = place?.section.id ?? null) {
@@ -190,6 +194,36 @@ describe('the selectors', () => {
     const row = wrapper.findAll('[role=option]').find((option) => option.text() === 'Sıra 6')!
     await row.trigger('click')
     expect((wrapper.emitted('pick')![0] as [Group])[0].key).toBe(engine.stepRow(start, -1)!.key)
+  })
+
+  it('keep row and seat on the desktop, off until they can be used', async () => {
+    useUiStore().width = 1440
+    mountFor(null)
+    const off = () => wrapper.findAll('.trigger').map((b) => b.attributes('aria-disabled'))
+    expect(buttons()).toEqual(['Blok', 'Sıra', 'Koltuk'])
+    expect(off()).toEqual([undefined, 'true', 'true'])
+    expect(await openList(1)).toEqual([])
+    wrapper.unmount()
+    mountFor(null, 'P')
+    expect(off()).toEqual([undefined, 'true', 'true'])
+    wrapper.unmount()
+
+    // An open section without a seat: a row puts the group in its middle.
+    mountFor(null, 'D')
+    expect(off()).toEqual([undefined, undefined, 'true'])
+    await openList(1)
+    await wrapper.findAll('[role=option]')[6]!.trigger('click')
+    const [group] = wrapper.emitted('pick')![0] as [Group]
+    expect(group).toMatchObject({ section: { id: 'D' } })
+    expect(group.key).toBe(
+      engine.middleOfRow(engine.sectionsById.D!, (group as SeatGroup).rowIndex, 2)!.key,
+    )
+  })
+
+  it('do not name a seat of another section', () => {
+    useUiStore().width = 1440
+    mountFor(engine.fitGroup(seat('D7-4'), 3), 'C')
+    expect(buttons()).toEqual(['C Blok', 'Sıra', 'Koltuk'])
   })
 
   it('people go from 1 to 8', async () => {
