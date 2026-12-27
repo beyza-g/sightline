@@ -678,9 +678,9 @@ for (const viewport of [
       await expect(title(page)).toHaveText(/^D Blok, sıra \d+, koltuk \d+–\d+$/)
       await expect(toast(page)).toBeEmpty()
 
-      // The same camera again, without a seat.
-      await page.keyboard.press('Escape')
-      await expect(panel(page)).toHaveCount(0)
+      // The same camera again, without a seat. Esc would keep the seat, and with it the sheet.
+      await page.evaluate(() => sessionStorage.clear())
+      await openVenue(page, 2)
       await page.getByRole('button', { name: /^D Blok/ }).press('Enter')
       await glide(page)
       await page.touchscreen.tap((sold[0] + behind[0]) / 2, (sold[1] + behind[1]) / 2)
