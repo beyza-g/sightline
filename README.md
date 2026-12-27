@@ -42,7 +42,8 @@ The interface is in Turkish.
 - **Group seating:** the group is placed as one block. If it does not fit, the nearest place that does is offered.
 - **View preview with plan inset:** the stage as seen from the seat, with a small plan showing where you sit and which way you look. Three short labels describe distance, angle and obstructions or side screens.
 - **Suggestions:** best view, balanced, and lowest price.
-- **Compare:** up to three places side by side, with the differences in words.
+- **Compare:** up to three places, side by side or in tabs on a phone, with the differences in words.
+- **Made for a phone:** the seat view is a sheet over the map with three heights; a swipe on it goes to the next seat, and Back closes one layer at a time.
 - **Keyboard-only:** sections, seats and the standing area can all be chosen without a pointer.
 
 ## Engineering
@@ -102,22 +103,22 @@ GitHub Actions runs on every pull request and on `main`:
 
 | Budget                                     | Limit    | Measured  |
 | ------------------------------------------ | -------- | --------- |
-| Initial JavaScript, gzip                   | < 250 KB | 74.2 KB   |
+| Initial JavaScript, gzip                   | < 250 KB | 75.5 KB   |
 | Lighthouse performance, desktop and mobile | ≥ 90     | see below |
 
 ### Lighthouse
 
-Performance only, event page (`/`), 3 runs each, local production build on macOS, 26 December 2026.
+Performance only, event page (`/`), 3 runs each, local production build on macOS, 28 December 2026.
 
 |                   | Score | First Contentful Paint | Largest Contentful Paint | Total Blocking Time | Layout Shift |
 | ----------------- | ----- | ---------------------- | ------------------------ | ------------------- | ------------ |
 | Desktop, 1440×900 | 100   | 0.4 s                  | 0.6–0.7 s                | 0 ms                | 0            |
-| Mobile, 390×844   | 91    | 1.6 s                  | 3.4–3.5 s                | 0 ms                | 0            |
+| Mobile, 390×844   | 91    | 1.5–1.7 s              | 3.4 s                    | 0 ms                | 0            |
 
 ### Accessibility
 
 - An axe test visits every screen at 1440 and 390 wide and fails on serious or critical violations.
-- The canvas map has DOM equivalents: a section list and a seat grid with arrow-key navigation.
+- The canvas map has DOM equivalents: lists of blocks, rows and seats, and a seat grid with arrow-key navigation.
 - Dialogs and sheets trap focus and give it back; Esc closes one layer at a time.
 - Toasts are announced, seat states differ by shape as well as colour, and reduced motion is respected.
 
@@ -130,7 +131,7 @@ Designed with Claude Design, built with Claude Code:
 | Model             | Work                                                                                                             |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------- |
 | Claude Opus 5.5   | Build plan and architecture decisions                                                                            |
-| Claude Opus 5.6   | Map rendering and input, venue flow, first part of the event page                                                |
+| Claude Opus 5.6   | Map rendering and input, venue flow, event page, v1.2 mobile flow                                                |
 | Claude Sonnet 5.6 | Engine logic, seat view rendering, app shell and CI, seat panel and compare, summary and confirmation, hardening |
 
 ## Run it
