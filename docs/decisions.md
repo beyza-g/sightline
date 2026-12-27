@@ -149,6 +149,7 @@ Short ADRs for the Sightline build. Status is "Accepted" unless noted. Reference
 | Compare reveal / card               | none         | 550 / 350 ms, `power2.out`, starting together    |
 | Seat selection                      | none         | 180 ms, `power2.out`                             |
 | Confirmation ticket                 | 950 ms       | 700 ms, `power3.out`                             |
+| Zoom buttons (v1.2)                 | none         | 320 ms, `power2.out`                             |
 | Panel, suggestions, plan cone, chip | 340–1500 ms  | Unchanged: not in the spec                       |
 
 The canvas cameras keep the engine's own tweens (ADR-5), with these curves and times. Every new motion has a reduced-motion path.
@@ -192,6 +193,15 @@ The canvas cameras keep the engine's own tweens (ADR-5), with these curves and t
 - An open section shows its price per person and its restricted price, or "Tükendi", until the seat panel shows the price of the selected place.
 - The hint of the standing area is under it, above the price line. The other toasts stay at the top.
 - The hit test of the mobile overview no longer compares with the oracle, whose camera is different. It has tests of its own.
+
+**Decision: zoom buttons and touch picking.** (session 5, backlog 1)
+
+- A phone has + and −. The steps are 1, 2, 4 and 7 times the overview, at most 74 px per metre. They count from the overview without the seat panel, so opening the panel does not move them. A step less than 15% away is skipped.
+- − at the lowest step returns to the overview. In a section that closes its layer, as Back does.
+- Above 1× without an open section, the overview can be dragged and pinched, and the prices stay on it. The labels then sit on their blocks and may leave the screen. A tap on a block opens it. At 1× a drag still does nothing, and a pinch opens a section.
+- A touch tap in the open section always selects. When the seat is sold, the group does not fit, or the finger is between two rows, it takes `nearestGroup` in that section. When the section has no room for the group or is sold out, the toast answers. Mouse and keyboard still get the offer "Oraya yerleştir".
+- A wheelchair place is chosen only by a tap on that seat, never as the nearest place.
+- On a screen up to 700 px high the two buttons are side by side on the overview, because a column covers the price of J. With a seat selected they are beside "Tüm mekân" and "Bana öner".
 
 **Consequences.** Back returns to the event page only from the overview. Forward and a reload open the suggestions and Compare again; the places in them are calculated, not kept. While "Kaç kişisiniz?" is unanswered no layer is opened from the history. The cross-fade compares paths, so it does not run between layers.
 
