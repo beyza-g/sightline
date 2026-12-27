@@ -12,3 +12,17 @@ Design critique of the full flow at 1440 and 390 wide, ordered by user impact.
 8. **[390 and 1440, seat map]** Sold seats are small dark dots on dark terraces that are barely visible, so a row's gaps and a sold-out block are hard to read.
 9. **[390 and 1440, event timeline]** Stopping the scroll between two hours leaves the time and text half faded over the photo and hard to read.
 10. **[390, summary]** The final check shows the view only 170 px high with the plan inset over it, too small to confirm the band and obstructions.
+
+## Brand
+
+Brand decision: keep the current palette, header layout and the map view cone.
+
+- **B1 Mark:** replace the current Sightline mark in `BrandMark` with a new one:
+  seat rows spreading out from the stage like a sound wave (wifi-like arcs above
+  a small stage bar). Flat, current palette, must read at 24 px; also use it for
+  the favicon and app icon. Reference: identity canvas round 1, direction
+  "Elektrik modern" (mark only, not its colours or type).
+- **B2 Ticket on summary/confirmation:** seat view on top, large seat numbers
+  below, a perforated edge between them, "Demo bilet, girişte geçerli değildir"
+  kept. Current palette and type. Reference: identity canvas round 2, Encore
+  Press ticket (layout only).
