@@ -22,6 +22,7 @@ import SuggestionsSheet from '@/components/SuggestionsSheet.vue'
 import VenueHeader from '@/components/VenueHeader.vue'
 import VenueMap from '@/components/VenueMap.vue'
 import { useEngine } from '@/composables/useEngine'
+import { useLayerHistory } from '@/composables/useLayerHistory'
 import { panel as panelCopy, placeTitle, venue } from '@/copy'
 import type { Direction, Group } from '@/engine'
 import { useFlowStore } from '@/stores/flow'
@@ -37,6 +38,7 @@ const DIRECTIONS: Record<string, Direction> = {
 const flow = useFlowStore()
 const ui = useUiStore()
 const router = useRouter()
+useLayerHistory()
 const { geometry, sectionsById, describeView, formatPrice, placeLabel } = useEngine()
 const map = useTemplateRef('map')
 const list = useTemplateRef('list')
@@ -91,6 +93,15 @@ function refocus(id: string) {
   else list.value?.button(id)?.focus()
 }
 
+/** The ← of the header on a phone: as Back and Esc. The button goes with the section. */
+async function back() {
+  const id = flow.sectionId
+  flow.closeLayer()
+  if (!id || flow.sectionId) return
+  await nextTick()
+  list.value?.button(id)?.focus()
+}
+
 // The seats disappear with their section. When they held the focus, it goes to the new seats, or
 // back to the button of the section in the list.
 watch(
@@ -133,6 +144,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
         :section="sectionName"
         :size="flow.size"
         @overview="flow.openSection(null)"
+        @back="back"
         @size="flow.setSize"
       />
       <SectionList ref="list" :current="flow.sectionId" @open="openFromList" />

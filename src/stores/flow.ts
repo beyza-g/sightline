@@ -1,6 +1,6 @@
 // The ticket flow: the state model of spec §3, without "step", which is the route.
 // Engine objects are kept raw (ADR-2).
-import { markRaw, ref, shallowRef } from 'vue'
+import { computed, markRaw, ref, shallowRef } from 'vue'
 import { defineStore } from 'pinia'
 
 import { useEngine } from '@/composables/useEngine'
@@ -25,6 +25,11 @@ export interface FlowSnapshot {
   /** The first seat of the group, or the point in the standing area. */
   place: { seat: string } | { x: number; y: number } | null
 }
+
+/** One closable layer over the venue. The section and its seat are one layer. */
+export type Layer = `section:${string}` | 'suggestions' | 'compare'
+
+const SECTION = 'section:'
 
 export const MIN_SIZE = 1
 export const MAX_SIZE = 8
@@ -162,11 +167,26 @@ export const useFlowStore = defineStore('flow', () => {
     if (section.soldOut) reportSoldOut(section)
   }
 
+  /** What is open, from the bottom up. Esc and Back close the last one. */
+  const layers = computed<Layer[]>(() => [
+    ...(sectionId.value ? [`${SECTION}${sectionId.value}` as const] : []),
+    ...(suggestions.value ? ['suggestions' as const] : []),
+    ...(compare.value ? ['compare' as const] : []),
+  ])
+
+  /** Opens and closes layers until these are open. An unknown section stays closed. */
+  function showLayers(next: readonly Layer[]) {
+    const section = next.find((layer) => layer.startsWith(SECTION))
+    const id = section?.slice(SECTION.length) ?? null
+    if (id !== sectionId.value) openSection(id)
+    suggestions.value = next.includes('suggestions')
+    if (!next.includes('compare')) compare.value = null
+    else if (!compare.value) openCompare()
+  }
+
   /** Esc: one layer at a time (spec §4). */
   function closeLayer() {
-    if (compare.value) compare.value = null
-    else if (suggestions.value) suggestions.value = false
-    else if (sectionId.value) openSection(null)
+    showLayers(layers.value.slice(0, -1))
   }
 
   /** "Baştan başla": everything except "Çizim". */
@@ -226,6 +246,7 @@ export const useFlowStore = defineStore('flow', () => {
     compare,
     message,
     changed,
+    layers,
     pick,
     chooseSeat,
     fail,
@@ -234,6 +255,7 @@ export const useFlowStore = defineStore('flow', () => {
     closeSelection,
     openCompare,
     openSection,
+    showLayers,
     closeLayer,
     reset,
     snapshot,
