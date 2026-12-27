@@ -27,3 +27,8 @@ Brand decision: keep the current palette, header layout and the map view cone.
   below, a perforated edge between them, "Demo bilet, girişte geçerli değildir"
   kept. Current palette and type. Reference: identity canvas round 2, Encore
   Press ticket (layout only).
+
+## For v2.0.0
+
+- **README GIF:** record `docs/hero.gif` again with the new mark and ticket. No
+  script makes it, so it still shows the header and ticket of v1.2.
