@@ -32,3 +32,6 @@ Brand decision: keep the current palette, header layout and the map view cone.
 
 - **README GIF:** record `docs/hero.gif` again with the new mark and ticket. No
   script makes it, so it still shows the header and ticket of v1.2.
+- **View cone:** remove the dashed centre line inside the cone, on the map and the
+  mini map. The cone itself stays. The map and plan baselines that show a cone
+  change with it.
