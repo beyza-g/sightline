@@ -6,6 +6,7 @@ import { useSlideIn } from '@/composables/useSlideIn'
 import { compare, panel, placeTitle } from '@/copy'
 import type { Group } from '@/engine'
 import AppButton from './AppButton.vue'
+import PlaceFacts from './PlaceFacts.vue'
 import PlanInset from './PlanInset.vue'
 import SeatViewCanvas from './SeatViewCanvas.vue'
 import ViewChips from './ViewChips.vue'
@@ -45,12 +46,13 @@ const words = computed(() => {
     <div class="title">
       <h3>{{ title }}</h3>
       <strong>{{ formatPrice(group.total) }}</strong>
+      <PlaceFacts class="facts" :place="group" :rating="view.rating" />
     </div>
-    <ViewChips :rating="view.rating" :chips="view.chips" />
+    <ViewChips :chips="view.chips" plain />
     <ul class="differences">
       <li v-for="word in words" :key="word">{{ word }}</li>
     </ul>
-    <AppButton :variant="current ? 'outline' : 'primary'" @click="$emit('choose')">
+    <AppButton :variant="current ? 'faded' : 'primary'" @click="$emit('choose')">
       {{ current ? compare.keep : compare.choose }}<span class="sr-only">: {{ title }}</span>
     </AppButton>
   </li>
@@ -87,9 +89,13 @@ const words = computed(() => {
 }
 .title {
   align-self: start;
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-12);
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-content: start;
+  gap: var(--space-4) var(--space-12);
+}
+.facts {
+  grid-column: 1 / -1;
 }
 h3,
 .title strong {
@@ -113,7 +119,7 @@ h3,
   list-style: none;
 }
 .button {
-  font-weight: 400;
+  font-weight: 650;
 }
 /* A low window: the button stays at the bottom while its column scrolls. */
 @media (max-height: 799.98px) {
@@ -121,9 +127,6 @@ h3,
     position: sticky;
     bottom: var(--space-12);
     box-shadow: 0 0 0 var(--space-12) var(--white);
-  }
-  .button.outline {
-    background: var(--white);
   }
 }
 </style>

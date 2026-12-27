@@ -42,7 +42,8 @@ const alt = computed(() =>
         </span>
         <span class="cta">{{ copy.choose }}</span>
       </template>
-      <span v-else class="rating">{{ view.rating }} görüş</span>
+      <RatingChip v-else-if="view.rating === 'Kısıtlı'" class="score" :rating="view.rating" />
+      <span v-else class="score">{{ view.rating }} görüş</span>
     </button>
   </li>
 </template>
@@ -91,11 +92,11 @@ button:focus-visible {
   font-weight: 700;
 }
 .price,
-.rating {
+.score {
   justify-self: end;
 }
 .place,
-.rating {
+span.score:not(.low) {
   color: var(--mute);
 }
 @container app (max-width: 760px) {

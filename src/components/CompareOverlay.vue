@@ -8,7 +8,6 @@ import { compare as copy } from '@/copy'
 import type { Group } from '@/engine'
 import { useFlowStore } from '@/stores/flow'
 import { useUiStore } from '@/stores/ui'
-import AppButton from './AppButton.vue'
 import CompareColumn from './CompareColumn.vue'
 import CompareTabs from './CompareTabs.vue'
 
@@ -44,9 +43,9 @@ useSlideIn(useTemplateRef('list'), () => ({ x: 48 }), 0.55, 'power2.out')
         <span aria-hidden="true">←</span>
       </button>
       <h2>{{ copy.title }}</h2>
-      <AppButton v-if="!ui.isMobile" variant="outline" @click="flow.compare = null">
+      <button v-if="!ui.isMobile" type="button" class="close" @click="flow.compare = null">
         {{ copy.close }}
-      </AppButton>
+      </button>
     </header>
     <div v-if="ui.isMobile" ref="list" class="phone">
       <CompareTabs :groups="groups" @choose="$emit('choose', $event)" />
@@ -84,8 +83,14 @@ header {
   justify-content: space-between;
   gap: var(--space-12);
 }
-header .button {
-  font-weight: 400;
+.close {
+  min-height: var(--chip-height);
+  padding: 0 var(--space-10);
+  border: 0;
+  background: none;
+  color: var(--blue);
+  font: 650 15px / var(--leading) var(--font);
+  cursor: pointer;
 }
 h2 {
   margin: 0;

@@ -3,12 +3,12 @@ import { panel } from '@/copy'
 import type { Chip, Rating } from '@/engine'
 import RatingChip from './RatingChip.vue'
 
-/** With a rating, it is the first chip of the row. */
-defineProps<{ chips: Chip[]; changed?: Chip['key'][]; rating?: Rating }>()
+/** With a rating, it is the first chip of the row. Plain: a line of words with dots between. */
+defineProps<{ chips: Chip[]; changed?: Chip['key'][]; rating?: Rating; plain?: boolean }>()
 </script>
 
 <template>
-  <ul class="chips" :aria-label="panel.view">
+  <ul class="chips" :class="{ plain }" :aria-label="panel.view">
     <li v-if="rating" class="first"><RatingChip :rating="rating" /></li>
     <!-- A new text is a new element, so the flash starts again. -->
     <li
@@ -41,6 +41,24 @@ li {
 li.warn {
   background: var(--warn-bg);
   color: var(--warn-text);
+}
+.plain {
+  gap: 0;
+}
+.plain li {
+  padding: 0;
+  background: none;
+  color: var(--mute);
+  font-weight: 500;
+}
+.plain li.warn {
+  color: var(--warn-text);
+  font-weight: 650;
+}
+.plain li + li::before {
+  margin: 0 var(--space-4);
+  color: var(--mute);
+  content: '·';
 }
 li.changed {
   animation: flash var(--time-flash) ease;
