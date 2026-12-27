@@ -182,6 +182,17 @@ The canvas cameras keep the engine's own tweens (ADR-5), with these curves and t
 - On a phone the seat panel only shows for a seat in the open section. Opening another section used to leave the old seat's panel over the new section's map.
 - Each list is a button with an ARIA listbox (`SelectMenu.vue`). Esc closes it before any layer. After a choice the focus goes back to its button and not to the panel, because the next selector is the next step.
 
+**Decision: the map on a phone.** (session 4, backlog 5 and 6)
+
+- The overview is 15% wider than the screen, so the outer edges of F and K run off it. From the stage roof to the last row it takes 33.2% of the screen height at 390×844 (28.8% before) and 40.5% at 320×568 (35.1% before). Beyza chose this over the whole venue (28.8%) and a crop of 38% (40.1%), which reaches backlog 5's 40% but leaves only a sliver of F and K.
+- The angle stays: the width is the limit, so a lower camera makes the venue shorter and not taller.
+- The labels never leave the screen and never cover each other. `NARROW_SHIFT` moves some of them along their block, and below 360 px they are smaller. A restricted price is "◐ 1.150".
+- The labels are gone when the standing area is open. It is only 1.8 times the overview on a phone, so they fade out sooner there.
+- The legends are one line. "Bana öner" is the only action on the overview, with the hint under it. "Tüm mekân" only shows in an open section and moves the focus to that section in the list, as ← does.
+- An open section shows its price per person and its restricted price, or "Tükendi", until the seat panel shows the price of the selected place.
+- The hint of the standing area is under it, above the price line. The other toasts stay at the top.
+- The hit test of the mobile overview no longer compares with the oracle, whose camera is different. It has tests of its own.
+
 **Consequences.** Back returns to the event page only from the overview. Forward and a reload open the suggestions and Compare again; the places in them are calculated, not kept. While "Kaç kişisiniz?" is unanswered no layer is opened from the history. The cross-fade compares paths, so it does not run between layers.
 
 ## ADR-20: The show in the seat view

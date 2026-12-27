@@ -49,13 +49,29 @@ export function sectionOutlines(section: Section): { floor: Vec3[]; wall: Vec3[]
   }
 }
 
-export function labelPosition(section: Section): Vec3 {
+/**
+ * Phones only: degrees along the block and metres towards the back, for labels that would cover a
+ * neighbour's price. The right side mirrors the left.
+ */
+const NARROW_SHIFT: Record<string, [degrees: number, metres: number]> = {
+  A: [-6, -0.5],
+  E: [6, -0.5],
+  B: [0, -1],
+  D: [0, -1],
+  F: [6, 0.5],
+  K: [-6, 0.5],
+  G: [0, 1],
+  J: [0, 1],
+}
+
+export function labelPosition(section: Section, narrow = false): Vec3 {
   const z = section.bounds.z
   if (section.shape === 'rect') return [(section.x![0] + section.x![1]) / 2, -1.5, z]
-  const a = (section.angle![0] + section.angle![1]) / 2 / DEG
+  const [degrees, metres] = (narrow && NARROW_SHIFT[section.id]) || [0, 0]
+  const a = ((section.angle![0] + section.angle![1]) / 2 + degrees) / DEG
   const first = section.rows[0]!.radius!
   const last = section.rows[section.rows.length - 1]!.radius!
-  const r = (first + last) / 2 + 0.4
+  const r = (first + last) / 2 + 0.4 + metres
   return [Math.sin(a) * r, Math.cos(a) * r, z]
 }
 

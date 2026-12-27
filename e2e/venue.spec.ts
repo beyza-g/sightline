@@ -200,15 +200,17 @@ for (const width of [390, 320]) {
       expect(await noOverflow()).toEqual([0, 0, 0])
       await page.getByRole('button', { name: '3 kişi', exact: true }).click()
       await expectSection(page, null)
-      await expect(page.getByText('Bir bölüme dokun, yaklaş.')).toBeVisible()
+      await expect(page.getByText('ya da bir bölüme dokun, yaklaş')).toBeVisible()
       expect(await noOverflow()).toEqual([0, 0, 0])
 
-      for (const name of ['Tüm mekân', 'Bana öner']) {
-        const box = (await page.getByRole('button', { name }).boundingBox())!
-        expect(box.y).toBeGreaterThan(844 * 0.75)
-        expect(box.y + box.height).toBeLessThanOrEqual(844)
-        expect(box.height).toBeGreaterThanOrEqual(44)
-      }
+      await expect(page.getByRole('button', { name: 'Tüm mekân' })).toHaveCount(0)
+      const box = (await page.getByRole('button', { name: 'Bana öner' }).boundingBox())!
+      expect(box.y).toBeGreaterThan(844 * 0.75)
+      expect(box.y + box.height).toBeLessThanOrEqual(844)
+      expect(box.height).toBeGreaterThanOrEqual(44)
+      const key = page.locator('.key')
+      expect(await key.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0)
+      expect((await key.boundingBox())!.height).toBeLessThan(40) // one line
 
       // The widest breadcrumb, with a toast.
       await page.getByRole('button', { name: /^Ayakta alan/ }).focus()
@@ -230,7 +232,7 @@ test.describe('touch', () => {
     const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...xs: number[]) =>
       client.send('Input.dispatchTouchEvent', {
         type,
-        touchPoints: xs.map((x, id) => ({ x, y: 405, id })),
+        touchPoints: xs.map((x, id) => ({ x, y: 430, id })),
       })
     await touch('touchStart', 127, 147)
     await touch('touchMove', 122, 152)
@@ -456,7 +458,7 @@ for (const width of [390, 320]) {
       const legend = page.locator('.legend')
       await expect(legend).toHaveCount(0)
       await page.getByRole('button', { name: /^D Blok/ }).press('Enter')
-      await expect(legend.getByText('Kısıtlı görüş')).toBeVisible()
+      await expect(legend.getByText('Kısıtlı')).toBeVisible()
       await expect(legend.getByText('Tekerlekli sandalye')).toBeVisible()
       const box = (await legend.boundingBox())!
       expect(box.x + box.width).toBeLessThanOrEqual(width)
@@ -508,6 +510,65 @@ for (const width of [390, 320]) {
         .getByRole('button', { name: /^Bunu seç/ })
         .click()
       await expect(title(page)).toHaveText('H Blok, sıra 11, koltuk 11–13')
+    })
+  })
+}
+
+// v1.2, session 4 (ADR-19).
+for (const viewport of [
+  { width: 390, height: 844 },
+  { width: 320, height: 568 },
+]) {
+  test.describe(`prices in an open section, ${viewport.width} px`, () => {
+    test.use({ viewport, hasTouch: true })
+    const price = (page: Page) => page.locator('.price')
+    const open = (page: Page, name: RegExp) => page.getByRole('button', { name }).press('Enter')
+
+    test('the section shows its price and its restricted price until a seat does', async ({
+      page,
+    }) => {
+      await openVenue(page)
+      await expect(price(page)).toHaveCount(0)
+      await open(page, /^D Blok/)
+      await expect(price(page).locator('span')).toHaveText([
+        'Kişi başı 2.450 ₺',
+        "Kısıtlı 1.950 ₺'den",
+      ])
+      expect(await price(page).evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0)
+      const line = (await price(page).boundingBox())!
+      const legend = (await page.locator('.legend').boundingBox())!
+      expect(line.y + line.height).toBeLessThanOrEqual(legend.y)
+
+      await choose(page, 'Blok', 'G Blok') // selects a seat, and the panel has the price
+      await expect(panel(page)).toBeVisible()
+      await expect(price(page)).toHaveCount(0)
+    })
+
+    test('a sold-out section says so', async ({ page }) => {
+      await openVenue(page)
+      await open(page, /^B Blok/)
+      await expect(price(page)).toHaveText('Tükendi')
+    })
+
+    test('the hint of the standing area is under it, above the price', async ({ page }) => {
+      await openVenue(page)
+      await open(page, /^Ayakta alan/)
+      await expect(price(page)).toHaveText('Kişi başı 1.650 ₺')
+      await expect(toast(page)).toContainText('dokun')
+      const hint = (await toast(page).locator('.toast').boundingBox())!
+      const line = (await price(page).boundingBox())!
+      expect(hint.y).toBeGreaterThan(viewport.height * 0.6)
+      expect(hint.y + hint.height).toBeLessThanOrEqual(line.y)
+    })
+
+    test('"Tüm mekân" brings the overview back and keeps the focus', async ({ page }) => {
+      await openVenue(page)
+      await open(page, /^D Blok/)
+      const overview = page.locator('.actions').getByRole('button', { name: 'Tüm mekân' })
+      await overview.focus()
+      await page.keyboard.press('Enter')
+      await expectSection(page, null)
+      await expect(focused(page)).toHaveAccessibleName(/^D Blok/)
     })
   })
 }

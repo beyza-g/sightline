@@ -76,9 +76,22 @@ async function expectReadable(page: Page, texts: string[]) {
   expect(results.filter(({ ratio }) => ratio < 4.5)).toEqual([])
 }
 
+/** The controls that must be among the samples. */
+const DESKTOP_TEXTS = {
+  'the overview': ['Kategori 1', 'Bana öner'],
+  'an open section': ['Tüm mekân'],
+  'the standing area': ['Tüm mekân'],
+}
+const PHONE_TEXTS = {
+  'the overview': ['Kategori', 'Kısıtlı', 'Bana öner', 'ya da bir bölüme dokun, yaklaş'],
+  'an open section': ['Kişi başı 2.450 ₺', "Kısıtlı 1.950 ₺'den", 'Kısıtlı', 'Tüm mekân'],
+  'the standing area': ['Kişi başı 1.650 ₺', 'Tüm mekân'],
+}
+
 for (const [width, height] of [
   [1440, 900],
   [390, 844],
+  [320, 568],
 ] as const) {
   test.describe(`${width} wide`, () => {
     test.use({ viewport: { width, height } })
@@ -100,7 +113,7 @@ for (const [width, height] of [
           // The glide: the canvas is read at its end.
           await page.waitForTimeout(1000) // eslint-disable-line playwright/no-wait-for-timeout
         }
-        await expectReadable(page, name === null ? ['Kategori 1', 'Bana öner'] : ['Tüm mekân'])
+        await expectReadable(page, (width > 760 ? DESKTOP_TEXTS : PHONE_TEXTS)[title])
       })
     }
   })

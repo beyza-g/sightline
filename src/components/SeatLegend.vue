@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import { seatState } from '@/copy'
+import { RESTRICTED_SHORT, seatState } from '@/copy'
+import { useUiStore } from '@/stores/ui'
+
+const ui = useUiStore()
 </script>
 
 <template>
@@ -7,7 +10,7 @@ import { seatState } from '@/copy'
     <li><i class="free"></i>{{ seatState.available }}</li>
     <li class="wide-item"><i class="group"></i>{{ seatState.selected }}</li>
     <li><i class="sold"></i>{{ seatState.sold }}</li>
-    <li><i class="restricted"></i>{{ seatState.restricted }}</li>
+    <li><i class="restricted"></i>{{ ui.isMobile ? RESTRICTED_SHORT : seatState.restricted }}</li>
     <li>
       <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
         <rect width="16" height="16" rx="3.5" fill="var(--category-1)" />
@@ -87,15 +90,24 @@ i {
   .legend {
     left: var(--pad-venue);
     bottom: calc(84px + env(safe-area-inset-bottom));
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: var(--space-8) 0;
-    height: auto;
-    padding: var(--space-12) var(--space-16);
-    font-size: 14px;
+    justify-content: space-between;
+    gap: 0;
+    height: 32px;
+    padding: 0 var(--space-12);
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  li {
+    gap: 5px;
   }
   .wide-item {
     display: none;
+  }
+}
+@container app (max-width: 370px) {
+  .legend {
+    padding: 0 var(--space-8);
+    font-size: 11.5px;
   }
 }
 </style>

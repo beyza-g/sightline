@@ -16,6 +16,7 @@ import CompareOverlay from '@/components/CompareOverlay.vue'
 import GroupSizeDialog from '@/components/GroupSizeDialog.vue'
 import MapKey from '@/components/MapKey.vue'
 import SeatLegend from '@/components/SeatLegend.vue'
+import SectionPrice from '@/components/SectionPrice.vue'
 import SectionList from '@/components/SectionList.vue'
 import SeatPanel from '@/components/SeatPanel.vue'
 import SuggestionsSheet from '@/components/SuggestionsSheet.vue'
@@ -98,7 +99,7 @@ function refocus(id: string) {
   else list.value?.button(id)?.focus()
 }
 
-/** The ← of the header on a phone: as Back and Esc. The button goes with the section. */
+/** ← and "Tüm mekân" on a phone: as Back and Esc. Both buttons go with the section. */
 async function back() {
   const id = flow.sectionId
   flow.closeLayer()
@@ -162,6 +163,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
       <template v-if="flow.asked">
         <MapKey v-if="!flow.sectionId" />
         <SeatLegend v-else-if="seatsOpen && !place" />
+        <SectionPrice v-if="ui.isMobile && flow.sectionId && !place" :section-id="flow.sectionId" />
       </template>
       <div class="sr-only" role="status" data-testid="selected-place">{{ announcement }}</div>
       <SeatPanel
@@ -172,7 +174,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
         :lost-focus="refocus"
         @proceed="router.push('/ozet')"
       />
-      <BottomActions ref="actions" @overview="flow.openSection(null)" />
+      <BottomActions ref="actions" @overview="ui.isMobile ? back() : flow.openSection(null)" />
       <SuggestionsSheet
         v-if="flow.suggestions"
         :return-focus="() => actions?.suggestButton()"
