@@ -1,33 +1,21 @@
 <script setup lang="ts">
-// The night in four steps (spec §2 "Scroll story"). Scrolling drives one value, c, from 0 to 3.
-// Only opacity and transform change, straight on the elements, so a scroll does not re-render.
+// The night in four steps (spec §2 "Scroll story"). Scrolling chooses the hour. The change is a short
+// timed fade, the old text out before the new one comes in, so it cannot stop halfway (ADR-11).
 // With reduced motion the steps are four plain blocks, one under the other.
-import { useTemplateRef } from 'vue'
+import { ref, useTemplateRef } from 'vue'
 
 import { timelinePhotos } from '@/assets/event'
 import { useScrollScene } from '@/composables/useScrollScene'
 import { event } from '@/copy'
 import EventPhoto from './EventPhoto.vue'
-import { trackPosition, TRACK, photoOpacity, storyValue, textOpacity } from './timeline'
+import { activeStep, TRACK } from './timeline'
 
 /** The photos wait for the hero's. */
 defineProps<{ load: boolean }>()
 
 const section = useTemplateRef('section')
-const photos = useTemplateRef<HTMLElement[]>('photos')
-const texts = useTemplateRef<HTMLElement[]>('texts')
-const line = useTemplateRef('line')
-
-useScrollScene(section, (progress) => {
-  const c = storyValue(progress)
-  photos.value?.forEach((element, i) => {
-    element.style.setProperty('--opacity', String(photoOpacity(c, i)))
-  })
-  texts.value?.forEach((element, i) => {
-    element.style.setProperty('--opacity', String(textOpacity(c, i)))
-  })
-  line.value?.style.setProperty('transform', `scaleX(${trackPosition(c)})`)
-})
+const active = ref(0)
+useScrollScene(section, (progress) => (active.value = activeStep(progress)))
 </script>
 
 <template>
@@ -36,10 +24,10 @@ useScrollScene(section, (progress) => {
       <h2 id="timeline-title" class="sr-only">{{ event.timelineTitle }}</h2>
       <ol class="steps">
         <li v-for="(step, i) in event.timeline" :key="step.hour" class="step" data-testid="step">
-          <div ref="photos" class="photo" :class="{ first: i === 0 }">
+          <div class="shot" :class="{ first: i === 0, on: i <= active }">
             <EventPhoto v-if="load" :photo="timelinePhotos[i]!" :alt="step.photo" />
           </div>
-          <div ref="texts" class="text" :class="{ first: i === 0 }">
+          <div class="text" :class="{ on: i === active }">
             <p class="hour wide">{{ step.hour }}</p>
             <h3>{{ step.title }}</h3>
             <p class="lead">{{ step.text }}</p>
@@ -47,11 +35,14 @@ useScrollScene(section, (progress) => {
         </li>
       </ol>
       <div class="track" aria-hidden="true">
-        <div class="rail"><div ref="line" class="line"></div></div>
+        <div class="rail">
+          <div class="line" :style="{ transform: `scaleX(${TRACK[active]})` }"></div>
+        </div>
         <span
           v-for="(step, i) in event.timeline"
           :key="step.hour"
           class="mark"
+          :class="{ passed: i <= active, now: i === active }"
           :style="{ '--at': TRACK[i] }"
           >{{ step.hour }}</span
         >
@@ -66,21 +57,22 @@ useScrollScene(section, (progress) => {
   padding: 0;
   list-style: none;
 }
-.photo {
+/* Not "photo": that is the root of EventPhoto, which would get these rules too. */
+.shot {
   position: absolute;
   inset: 0;
 }
 .first {
   --photo-position: 60% 40%;
 }
-.photo::after {
+.shot::after {
   position: absolute;
   inset: 0;
   background: linear-gradient(
     rgb(var(--night-rgb) / 0),
-    rgb(var(--night-rgb) / 0.12) 45%,
-    rgb(var(--night-rgb) / 0.66) 78%,
-    rgb(var(--night-rgb) / 0.9)
+    rgb(var(--night-rgb) / 0.23) 45%,
+    rgb(var(--night-rgb) / 0.88) 78%,
+    rgb(var(--night-rgb) / 0.99)
   );
   content: '';
 }
@@ -120,16 +112,21 @@ h3 {
 .line {
   height: 100%;
   background: var(--white);
-  transform: scaleX(0);
   transform-origin: left;
+  transition: transform var(--time-scene-photo) var(--ease-out);
 }
 .mark {
   position: absolute;
   top: 0;
-  left: calc(var(--at) * 100%);
+  /* The dot is 12 px wide, so the last one ends at the end of the line. */
+  left: calc(var(--at) * (100% - 12px));
   padding-top: 21px;
+  color: var(--event-timeline-text);
   font-size: 15px;
-  font-weight: 650;
+}
+.now {
+  color: var(--white);
+  font-weight: 700;
 }
 .mark::before {
   position: absolute;
@@ -137,9 +134,13 @@ h3 {
   left: 0;
   width: 12px;
   height: 12px;
+  border: 2px solid var(--white);
   border-radius: 50%;
-  background: var(--white);
+  background: var(--night);
   content: '';
+}
+.passed::before {
+  background: var(--white);
 }
 .mark:last-child {
   right: 0;
@@ -152,22 +153,35 @@ h3 {
 
 @media (prefers-reduced-motion: no-preference) {
   .story {
-    height: 440vh;
+    --stage: calc(100vh - var(--ribbon-height));
+    --stage: calc(100lvh - var(--ribbon-height));
+    /* The scroll from one hour to the next. */
+    --scroll-step: 480px;
+    height: calc(var(--stage) + 3 * var(--scroll-step));
   }
   .stage {
     position: sticky;
     top: var(--ribbon-height);
-    height: calc(100vh - var(--ribbon-height));
-    height: calc(100lvh - var(--ribbon-height));
+    height: var(--stage);
     overflow: clip;
   }
-  .photo,
+  .shot,
   .text {
-    opacity: var(--opacity, 0);
+    opacity: 0;
     will-change: opacity;
   }
-  .first {
-    opacity: var(--opacity, 1);
+  .shot {
+    transition: opacity var(--time-scene-photo) ease;
+  }
+  .text {
+    transition: opacity var(--time-scene-out) ease;
+  }
+  .on {
+    opacity: 1;
+  }
+  /* The wait is as long as the old text needs to go. */
+  .text.on {
+    transition: opacity var(--time-scene-in) ease var(--time-scene-out);
   }
   .text {
     position: absolute;
@@ -196,6 +210,9 @@ h3 {
 @container app (max-width: 760px) {
   .mark {
     font-size: 13.5px;
+  }
+  .story {
+    --scroll-step: 260px;
   }
 }
 </style>

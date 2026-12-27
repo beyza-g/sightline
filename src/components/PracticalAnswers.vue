@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { event } from '@/copy'
-import PickSeatLink from './PickSeatLink.vue'
 </script>
 
 <template>
@@ -13,7 +12,6 @@ import PickSeatLink from './PickSeatLink.vue'
         <dd class="detail">{{ item.detail }}</dd>
       </div>
     </dl>
-    <PickSeatLink />
   </section>
 </template>
 
@@ -32,7 +30,7 @@ h2 {
   text-wrap: balance;
 }
 dl {
-  margin: 0 0 var(--space-40);
+  margin: 0;
   border-bottom: 1px solid var(--line);
 }
 .row {
@@ -71,9 +69,6 @@ dd {
     grid-row: auto;
     color: var(--mute);
     font-size: 16px;
-  }
-  .pick {
-    display: flex;
   }
 }
 </style>

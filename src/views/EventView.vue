@@ -7,12 +7,14 @@ import PreviewScene from '@/components/PreviewScene.vue'
 import StickyBar from '@/components/StickyBar.vue'
 import TimelineStory from '@/components/TimelineStory.vue'
 import { useInView } from '@/composables/useInView'
+import { useUiStore } from '@/stores/ui'
 
-// The bar shows once the first 70% of the first screen has scrolled away.
+// The bar has the only "Yerini seç" of a phone. On desktop it takes over once the hero is gone.
+const ui = useUiStore()
 const opening = useTemplateRef('opening')
 const heroSettled = ref(false)
 const atTop = useInView(opening)
-const barShown = computed(() => atTop.value === false)
+const barShown = computed(() => ui.isMobile || atTop.value === false)
 </script>
 
 <template>
@@ -30,12 +32,11 @@ const barShown = computed(() => atTop.value === false)
 .event {
   position: relative;
 }
-/* Its bottom edge leaves the screen at a scroll of 70% of the screen. */
+/* Its bottom edge leaves the screen when the hero is under the ribbon. */
 .opening {
   position: absolute;
   inset: calc(-1 * var(--ribbon-height)) 0 auto;
-  height: 70vh;
-  height: 70svh;
+  height: calc(max(100svh, var(--app-min-height)) - var(--ribbon-height));
   visibility: hidden;
 }
 </style>

@@ -13,11 +13,11 @@ import hero1440 from './hero-1440.webp'
 import heroPortrait from './hero-portrait.webp'
 import hero from './hero.webp'
 import foreground1440 from './hero-foreground-1440.webp'
-import foregroundPortrait from './hero-foreground-portrait.webp'
 import foreground from './hero-foreground.webp'
 
 export interface Photo {
-  portrait: string
+  /** Not for a photo that a phone does not show. */
+  portrait?: string
   src: string
   srcset?: string
 }
@@ -27,9 +27,8 @@ export const heroPhoto: Photo = {
   src: hero,
   srcset: `${hero1440} 1440w, ${hero} 2200w`,
 }
-/** The front heads of the same photo, with the same crop. */
+/** The front heads of the same photo, with the same crop. Desktop only. */
 export const heroForeground: Photo = {
-  portrait: foregroundPortrait,
   src: foreground,
   srcset: `${foreground1440} 1440w, ${foreground} 2200w`,
 }

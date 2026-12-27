@@ -71,6 +71,14 @@ strong {
     margin: -84px var(--space-12) var(--space-12);
     padding-left: var(--space-16);
   }
+  .date {
+    width: min-content;
+    padding-right: var(--space-12);
+    border-right: 1px solid var(--line);
+    font-size: 15px;
+    line-height: 1.25;
+    white-space: normal;
+  }
   .price {
     margin-right: auto;
   }

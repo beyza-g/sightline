@@ -93,6 +93,8 @@ Short ADRs for the Sightline build. Status is "Accepted" unless noted. Reference
 **Decision.**
 
 - The stages stick with CSS (`position: sticky`). ScrollTrigger only reports the progress; it pins nothing. On phones the stages are as tall as the screen without the browser bars (`lvh`) and their text stays inside the smaller height (`svh`), so nothing resizes when the bars move.
+- The scroll chooses the hour of the timeline; it does not drive the fade (v1.2, backlog 9). At the midpoint between two hours the old text fades out in 140 ms, and only then the new one comes in. The photo, line and dots change with it. A scroll can stop anywhere without leaving two hours half faded. The captions of the preview change in the same way; its camera still follows the scroll.
+- The scenes are shorter in v1.2: one screen plus 3 × 480 px for the timeline and 2 × 480 px for the preview, on a phone 3 × 260 and 2 × 280 px. The page is about 5.6 screens long at 390×844.
 - The engine loads when the preview scene is one screen away. Off screen, the scene draws nothing.
 - With reduced motion there are no sticky scenes: four plain steps and three still previews. Spec §2 let the story follow the scroll in that case.
 - The HTML preloads the hero photo and the code of the event page, on `/` only (`scripts/preload-event-page.ts`). The timeline photos wait for the hero photo, and ScrollTrigger loads after the first render.
@@ -152,6 +154,8 @@ Short ADRs for the Sightline build. Status is "Accepted" unless noted. Reference
 | Zoom buttons (v1.2)                 | none         | 320 ms, `power2.out`                             |
 | Seat sheet on a phone (v1.2)        | 380 ms       | 300 ms, `cubic-bezier(.2, .8, .2, 1)`            |
 | Swipe on the view, release (v1.2)   | none         | 240 ms, `power2.out`                             |
+| Event page, text out / in (v1.2)    | with scroll  | 140 / 260 ms, `ease`, one after the other        |
+| Event page, photo and line (v1.2)   | with scroll  | 400 ms                                           |
 | Panel, suggestions, plan cone, chip | 340–1500 ms  | Unchanged: not in the spec                       |
 
 The canvas cameras keep the engine's own tweens (ADR-5), with these curves and times. Every new motion has a reduced-motion path.
@@ -258,6 +262,13 @@ The canvas cameras keep the engine's own tweens (ADR-5), with these curves and t
 - The category and rating are under the title, and the chips no longer hold the rating. "Devam et" is the only filled button; "Detaylar" and "Karşılaştır" are words.
 - "Kısıtlı görüş" has the bars and colour of `RatingChip` in the panel, the suggestions and Compare.
 - In Compare the button of the current place is faded.
+
+**Decision: the event page.** (sessions 12 and 13, backlog 9)
+
+- There is one "Yerini seç" on the screen at a time. On a phone it is in the bar, which shows from the start. On desktop it is in the hero, with the price, and the bar comes once the hero is gone (before: after 70% of the first screen). The button at the end of the page is gone.
+- On a phone the name stands in front of the crowd, without the cut-out heads. On a short screen the photo shrinks, so that the name stays under the bright stage screen.
+- The header names the event and its date. Up to 370 px wide only the mark fits; the hero has both facts on the same screen.
+- Passed hours are filled dots. ADR-11 has the change of the hours.
 
 **Consequences.** Back returns to the event page only from the overview. Forward and a reload open the suggestions and Compare again; the places in them are calculated, not kept. While "Kaç kişisiniz?" is unanswered no layer is opened from the history. The cross-fade compares paths, so it does not run between layers.
 

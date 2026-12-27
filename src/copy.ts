@@ -5,7 +5,8 @@ import type { Direction, Group, Seat, SeatState } from '@/engine'
 export const LOADING = 'Yükleniyor…'
 
 export const event = {
-  liveIn: 'Live in İstanbul',
+  /** The right side of the header (docs/v1.2-design.md). A phone has no room for the day. */
+  header: { name: 'NOVA ECHO', date: '12 Haziran 2027', day: ', Cumartesi' },
   name: ['NOVA', 'ECHO'],
   photo: 'Gece, açık havada mavi ışıklar içindeki sahne ve önünde oturan kalabalık',
   facts: [
@@ -42,10 +43,11 @@ export const event = {
     },
   ],
   previewTitle: 'Almadan önce, koltuğundan bak.',
+  /** The place, and what it is like there (docs/v1.2-design.md). */
   previewCaptions: [
-    'En üst sıra: bütün sahne, uzaktan',
-    'Orta tribün: karşıdan ve net',
-    'Ayakta: sahnenin dibinde, kalabalığın içinde',
+    ['En üst sıra', 'Bütün sahne, uzaktan'],
+    ['Orta tribün', 'Karşıdan ve net'],
+    ['Ayakta', 'Sahnenin dibinde, kalabalığın içinde'],
   ],
   previewCanvas: 'Kaydırdıkça en arka sıradan sahne önüne yaklaşan görünüm',
   answersTitle: 'Gitmeden bilmen gerekenler',
