@@ -76,9 +76,9 @@ First, in its own PR. The `describeView` cache key in `sight.ts` ignores `visibl
 
 - **Logic:** after §0, oracle and unit tests stay unchanged, except map hit tests that backlog 5 moves in U1 (ADR-19). One e2e edit for the renderer: the `glide()` helpers wait 850 ms, exactly the new fly-in, so they go to 1,000 ms.
 - **ADRs:** 15 the cache fix; 16 adds WebGL, the layered canvases and the 3D budget (amends ADR-1); 17 sets the motion values (amends ADR-5); 18 retires pixel parity with the prototype (part of ADR-3); 19 records the approved interaction changes and the new overview camera (§6).
-- **Visual regression:** the 13 parity cameras in 2D and 8 in 3D, made in the CI image and approved by Beyza. Limits: 0.1% of pixels in 2D, 1% in 3D (still LED frame, no grain).
+- **Visual regression:** the 13 parity cameras in 2D and 8 in 3D, made in the CI image and approved before they are committed. Limits: 0.1% of pixels in 2D, 1% in 3D (still LED frame, no grain).
 - **CI image:** the visual tests and the baseline job run in the same pinned Playwright container, with the version in `package-lock.json`.
-- **Baseline updates:** `.github/workflows/baselines.yml`, started by hand (`workflow_dispatch`) on a branch, with a choice of `2d`, `3d` or both. It regenerates the baselines in that container and uploads them as an artifact. It has read access only and commits nothing. Beyza downloads the artifact, looks at the images and commits them. CI itself never updates a baseline. GitHub offers the button only once the file is on `main`, so it merges first (session 1a).
+- **Baseline updates:** `.github/workflows/baselines.yml`, started by hand (`workflow_dispatch`) on a branch, with a choice of `2d`, `3d` or both. It regenerates the baselines in that container and uploads them as an artifact. It has read access only and commits nothing. The artifact is downloaded, and its images are looked at and committed by hand. CI itself never updates a baseline. GitHub offers the button only once the file is on `main`, so it merges first (session 1a).
 - **Contrast (spec §9):** a unit test on the palette, plus samples behind labels and controls. Two known problems: amber on Category 2 cyan is 1.06:1, so the selection keeps its size and numbers and gains a dark outline; sold seats on slate are 1.43:1, so the folded shape must carry the state.
 
 ## 5. Budgets
@@ -91,7 +91,7 @@ First, in its own PR. The `describeView` cache key in `sight.ts` ignores `visibl
 
 ## 6. Backlog
 
-The numbers are those of [v2-backlog.md](v2-backlog.md). Item 8 is part of Stage A and ships in v1.1.0; the other nine ship in v1.2.0. Item 5 changes the overview camera, so U1 regenerates the mobile overview baseline for Beyza's approval. A new string also needs Beyza's approval.
+The numbers are those of [v2-backlog.md](v2-backlog.md). Item 8 is part of Stage A and ships in v1.1.0; the other nine ship in v1.2.0. Item 5 changes the overview camera, so U1 regenerates the mobile overview baseline, which needs approval. A new string also needs approval.
 
 | #   | Item                                      | Session | Accepted when                                                                  |
 | --- | ----------------------------------------- | ------- | ------------------------------------------------------------------------------ |
@@ -108,7 +108,7 @@ The numbers are those of [v2-backlog.md](v2-backlog.md). Item 8 is part of Stage
 
 ### Proposals for approval
 
-These change how the flow behaves. None is decided: Beyza approves, changes or rejects each one before its session starts, and an item without approval is left out of that session. ADR-19 records the outcome.
+These change how the flow behaves. None is decided: each one is approved, changed or rejected before its session starts, and an item without approval is left out of that session. ADR-19 records the outcome.
 
 | Proposal | Item | Change                                                                                                         | Status |
 | -------- | ---- | -------------------------------------------------------------------------------------------------------------- | ------ |
@@ -127,11 +127,11 @@ After v2.0.0: breadcrumb segments as dropdown selectors (Overrides, 7), because 
 | 1a  | Sonnet | Baseline workflow, pinned CI container              | A dispatched run uploads an artifact and commits nothing                                                                                                          |
 | 1   | Sonnet | ADR-18, ADR-17, palette, baselines, contrast test   | Moving v1's colours changes 0 pixels; only then is parity retired                                                                                                 |
 | 2   | Opus   | Map grade, seats, `post.ts`                         | Stage is brightest; states readable in greyscale (backlog 8); prices visible; contrast sampled behind the HTML controls (spec §9); ≤ 20% slower per frame than v1 |
-| 3   | Opus   | Seat view grade, motion                             | Front, far, side and blocked views clearly differ. **Beyza approves the 2D baselines; Stage A ships as v1.1.0**                                                   |
+| 3   | Opus   | Seat view grade, motion                             | Front, far, side and blocked views clearly differ. **The 2D baselines are approved; Stage A ships as v1.1.0**                                                     |
 | U1  | Opus   | Backlog 1, 2, 5, 6; ADR-19                          | Proposals A and B decided before the start; §6 rows met; e2e at 390 for what was approved; new overview baseline approved                                         |
 | U2  | Sonnet | Backlog 3, 4, 7, 9, 10                              | Proposals C and D decided before the start; §6 rows met; screenshots at 390 and 1440. **Release v1.2.0**                                                          |
 | 4   | Opus   | ADR-16, adapter, layered canvases, flag, test scene | WebGL matches `projection()` within 0.5 px; copy approach and 3D chunk size measured and in ADR-16; every fallback tested                                         |
 | 5   | Sonnet | Full venue, seat instances, states                  | 2,012 seats at their JSON positions; map e2e passes in 3D; ≤ 100 draw calls                                                                                       |
 | 6   | Opus   | Lights, post-processing, quality steps              | Bloom only on stage and LED; 60 fps; forced slow frames end in 2D                                                                                                 |
 | 7   | Opus   | 3D seat view, crowd, LED video                      | Blocked seats show the blocker the chip names; thumbnails share one context                                                                                       |
-| 8   | Sonnet | Hardening, 3D baselines, README, `auto`             | e2e and axe pass in both; Lighthouse ≥ 90; budgets met. **Beyza approves the 3D baselines first; release v2.0.0**                                                 |
+| 8   | Sonnet | Hardening, 3D baselines, README, `auto`             | e2e and axe pass in both; Lighthouse ≥ 90; budgets met. **The 3D baselines are approved first; release v2.0.0**                                                   |

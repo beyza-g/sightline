@@ -4,7 +4,7 @@ v1.2 rebuilds the screens to [v1.2-design.md](v1.2-design.md); its Overrides win
 
 ## Decisions
 
-**By Beyza, 2026-12-27**
+**Decided 2026-12-27**
 
 | Topic                  | Decision                                                                                                                                                               |
 | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -13,7 +13,7 @@ v1.2 rebuilds the screens to [v1.2-design.md](v1.2-design.md); its Overrides win
 | Proposal B (backlog 2) | Approved: Back closes one layer, in the order of Esc                                                                                                                   |
 | Motion                 | Handoff times for the sheet (300 ms), swipe (240 ms) and zoom buttons (320 ms). Fly-in, return and step buttons keep ADR-17. Toast: 3.2 s, or 7 s when it has a button |
 
-**Settled here from the documents. Beyza can overrule any before its session starts.**
+**Settled here from the documents. Any of these can be overruled before its session starts.**
 
 | #   | Conflict or gap                                                                                                       | This plan                                                                                                                        |
 | --- | --------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
@@ -21,13 +21,13 @@ v1.2 rebuilds the screens to [v1.2-design.md](v1.2-design.md); its Overrides win
 | 2   | Proposal D (backlog 9) wants a switch at the midpoint; the handoff wants the old text gone before the new one appears | Both: at the midpoint a short timed fade out, then in. It does not follow the scroll, so it cannot stop halfway                  |
 | 3   | Backlog 3 wants the seat view at 40% of the screen height; the handoff's is about 24%                                 | Handoff. New rule: full card width, and only ↑ ↓ on it, at the right edge                                                        |
 | 4   | Backlog 10 wants a summary view of at least 240 px; the handoff's is about 165 px                                     | 240 px. The handoff's screen has the room                                                                                        |
-| 5   | Backlog 5 wants the mobile venue at 40% of the height; its width limits it to about a third today                     | Session 4 tries tilt and crop, and Beyza chooses from screenshots. No label may leave the screen                                 |
+| 5   | Backlog 5 wants the mobile venue at 40% of the height; its width limits it to about a third today                     | Session 4 tries tilt and crop, and the choice is made from screenshots. No label may leave the screen                            |
 | 6   | The mobile screens show no "Çizim", plan inset or ✕                                                                   | "Çizim" moves next to "Detaylar" in the full sheet. The map replaces the inset, and ← replaces ✕                                 |
 | 7   | Esc closes the section and its seat together; there is no layer for the seat alone                                    | Back and the ← of the top bar do the same                                                                                        |
 | 8   | The handoff lets reduced-motion scenes change without a transition; the app has no sticky scenes then (ADR-11)        | ADR-11 stays. It is the calmer of the two                                                                                        |
 | 9   | The handoff's palette is final colours; the app grades its spec colours (`grade()`)                                   | Drawn as written, not graded. The "Önceki" column is not the live app's palette, so session 1 compares with `tokens.css` instead |
 
-Card titles stay "En iyi görüş", "Dengeli" and "En uygun fiyat": they come from the engine. New strings from the handoff count as approved; any other new string needs Beyza's approval.
+Card titles stay "En iyi görüş", "Dengeli" and "En uygun fiyat": they come from the engine. New strings from the handoff count as approved; any other new string needs approval.
 
 ## Every session
 
@@ -41,7 +41,7 @@ Order of work: branch from `main`, build, check, PR. On top of its own checklist
 - [ ] Colours come from tokens only, so that brand B stays a token and `BrandMark` change
 - [ ] Changed behaviour is in its ADR
 
-**Baselines.** Run the Baselines workflow on the branch; Beyza approves the images and commits only the listed ones. The workflow writes all 13, so an unlisted one that differs is a bug. The three map tests that fail on macOS say nothing; CI decides.
+**Baselines.** Run the Baselines workflow on the branch; the images are approved before they are committed, and only the listed ones are. The workflow writes all 13, so an unlisted one that differs is a bug. The three map tests that fail on macOS say nothing; CI decides.
 
 **ADRs.** 21 (new): the brand layer. 19 (reserved in plan-v2): interaction changes, extended by sessions 2 to 7. 17: amended with the motion values.
 
@@ -161,7 +161,7 @@ Backlog 8 shipped in v1.1.0. `main` stays releasable throughout: each session le
 
 **Done**
 
-- [ ] Beyza has chosen the camera, and its share of the screen height is in ADR-19
+- [ ] The camera is chosen, and its share of the screen height is in ADR-19
 - [ ] Every price from the old overview is still on it
 - [ ] The section price line's text is approved
 
@@ -278,7 +278,7 @@ Backlog 8 shipped in v1.1.0. `main` stays releasable throughout: each session le
 
 - [ ] One tap switches place without moving the view
 - [ ] The total and "Demoyu tamamla" stay on screen, and the split adds up to the total
-- [ ] Beyza has gone through the whole mobile flow on a phone
+- [ ] The whole mobile flow has been gone through by hand on a phone
 
 ## Session 10: the desktop shell
 
@@ -363,7 +363,7 @@ Backlog 8 shipped in v1.1.0. `main` stays releasable throughout: each session le
 - [ ] README, GIF and share image show v1.2
 - [ ] The full flow passes at 320, 390, 761, 1180 and 1440, and on a real phone
 - [ ] Every backlog item is met or its changed rule is in ADR-19
-- [ ] Beyza approves the release: **v1.2.0**
+- [ ] The release is approved: **v1.2.0**
 
 ## Risks
 

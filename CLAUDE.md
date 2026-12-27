@@ -34,5 +34,6 @@ v2 renderer: plain three.js + postprocessing (no TresJS), lazy-loaded.
 - Budgets: initial JS ≤ 250 KB gzip; three must never enter the initial graph.
 - One feature per branch and PR; conventional commits; one fix per commit with a test.
 - Wrap commit bodies at 72 characters.
+- No personal names in docs, ADRs, commits or PR text; write decisions neutrally.
 - Edit existing files with focused diffs. After each task run type-check, lint, format:check,
   unit tests (and e2e when UI changed) and summarize in 5 lines.

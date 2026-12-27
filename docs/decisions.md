@@ -157,7 +157,7 @@ The canvas cameras keep the engine's own tweens (ADR-5), with these curves and t
 ## ADR-18: Pixel parity with the prototype is retired
 
 **Context.** Stage A of [plan-v2.md](plan-v2.md) redraws the venue, so a comparison with the prototype's drawing (ADR-3) would fail on purpose. Before it was retired, the colours moved into `render/palette.ts`, and 41 renders of the port were byte-identical before and after. The old check was looser than its report: it printed 0.000% for `map-section-D-selection` and `map-section-P-standing`, whose raw pixels differed from the prototype's in 186 and 642 places, because pixelmatch counted none of them (threshold 0.1, anti-aliasing left out).
-**Decision.** The 13 cameras are now visual regression tests of the app's own drawing: at most 0.1% of pixels may differ from a committed baseline, at pixelmatch threshold 0.05. 3D, from session 8, allows 1%. Baselines are made only by `.github/workflows/baselines.yml`, in the Playwright container that CI uses, with the version in `package-lock.json`. Beyza looks at them and commits them. CI never writes one.
+**Decision.** The 13 cameras are now visual regression tests of the app's own drawing: at most 0.1% of pixels may differ from a committed baseline, at pixelmatch threshold 0.05. 3D, from session 8, allows 1%. Baselines are made only by `.github/workflows/baselines.yml`, in the Playwright container that CI uses, with the version in `package-lock.json`. They are looked at and committed by hand. CI never writes one.
 **Why 0.05.** The old threshold of 0.1 is lenient on a night scene: with every map terrace 16 levels lighter, it counted no pixel as different on either overview. At 0.05 the same lift is 6.8% of the desktop overview and 1.7% of the mobile one. `visual.spec.ts` draws both and checks that the lift is over the limits.
 **Consequences.** Logic parity with `design/engine.js` is unchanged. The label mask of ADR-10 is gone. On another system, text and images render differently, so `npm run test:visual` can fail there on an unchanged drawing. A drawing change needs new baselines in the same PR.
 
@@ -184,7 +184,7 @@ The canvas cameras keep the engine's own tweens (ADR-5), with these curves and t
 
 **Decision: the map on a phone.** (session 4, backlog 5 and 6)
 
-- The overview is 15% wider than the screen, so the outer edges of F and K run off it. From the stage roof to the last row it takes 33.2% of the screen height at 390×844 (28.8% before) and 40.5% at 320×568 (35.1% before). Beyza chose this over the whole venue (28.8%) and a crop of 38% (40.1%), which reaches backlog 5's 40% but leaves only a sliver of F and K.
+- The overview is 15% wider than the screen, so the outer edges of F and K run off it. From the stage roof to the last row it takes 33.2% of the screen height at 390×844 (28.8% before) and 40.5% at 320×568 (35.1% before). This was chosen over the whole venue (28.8%) and a crop of 38% (40.1%), which reaches backlog 5's 40% but leaves only a sliver of F and K.
 - The angle stays: the width is the limit, so a lower camera makes the venue shorter and not taller.
 - The labels never leave the screen and never cover each other. `NARROW_SHIFT` moves some of them along their block, and below 360 px they are smaller. A restricted price is "◐ 1.150".
 - The labels are gone when the standing area is open. It is only 1.8 times the overview on a phone, so they fade out sooner there.
