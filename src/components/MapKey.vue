@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useEngine } from '@/composables/useEngine'
-import { venue } from '@/copy'
+import { RESTRICTED_SHORT, seatState, venue } from '@/copy'
 import { useUiStore } from '@/stores/ui'
 
 const ui = useUiStore()
@@ -8,16 +8,21 @@ const { categories } = useEngine().geometry
 </script>
 
 <template>
+  <!-- On a phone one line: the word "Kategori" once, and the two signs of the map after it. -->
   <div class="key">
-    <p>{{ venue.hint(ui.isMobile) }}</p>
+    <p>{{ ui.isMobile ? venue.category : venue.hint }}</p>
     <ul>
       <li v-for="category in categories" :key="category.id">
         <i
           :class="{ pit: category.id === 'P' }"
           :style="{ '--dot': `var(--category-${category.id})` }"
         ></i>
-        {{ category.name }}
+        {{ ui.isMobile && category.id !== 'P' ? category.id : category.name }}
       </li>
+      <template v-if="ui.isMobile">
+        <li><i class="sold"></i>{{ seatState.sold }}</li>
+        <li><i class="restricted"></i>{{ RESTRICTED_SHORT }}</li>
+      </template>
     </ul>
   </div>
 </template>
@@ -61,7 +66,14 @@ i {
 i.pit {
   background: var(--pit-dot);
 }
-/* Only the hint between the two layouts (spec §1); mobile shows the list again (artboard 5). */
+i.sold {
+  border: 1.5px solid var(--sold-seat-edge);
+}
+i.restricted {
+  border: 1.5px solid var(--white);
+  background: linear-gradient(90deg, var(--white) 50%, transparent 50%);
+}
+/* Only the hint between the two layouts (spec §1). */
 @container app (min-width: 761px) and (max-width: 1180px) {
   ul {
     display: none;
@@ -70,14 +82,39 @@ i.pit {
 @container app (max-width: 760px) {
   .key {
     left: var(--pad-venue);
-    bottom: calc(84px + env(safe-area-inset-bottom));
-    padding: 14px 16px;
+    /* Above "Bana öner" and its hint. */
+    bottom: calc(108px + env(safe-area-inset-bottom));
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 32px;
+    padding: 0 var(--space-12);
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  p {
+    color: var(--map-key-text);
+    font-weight: 400;
   }
   ul {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px 0;
-    margin-top: 10px;
+    display: contents;
+  }
+  li {
+    gap: 5px;
+    color: var(--white);
+  }
+  i {
+    width: 10px;
+    height: 10px;
+  }
+}
+@container app (max-width: 370px) {
+  .key {
+    padding: 0 var(--space-8);
+    font-size: 11.5px;
+  }
+  li {
+    gap: 3px;
   }
 }
 </style>

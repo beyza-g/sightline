@@ -118,12 +118,17 @@ export const venue = {
     const press = isMobile ? 'dokun' : 'tıkla'
     return `Yamaç Açıkhava haritası. Bölüme ${press}, yaklaş; koltuğa ${press}, grubunu yerleştir.`
   },
-  hint: (isMobile: boolean) => `Bir bölüme ${isMobile ? 'dokun' : 'tıkla'}, yaklaş.`,
+  hint: 'Bir bölüme tıkla, yaklaş.',
+  /** Under "Bana öner" on a phone (docs/v1.2-design.md). */
+  suggestHint: 'ya da bir bölüme dokun, yaklaş',
+  category: 'Kategori',
   /** new */
   sections: 'Bölümler',
   soldOut: 'Tükendi',
   /** new, as on the map labels */
   restrictedFrom: (price: string) => `Kısıtlı ${price}'den`,
+  /** new: the price of the open section */
+  perPerson: (price: string) => `Kişi başı ${price}`,
   /** new */
   seats: (section: string) => `${section} koltukları`,
   /** new */
@@ -146,6 +151,8 @@ export const seatState: Record<SeatState | 'selected', string> = {
   restricted: 'Kısıtlı görüş',
   accessible: 'Tekerlekli sandalye',
 }
+/** The one-line legends on a phone have no room for "görüş". */
+export const RESTRICTED_SHORT = 'Kısıtlı'
 
 /** new: what a screen reader says for one seat. */
 export const seatLabel = (seat: Seat, isSelected: boolean, price: string) =>

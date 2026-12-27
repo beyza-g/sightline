@@ -37,9 +37,10 @@ const standing = computed(() =>
 // the right on desktop, at the bottom on mobile.
 const insets = computed<MapInsets>(() => {
   const side = ui.isMobile ? 6 : 0
-  // Phones: the seat legend is above the actions, but not in the standing area.
-  const open = ui.isMobile && flow.sectionId !== 'P' ? 164 : 90
-  const bottom = flow.sectionId ? open : ui.isMobile ? 204 : 20
+  // Phones: the price of the section is above the actions, and the seat legend between them, which
+  // the standing area does not have. On the overview the key, "Bana öner" and its hint.
+  const open = !ui.isMobile ? 90 : flow.sectionId === 'P' ? 128 : 166
+  const bottom = flow.sectionId ? open : ui.isMobile ? 148 : 20
   const { panel } = props
   if (panel && ui.isMobile) return { left: side, right: side, top: 64, bottom: panel.height + 40 }
   return { left: side, right: side + (panel?.width ?? 0), top: 64, bottom }
