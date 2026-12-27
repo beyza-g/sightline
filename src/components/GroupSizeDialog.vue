@@ -88,13 +88,29 @@ button:hover {
   color: var(--white);
 }
 @container app (max-width: 760px) {
+  /* A sheet at the bottom, over the map. */
+  .backdrop {
+    place-items: end stretch;
+    padding: 0;
+  }
   .dialog {
-    width: 100%;
-    max-width: 420px;
-    padding: 28px 20px 20px;
+    padding: 24px 18px calc(28px + env(safe-area-inset-bottom));
+    border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+    text-align: left;
+  }
+  h2 {
+    font-size: 25px;
+  }
+  p {
+    margin-bottom: 18px;
+    font-size: 15px;
   }
   .sizes {
     grid-template-columns: repeat(4, 1fr);
+  }
+  button {
+    height: 56px;
+    font-size: 20px;
   }
 }
 </style>

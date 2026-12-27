@@ -490,28 +490,94 @@ for (const width of [390, 320]) {
       expect(actions.y + actions.height).toBeLessThanOrEqual(box.y)
     })
 
-    test('compare shows every part of a place, one under the other', async ({ page }) => {
+    test('each suggestion card and its number on the map stay in step', async ({ page }) => {
+      await openVenue(page)
+      await page.getByRole('button', { name: 'Bana öner' }).click()
+      await expect(sheet(page).getByRole('heading')).toHaveText('Sana 3 öneri')
+      const marker = (n: number) => sheet(page).getByRole('button', { name: `Öneri ${n}` })
+      const card = (n: number) =>
+        sheet(page)
+          .getByRole('listitem')
+          .nth(n - 1)
+      await expect(marker(1)).toHaveAttribute('aria-current', 'true')
+      await glide(page)
+
+      // Every number is on the screen, above the sheet.
+      const top = (await page.locator('.sheet').boundingBox())!.y
+      for (const n of [1, 2, 3]) {
+        const box = (await marker(n).boundingBox())!
+        expect(box.x, `${n}`).toBeGreaterThanOrEqual(0)
+        expect(box.x + box.width, `${n}`).toBeLessThanOrEqual(width)
+        expect(box.y + box.height / 2, `${n}`).toBeLessThan(top)
+      }
+
+      await marker(3).click()
+      await expect(marker(3)).toHaveAttribute('aria-current', 'true')
+      await expect(card(3)).toBeInViewport({ ratio: 0.9 })
+      await card(1).evaluate((e) => e.parentElement!.scrollTo({ left: 0 }))
+      await expect(marker(1)).toHaveAttribute('aria-current', 'true')
+      await card(2).evaluate((e) => e.scrollIntoView({ inline: 'start', block: 'nearest' }))
+      await expect(marker(2)).toHaveAttribute('aria-current', 'true')
+
+      await sheet(page)
+        .getByRole('button', { name: /^Dengeli/ })
+        .click()
+      await expect(title(page)).toHaveText('H Blok, sıra 11, koltuk 11–13')
+    })
+
+    test('a restricted suggestion is marked by more than its colour', async ({ page }) => {
+      await openVenue(page, 2)
+      await page.getByRole('button', { name: 'Bana öner' }).click()
+      // Every card says its rating in words, and a restricted one has the bars of RatingChip.
+      for (const item of await sheet(page).getByRole('listitem').all()) {
+        await expect(item).toContainText(/(Mükemmel|İyi|Kısıtlı) görüş/)
+        const restricted = (await item.innerText()).includes('Kısıtlı görüş')
+        await expect(item.locator('.facts .bars')).toHaveCount(restricted ? 1 : 0)
+      }
+    })
+
+    test('compare has one place at a time, and the view stays where it is', async ({ page }) => {
       await openVenue(page)
       await page.getByRole('button', { name: 'Bana öner' }).click()
       await sheet(page).getByRole('button', { name: 'Karşılaştır' }).click()
-      const columns = compare(page).locator('.column')
-      await expect(columns).toHaveCount(3)
-      for (const column of await columns.all()) {
-        const boxes = await column.evaluate((e) =>
-          [...e.children].map((child) => {
-            const { top, bottom } = child.getBoundingClientRect()
-            return { top, bottom }
-          }),
-        )
-        expect(boxes).toHaveLength(5)
-        for (let i = 1; i < boxes.length; i++) {
-          expect(boxes[i]!.top).toBeGreaterThanOrEqual(boxes[i - 1]!.bottom)
-        }
-      }
-      await columns
-        .nth(1)
-        .getByRole('button', { name: /^Bunu seç/ })
+      const tabs = compare(page).getByRole('tab')
+      await expect(tabs).toHaveText(['C · 8', 'H · 11', 'Sol Yan'])
+      await expect(compare(page)).toContainText('Diğer yerler buna göre karşılaştırılır.')
+      const view = compare(page).getByRole('img', { name: /sahne görünümü/ })
+      await glide(page) // past the slide-in
+      const before = await view.boundingBox()
+
+      await tabs.nth(1).click()
+      await expect(compare(page).getByRole('heading', { level: 3 })).toHaveText(
+        'H Blok, sıra 11, koltuk 11–13',
+      )
+      await expect(compare(page)).toContainText('daha uzak')
+      expect(await view.boundingBox()).toEqual(before)
+
+      await tabs.nth(1).press('ArrowRight')
+      await expect(tabs.nth(2)).toBeFocused()
+      await expect(tabs.nth(2)).toHaveAttribute('aria-selected', 'true')
+      await tabs.nth(2).press('ArrowRight')
+      await expect(tabs.nth(0)).toBeFocused()
+      await tabs.nth(0).press('End')
+      expect(await view.boundingBox()).toEqual(before)
+
+      const choose = compare(page).getByRole('button', { name: /^Bu yeri seç/ })
+      await expect(choose).toBeInViewport({ ratio: 1 })
+      await tabs.nth(1).click()
+      await choose.click()
+      await expect(title(page)).toHaveText('H Blok, sıra 11, koltuk 11–13')
+
+      // With a selection the first tab keeps it, and Back only closes Compare.
+      await showDetails(page)
+      await panel(page)
+        .getByRole('button', { name: /^Başka yerlerle karşılaştır/ })
         .click()
+      await expect(compare(page).getByRole('button', { name: /^Bununla kal/ })).toBeVisible()
+      await tabs.nth(1).click()
+      await expect(compare(page).getByRole('button', { name: /^Bu yere geç/ })).toBeVisible()
+      await page.goBack()
+      await expect(compare(page)).toHaveCount(0)
       await expect(title(page)).toHaveText('H Blok, sıra 11, koltuk 11–13')
     })
   })

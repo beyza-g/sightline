@@ -20,6 +20,7 @@ import SectionPrice from '@/components/SectionPrice.vue'
 import SectionList from '@/components/SectionList.vue'
 import SeatPanel from '@/components/SeatPanel.vue'
 import SeatSheet from '@/components/SeatSheet.vue'
+import type { Spot } from '@/components/SuggestionMarkers.vue'
 import SuggestionsSheet from '@/components/SuggestionsSheet.vue'
 import VenueHeader from '@/components/VenueHeader.vue'
 import VenueMap from '@/components/VenueMap.vue'
@@ -41,7 +42,7 @@ const flow = useFlowStore()
 const ui = useUiStore()
 const router = useRouter()
 useLayerHistory()
-const { geometry, sectionsById, describeView, formatPrice, placeLabel } = useEngine()
+const { geometry, sectionsById, describeView, formatPrice, placeLabel, recommend } = useEngine()
 const map = useTemplateRef('map')
 const list = useTemplateRef('list')
 
@@ -62,6 +63,16 @@ const place = computed(() => {
 /** The full sheet covers the map and its controls, so nothing there can have the focus. */
 const covered = computed(() => ui.isMobile && !!place.value && flow.sheet === 'full')
 const panelBox = shallowRef<{ width: number; height: number } | null>(null)
+
+/** On a phone the map shows the suggested places above their sheet. */
+const sheetHeight = shallowRef<number | null>(null)
+const marks = shallowRef<Spot[]>([])
+const suggesting = computed(() => ui.isMobile && flow.suggestions)
+const suggested = computed(() =>
+  suggesting.value && sheetHeight.value !== null
+    ? { groups: recommend(flow.size).map((card) => card.group), height: sheetHeight.value }
+    : null,
+)
 
 /** For screen readers: the selected place after each change, with the chips that differ. */
 const announcement = computed(() => {
@@ -146,7 +157,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
       :inert="!flow.asked"
       :style="{
         '--panel-width': `${ui.isMobile ? 0 : (panelBox?.width ?? 0)}px`,
-        '--sheet-height': `${ui.isMobile ? (panelBox?.height ?? 0) : 0}px`,
+        '--sheet-height': `${ui.isMobile && !suggesting ? (panelBox?.height ?? 0) : 0}px`,
       }"
     >
       <VenueHeader
@@ -161,9 +172,15 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
         @pick="flow.pick"
       />
       <SectionList ref="list" :current="flow.sectionId" @open="openFromList" />
-      <VenueMap ref="map" :panel="panelBox" :inert="covered" />
+      <VenueMap
+        ref="map"
+        :panel="panelBox"
+        :suggested="suggested"
+        :inert="covered || suggesting"
+        @marks="marks = $event"
+      />
       <AppToast @acted="afterToast" />
-      <template v-if="flow.asked">
+      <template v-if="flow.asked && !suggesting">
         <MapKey v-if="!flow.sectionId" />
         <SeatLegend v-else-if="seatsOpen && !place" />
         <SectionPrice v-if="ui.isMobile && flow.sectionId && !place" :section-id="flow.sectionId" />
@@ -172,6 +189,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
       <component
         :is="ui.isMobile ? SeatSheet : SeatPanel"
         v-if="place"
+        v-show="!suggesting"
         ref="panel"
         :place="place"
         @box="panelBox = $event"
@@ -186,6 +204,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
       <SuggestionsSheet
         v-if="flow.suggestions"
         :return-focus="() => actions?.suggestButton()"
+        :spots="suggested ? marks : undefined"
+        @box="sheetHeight = $event"
         @choose="choose"
       />
     </div>
