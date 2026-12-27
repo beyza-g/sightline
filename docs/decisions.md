@@ -248,7 +248,7 @@ The canvas cameras keep the engine's own tweens (ADR-5), with these curves and t
 - The venue and Compare have the header of the site, with "← Etkinlik", the event, date and venue. The breadcrumb is gone.
 - "Blok ▾ · Sıra ▾ · Koltuk ▾" are always there. Blok ▾ selects a place, as on a phone. Sıra is on in an open section, also without a seat, and then takes the middle of the row. Koltuk is on with a seat.
 - The list of sections for the keyboard (`SectionList.vue`) is gone on both layouts. Blok ▾ is the way in, and gets the focus when a section or panel closes. A sold-out section cannot be opened from it.
-- - and − are 1, 1.4 and 1.9 times the overview, or the open section's own view. They never pass 74 px per metre, so a section has room for one step or none. They come after the toast in the page, so that Tab reaches "Oraya yerleştir" first.
+- - and − are 1, 1.4 and 1.9 times the overview, or the open section's own view. They never pass 74 px per metre, so a section, which is close already, has one or two steps. A button with no step left is dimmed and `aria-disabled`; in a section − is on, because it leads back to the overview. They come after the toast in the page, so that Tab reaches "Oraya yerleştir" first.
 - The legend is one line at the bottom left, with the open section's price and the two actions above it. The overview has the "Nereden izlemek istersin?" card instead of the actions.
 - From 761 to 1180 px there is no handoff screen: the legend is shorter, and the overview leaves 180 px at the bottom, so that the card covers no price.
 

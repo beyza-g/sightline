@@ -67,6 +67,41 @@ test.describe('desktop', () => {
     await expect(menu(page, 'Blok')).toBeFocused()
   })
 
+  test('a zoom button with no step left is off, to the eye and to assistive tech', async ({
+    page,
+  }) => {
+    await openVenue(page)
+    const zoomIn = page.getByRole('button', { name: 'Yakınlaştır' })
+    const zoomOut = page.getByRole('button', { name: 'Uzaklaştır' })
+    const expectOff = async (button: typeof zoomIn, off: boolean) => {
+      await expect(button).toHaveAttribute('aria-disabled', String(off))
+      await expect(button).toHaveCSS('color', off ? 'rgb(132, 146, 188)' : 'rgb(255, 255, 255)')
+    }
+
+    await expectOff(zoomOut, true)
+    await zoomIn.click()
+    await zoomIn.click()
+    await expectOff(zoomIn, true)
+    await expectOff(zoomOut, false)
+    await zoomOut.click()
+    await zoomOut.click()
+    await expectOff(zoomOut, true)
+
+    // D has two steps of its own. − stays on at the bottom of them: it leads back to the overview.
+    await glide(page) // or the click lands on a moving map
+    await openSection(page, 'D')
+    await zoomIn.click()
+    await zoomIn.click()
+    await expectOff(zoomIn, true)
+    await zoomOut.click()
+    await zoomOut.click()
+    await expectOff(zoomOut, false)
+    await expectSection(page, 'D Blok')
+    await zoomOut.click()
+    await expectSection(page, null)
+    await expectOff(zoomOut, true)
+  })
+
   test('the header leads back to the event', async ({ page }) => {
     await openVenue(page)
     const header = page.locator('.site-header')
