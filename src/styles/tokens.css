@@ -13,7 +13,7 @@
   --size-confirmation-title: clamp(44px, 5.4cqw, 76px);
   --size-summary-title: 44px;
   --size-group-title: 42px;
-  --size-ticket-event: 33px;
+  --size-ticket-seats: 76px;
   --size-step-title: 34px;
   --size-total: 31px;
   --size-panel-title: 29px;
@@ -80,6 +80,8 @@
   --inset-width: 168px;
   --inset-height: 124px;
   --summary-width: 1240px;
+  /* The height of the summary without the seat view of its ticket. */
+  --summary-rest: 530px;
   --demo-ticket-width: 390px;
 
   /* Layers */
