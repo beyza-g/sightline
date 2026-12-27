@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useTemplateRef } from 'vue'
+import { computed, useTemplateRef } from 'vue'
 
 import { venue } from '@/copy'
 import { useFlowStore } from '@/stores/flow'
@@ -10,12 +10,14 @@ defineEmits<{ overview: [] }>()
 
 const flow = useFlowStore()
 const ui = useUiStore()
+/** The seat panel is open: only for a seat in the open section, as in VenueView. */
+const isOver = computed(() => !!flow.sectionId && flow.selection?.section.id === flow.sectionId)
 const root = useTemplateRef('root')
 defineExpose({ suggestButton: () => root.value?.querySelector<HTMLElement>('[aria-haspopup]') })
 </script>
 
 <template>
-  <div ref="root" class="actions" :class="{ over: flow.sectionId && flow.selection }">
+  <div ref="root" class="actions" :class="{ over: isOver }">
     <!-- On the overview "Tüm mekân" leads nowhere, so the bright button is "Bana öner". aria-disabled
          and not disabled: the button keeps the focus when it brings the overview back. A phone has
          no room for it there, and VenueView moves the focus. -->
@@ -84,9 +86,17 @@ defineExpose({ suggestButton: () => root.value?.querySelector<HTMLElement>('[ari
   .hint {
     flex: 0 0 100%;
     margin: 0;
+    padding: 0 var(--space-12);
+    border-radius: var(--radius-tag);
+    /* The zoomed map passes under it. */
+    background: var(--glass-soft);
     color: var(--map-key-text);
     font-size: 14px;
     text-align: center;
+  }
+  /* Beside the zoom buttons (ZoomControls.vue), as in the handoff. */
+  .over {
+    right: calc(var(--pad-venue) + 56px);
   }
   /* Spec §1: smaller over the open seat sheet. */
   .over .action {

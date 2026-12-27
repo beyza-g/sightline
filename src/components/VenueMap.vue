@@ -10,6 +10,7 @@ import { useFlowStore } from '@/stores/flow'
 import { useUiStore } from '@/stores/ui'
 import LoadingNote from './LoadingNote.vue'
 import SeatGrid, { type Spot } from './SeatGrid.vue'
+import ZoomControls from './ZoomControls.vue'
 
 /** Where Enter puts the group in the standing area: in the middle, 5 m from the stage. */
 const STANDING_START = [0, 5] as const
@@ -35,12 +36,13 @@ const standing = computed(() =>
 
 // The header, the actions and the key at the bottom, as in design/screens, and the seat panel: on
 // the right on desktop, at the bottom on mobile.
+const PHONE_OVERVIEW = 148
 const insets = computed<MapInsets>(() => {
   const side = ui.isMobile ? 6 : 0
   // Phones: the price of the section is above the actions, and the seat legend between them, which
   // the standing area does not have. On the overview the key, "Bana öner" and its hint.
   const open = !ui.isMobile ? 90 : flow.sectionId === 'P' ? 128 : 166
-  const bottom = flow.sectionId ? open : ui.isMobile ? 148 : 20
+  const bottom = flow.sectionId ? open : ui.isMobile ? PHONE_OVERVIEW : 20
   const { panel } = props
   if (panel && ui.isMobile) return { left: side, right: side, top: 64, bottom: panel.height + 40 }
   return { left: side, right: side + (panel?.width ?? 0), top: 64, bottom }
@@ -59,6 +61,16 @@ function placeSpot() {
   spot.value = { x, y, size: Math.max(24, metre * 0.6) }
 }
 
+const canZoom = shallowRef({ in: true, out: false })
+
+/** After each frame. A new object only when something changed, or every frame would render. */
+function onDrawn() {
+  placeSpot()
+  if (!map) return
+  const next = { in: map.canStep(1), out: map.canStep(-1) }
+  if (next.in !== canZoom.value.in || next.out !== canZoom.value.out) canZoom.value = next
+}
+
 function preview(seat: Seat | null) {
   focusedSeat = seat
   map?.previewSeat(seat)
@@ -70,6 +82,7 @@ const state = () => ({
   selection: flow.selection,
   groupSize: flow.size,
   insets: insets.value,
+  overviewInsets: ui.isMobile ? { left: 6, right: 6, top: 64, bottom: PHONE_OVERVIEW } : undefined,
 })
 
 onMounted(() => {
@@ -77,7 +90,7 @@ onMounted(() => {
     section: flow.openSection,
     pick: flow.pick,
     fail: flow.fail,
-    drawn: placeSpot,
+    drawn: onDrawn,
   })
   map.set({ ...state(), duration: 0 })
 })
@@ -122,6 +135,12 @@ defineExpose({ holdsFocus, focusPlace })
       :style="spot ? { transform: `translate(${spot.x - 22}px, ${spot.y - 22}px)` } : undefined"
       @click="flow.pick(standing)"
     ></button>
+    <ZoomControls
+      v-if="ui.isMobile"
+      :class="{ open: flow.sectionId, standing: flow.sectionId === 'P', seated: panel }"
+      :can-zoom="canZoom"
+      @step="map?.step($event)"
+    />
   </div>
 </template>
 
@@ -138,7 +157,20 @@ canvas {
   width: 100%;
   height: 100%;
 }
-.standing {
+/* Right above the legend of the overview, the price line of a section, or the seat panel. */
+.zoom {
+  --zoom-bottom: 152px;
+}
+.zoom.open {
+  --zoom-bottom: 170px;
+}
+.zoom.standing {
+  --zoom-bottom: 132px;
+}
+.zoom.seated {
+  --zoom-bottom: calc(var(--sheet-height, 0px) + 12px);
+}
+button.standing {
   position: absolute;
   top: 0;
   left: 0;
