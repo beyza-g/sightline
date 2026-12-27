@@ -1013,7 +1013,7 @@ for (const viewport of [DESKTOP, { width: 390, height: 844 }]) {
       await openH(page)
       await openCompare(page)
       await page.reload()
-      await expect(compare(page).locator('.column')).toHaveCount(3)
+      await expect(compare(page).locator('.column, [role=tab]')).toHaveCount(3)
       await page.goBack()
       await expect(compare(page)).toHaveCount(0)
       await expect(sheet(page)).toBeVisible()

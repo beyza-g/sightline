@@ -5,6 +5,7 @@ import { computed } from 'vue'
 import { useEngine } from '@/composables/useEngine'
 import { panel, placeTitle, summary as copy } from '@/copy'
 import type { Group } from '@/engine'
+import { useUiStore } from '@/stores/ui'
 import AppButton from './AppButton.vue'
 import HoursRow from './HoursRow.vue'
 import PlanInset from './PlanInset.vue'
@@ -15,6 +16,7 @@ import ViewChips from './ViewChips.vue'
 const props = defineProps<{ place: Group }>()
 defineEmits<{ complete: [] }>()
 
+const ui = useUiStore()
 const engine = useEngine()
 const view = computed(() => engine.describeView(props.place))
 const label = computed(() => engine.placeLabel(props.place))
@@ -30,7 +32,7 @@ const previewLabel = computed(() =>
   <article class="ticket">
     <div class="preview">
       <SeatViewCanvas :place="place" :label="previewLabel" />
-      <PlanInset class="inset" :place="place" />
+      <PlanInset v-if="!ui.isMobile" class="inset" :place="place" />
     </div>
     <div class="text">
       <h2 class="wide">{{ copy.event }}</h2>
@@ -38,11 +40,22 @@ const previewLabel = computed(() =>
       <h3>{{ placeTitle(place, label) }}</h3>
       <ViewChips :rating="view.rating" :chips="view.chips" />
       <HoursRow class="part" />
-      <PriceSplit class="part" :place="place" />
-      <AppButton class="complete" @click="$emit('complete')">{{ copy.complete }}</AppButton>
-      <p class="note">{{ copy.note }}</p>
+      <PriceSplit class="part" :place="place" :parts-only="ui.isMobile" />
+      <template v-if="!ui.isMobile">
+        <AppButton class="complete" @click="$emit('complete')">{{ copy.complete }}</AppButton>
+        <p class="note">{{ copy.note }}</p>
+      </template>
     </div>
   </article>
+  <!-- A phone: the total and the button stay on the screen. -->
+  <div v-if="ui.isMobile" class="bar">
+    <p class="total">
+      <span>{{ copy.total }}</span>
+      <strong>{{ engine.formatPrice(place.total) }}</strong>
+    </p>
+    <AppButton @click="$emit('complete')">{{ copy.complete }}</AppButton>
+    <p class="note">{{ copy.note }}</p>
+  </div>
 </template>
 
 <style scoped>
@@ -119,10 +132,43 @@ h3 {
     font-size: 14.5px;
   }
   .preview {
-    height: 170px;
+    /* 240 px of view, and the dashed line. */
+    height: 242px;
     min-height: 0;
     border-right: 0;
     border-bottom: 2px dashed var(--ticket-dash);
+  }
+  .bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-8) var(--space-12);
+    margin: auto calc(-1 * var(--space-16)) 0;
+    padding: var(--space-12) var(--space-20) calc(var(--space-12) + env(safe-area-inset-bottom));
+    background: var(--white);
+    box-shadow: var(--shadow-ticket);
+  }
+  .total {
+    display: flex;
+    flex-direction: column;
+  }
+  .total span {
+    color: var(--mute);
+    font-size: 13px;
+  }
+  .total strong {
+    font-size: 21px;
+    font-weight: 750;
+    line-height: 1.2;
+  }
+  .bar .note {
+    flex: 0 0 100%;
+    margin: 0;
+    font-size: 13px;
   }
 }
 </style>

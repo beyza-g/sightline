@@ -126,28 +126,4 @@ h3,
     background: var(--white);
   }
 }
-/* One column has nothing to line up with. In shared rows the preview would lose its height and
-   cover its own title, price and button. */
-@container app (max-width: 760px) {
-  .column {
-    display: flex;
-    flex-direction: column;
-  }
-  .column > * {
-    align-self: stretch;
-  }
-  /* Stuck to the bottom, it would cover the words of its own place. */
-  .button {
-    position: static;
-    box-shadow: none;
-  }
-  .preview {
-    flex: none;
-    aspect-ratio: 16 / 10;
-  }
-  .inset {
-    --inset-width: 104px;
-    --inset-height: 78px;
-  }
-}
 </style>
