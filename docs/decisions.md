@@ -176,7 +176,7 @@ The canvas cameras keep the engine's own tweens (ADR-5), with these curves and t
 - Intended difference: the ✕ of the seat panel (desktop only since session 6) removes the seat and leaves the section open, while Back, Esc and ← close a layer, here the section with its seat. The seat alone is no layer.
 - On a phone the ← of the header closes the open section too. On the overview, and on desktop at any time, it leads to the event page.
 
-**Decision: selectors on a phone.** (session 3) The top bar has ←, "Blok ▾ · Sıra ▾ · Koltuk ▾" and "2 kişi ▾" instead of the breadcrumb and the stepper. Desktop keeps those until session 10.
+**Decision: selectors on a phone.** (session 3) The top bar has ←, "Blok ▾ · Sıra ▾ · Koltuk ▾" and "2 kişi ▾" instead of the breadcrumb and the stepper. Desktop got the same selectors in session 10, with its stepper.
 
 - `options.ts` answers what can be chosen. It uses `groupAt`, and shares the row matching with `stepRow`, so Sıra ▾ and ↑ ↓ land on the same place.
 - Sıra and Koltuk only show for a selected seat, so choosing a block has to select one: the place nearest to the middle of the block. A seat that is already in the block stays. When the group does not fit in the block, it opens empty and the toast offers the nearest place elsewhere.
@@ -191,7 +191,7 @@ The canvas cameras keep the engine's own tweens (ADR-5), with these curves and t
 - The angle stays: the width is the limit, so a lower camera makes the venue shorter and not taller.
 - The labels never leave the screen and never cover each other. `NARROW_SHIFT` moves some of them along their block, and below 360 px they are smaller. A restricted price is "◐ 1.150".
 - The labels are gone when the standing area is open. It is only 1.8 times the overview on a phone, so they fade out sooner there.
-- The legends are one line. "Bana öner" is the only action on the overview, with the hint under it. "Tüm mekân" only shows in an open section and moves the focus to that section in the list, as ← does.
+- The legends are one line. "Bana öner" is the only action on the overview, with the hint under it. "Tüm mekân" only shows in an open section and moves the focus to "Blok ▾", as ← does.
 - An open section shows its price per person and its restricted price, or "Tükendi", until the seat panel shows the price of the selected place.
 - The hint of the standing area is under it, above the price line. The other toasts stay at the top.
 - The hit test of the mobile overview no longer compares with the oracle, whose camera is different. It has tests of its own.
@@ -242,6 +242,22 @@ The canvas cameras keep the engine's own tweens (ADR-5), with these curves and t
 - A tab is named "C · 9", "Sağ Yan" or "Ayakta"; two places of one side block also get their row.
 - The button is "Bununla kal" or "Bu yere geç", and "Bu yeri seç" when nothing is selected.
 - The summary view is 240 px high, without the plan inset. The total and "Demoyu tamamla" are a row that sticks to the bottom; the split above it has no total.
+
+**Decision: the desktop shell.** (session 10, backlog 6)
+
+- The venue and Compare have the header of the site, with "← Etkinlik", the event, date and venue. The breadcrumb is gone.
+- "Blok ▾ · Sıra ▾ · Koltuk ▾" are always there. Blok ▾ selects a place, as on a phone. Sıra is on in an open section, also without a seat, and then takes the middle of the row. Koltuk is on with a seat.
+- The list of sections for the keyboard (`SectionList.vue`) is gone on both layouts. Blok ▾ is the way in, and gets the focus when a section or panel closes. A sold-out section cannot be opened from it.
+- - and − are 1, 1.4 and 1.9 times the overview, or the open section's own view. They never pass 74 px per metre, so a section has room for one step or none. They come after the toast in the page, so that Tab reaches "Oraya yerleştir" first.
+- The legend is one line at the bottom left, with the open section's price and the two actions above it. The overview has the "Nereden izlemek istersin?" card instead of the actions.
+- From 761 to 1180 px there is no handoff screen: the legend is shorter, and the overview leaves 180 px at the bottom, so that the card covers no price.
+
+**Decision: the desktop panel.** (session 11, backlog 7)
+
+- The view takes what the text under it leaves: 835×566 px at 1440×900.
+- The category and rating are under the title, and the chips no longer hold the rating. "Devam et" is the only filled button; "Detaylar" and "Karşılaştır" are words.
+- "Kısıtlı görüş" has the bars and colour of `RatingChip` in the panel, the suggestions and Compare.
+- In Compare the button of the current place is faded.
 
 **Consequences.** Back returns to the event page only from the overview. Forward and a reload open the suggestions and Compare again; the places in them are calculated, not kept. While "Kaç kişisiniz?" is unanswered no layer is opened from the history. The cross-fade compares paths, so it does not run between layers.
 
