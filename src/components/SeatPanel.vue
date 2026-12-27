@@ -9,6 +9,7 @@ import { useSlideIn } from '@/composables/useSlideIn'
 import { panel as copy, placeTitle } from '@/copy'
 import { useFlowStore } from '@/stores/flow'
 import AppButton from './AppButton.vue'
+import PlaceFacts from './PlaceFacts.vue'
 import PlanInset from './PlanInset.vue'
 import SeatSteps from './SeatSteps.vue'
 import SeatViewCanvas from './SeatViewCanvas.vue'
@@ -81,25 +82,30 @@ onBeforeUnmount(() => {
     </div>
 
     <div class="text">
-      <h2 id="panel-title">{{ placeTitle(place, label) }}</h2>
-      <div class="facts">
-        <ViewChips :rating="view.rating" :chips="view.chips" :changed="flow.changed" />
+      <div class="head">
+        <div class="name">
+          <h2 id="panel-title">{{ placeTitle(place, label) }}</h2>
+          <PlaceFacts :place="place" :rating="view.rating" />
+        </div>
+        <div class="total">
+          <strong>{{ engine.formatPrice(place.total) }}</strong>
+          <span>{{ priceNote }}</span>
+        </div>
+      </div>
+      <ViewChips :chips="view.chips" :changed="flow.changed" />
+      <p v-if="flow.details" class="detail-text">{{ details }}</p>
+      <div class="buttons">
         <button
           type="button"
-          class="details"
+          class="secondary"
           :aria-expanded="flow.details"
           @click="flow.details = !flow.details"
         >
           {{ copy.details }}
         </button>
-        <p v-if="flow.details" class="detail-text">{{ details }}</p>
-      </div>
-      <div class="total">
-        <strong>{{ engine.formatPrice(place.total) }}</strong>
-        <span>{{ priceNote }}</span>
-      </div>
-      <div class="buttons">
-        <AppButton variant="outline" @click="flow.openCompare()">{{ copy.compare }}</AppButton>
+        <button type="button" class="secondary" @click="flow.openCompare()">
+          {{ copy.compare }}
+        </button>
         <AppButton class="proceed" @click="$emit('proceed')">{{ copy.proceed(place) }}</AppButton>
       </div>
     </div>
@@ -165,35 +171,28 @@ onBeforeUnmount(() => {
 }
 .text {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-12) var(--space-20);
+  flex: none;
+  flex-direction: column;
+  gap: var(--space-12);
+  /* 238 px at 1440×900: the view above gets the rest. */
+  min-height: 236px;
   padding: var(--pad-panel);
 }
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-8) var(--space-20);
+}
 h2 {
-  width: 100%;
-  margin: 0;
+  margin: 0 0 var(--space-4);
   font-size: var(--size-panel-title);
   font-weight: 750;
   line-height: 1.12;
   letter-spacing: -0.028em;
 }
-/* When the panel is too narrow for the chips and the total side by side, the total goes below. */
-.facts {
-  flex: 1 1 340px;
-}
-.details {
-  margin-top: var(--space-12);
-  padding: var(--space-4) 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: 600 var(--size-small) / var(--leading) var(--font);
-  text-decoration: underline;
-  text-underline-offset: 5px;
-  cursor: pointer;
-}
 .detail-text {
-  margin: var(--space-4) 0 0;
+  margin: 0;
   color: var(--mute);
   font-size: var(--size-small);
 }
@@ -201,7 +200,6 @@ h2 {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  align-self: end;
   margin-left: auto;
 }
 .total strong {
@@ -216,14 +214,27 @@ h2 {
 }
 .buttons {
   display: flex;
-  width: 100%;
-  gap: var(--space-12);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8) var(--space-24);
+  margin-top: auto;
 }
-/* Regular weight, as in design/screens. */
-.buttons .button {
-  font-weight: 400;
+.secondary {
+  min-height: var(--chip-height);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--blue);
+  font: 650 15px / var(--leading) var(--font);
+  cursor: pointer;
+}
+.secondary:hover,
+.secondary[aria-expanded='true'] {
+  text-decoration: underline 2px;
+  text-underline-offset: 6px;
 }
 .proceed {
-  flex: 1;
+  margin-left: auto;
+  min-width: min(260px, 100%);
 }
 </style>

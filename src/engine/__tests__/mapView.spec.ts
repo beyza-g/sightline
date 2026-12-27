@@ -545,6 +545,21 @@ describe('on a phone', () => {
     return { engine: port, map, drawn: fillText.mock.calls.map(([text]) => text) }
   }
 
+  // The map of the desktop, under the header, and the box of OverviewCard in it.
+  it.each([
+    [1440, 802, [1081, 598], 80],
+    [1280, 702, [921, 498], 80],
+    [1180, 802, [876, 532], 180],
+    [761, 802, [457, 532], 180],
+  ] as const)('%i×%i: the overview card covers no price', (width, height, [left, top], bottom) => {
+    const insets = { left: 0, right: 0, top: 64, bottom }
+    const { engine, map } = measured(width, height, { insets })
+    const { labels } = map['hits']!
+    expect(labels).toHaveLength(engine.geometry.sections.length + 1)
+    const covered = labels.filter((l) => l.x + l.width > left && l.y + l.height > top)
+    expect(covered.map((l) => l.id)).toEqual([])
+  })
+
   it.each(SIZES)('%i×%i: the labels stay on the screen and apart', (width, height) => {
     const { engine, map } = measured(width, height, { insets: OVERVIEW })
     const { labels } = map['hits']!
@@ -700,6 +715,30 @@ describe('zoom steps', () => {
     for (let i = 0; i < 5; i++) press(map, 1)
     expect(map.camera!.scale).toBeCloseTo(74)
     expect(map.canStep(1)).toBe(false)
+  })
+
+  it('are 1, 1.4 and 1.9 times the overview on desktop, or the open section', () => {
+    const zoom = { steps: [1, 1.4, 1.9], ofView: true }
+    const { map, handlers } = open({ zoom })
+    handlers.section.mockImplementation((sectionId) => map.set({ sectionId }))
+    const seen = () => {
+      const base = map.camera!.scale
+      const scales = [1]
+      while (map.canStep(1)) {
+        press(map, 1)
+        scales.push(Number((map.camera!.scale / base).toFixed(2)))
+      }
+      while (map.camera!.scale > base * 1.01) press(map, -1)
+      return scales
+    }
+    expect(seen()).toEqual([1, 1.4, 1.9])
+    map.set({ sectionId: 'D', duration: 0 })
+    tick()
+    // A section is shown close already, so the steps end at 74 px per metre.
+    expect(seen()).toEqual([1, Number((74 / map.camera!.scale).toFixed(2))])
+    press(map, -1)
+    expect(handlers.section.mock.calls).toEqual([[null]])
+    expect(rounded(map.camera!)).toEqual(rounded(map.overview()))
   })
 
   it('let the overview be dragged above 1×, but not off the screen', () => {

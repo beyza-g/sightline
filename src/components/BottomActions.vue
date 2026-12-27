@@ -18,20 +18,18 @@ defineExpose({ suggestButton: () => root.value?.querySelector<HTMLElement>('[ari
 
 <template>
   <div ref="root" class="actions" :class="{ over: isOver }">
-    <!-- On the overview "Tüm mekân" leads nowhere, so the bright button is "Bana öner". aria-disabled
-         and not disabled: the button keeps the focus when it brings the overview back. A phone has
-         no room for it there, and VenueView moves the focus. -->
+    <!-- On the overview "Tüm mekân" leads nowhere: a phone has only "Bana öner" there, and desktop
+         has OverviewCard. VenueView moves the focus when the button goes. -->
     <AppButton
-      v-if="flow.sectionId || !ui.isMobile"
-      :variant="flow.sectionId ? 'white' : 'glass'"
+      v-if="flow.sectionId"
+      :variant="ui.isMobile ? 'white' : 'glass'"
       class="action"
-      :aria-disabled="!flow.sectionId"
       @click="$emit('overview')"
     >
       {{ venue.overview }}
     </AppButton>
     <AppButton
-      :variant="flow.sectionId ? 'glass' : ui.isMobile ? 'primary' : 'white'"
+      :variant="flow.sectionId ? 'glass' : 'primary'"
       class="action"
       aria-haspopup="dialog"
       :aria-expanded="flow.suggestions"
@@ -45,27 +43,21 @@ defineExpose({ suggestButton: () => root.value?.querySelector<HTMLElement>('[ari
 
 <style scoped>
 .actions {
-  position: absolute;
-  bottom: 24px;
-  left: var(--pad-venue);
-  z-index: var(--z-header);
   display: flex;
   gap: var(--space-12);
+  pointer-events: auto;
 }
 .actions .action {
-  min-height: var(--button-height);
-  padding: 0 26px;
-  border-radius: var(--radius-button);
-  font-weight: 400;
-}
-.actions .action[aria-disabled='true'] {
-  background: var(--glass);
-  color: var(--step-off-text);
-  cursor: default;
+  padding: 0 var(--space-16);
+  font-size: 15px;
+  font-weight: 600;
 }
 @container app (max-width: 760px) {
   .actions {
+    position: absolute;
+    left: var(--pad-venue);
     right: var(--pad-venue);
+    z-index: var(--z-header);
     bottom: calc(16px + env(safe-area-inset-bottom));
     /* Above the seat sheet, when it is open, and moving with it. */
     transform: translateY(calc(-1 * var(--sheet-height, 0px)));
@@ -73,7 +65,11 @@ defineExpose({ suggestButton: () => root.value?.querySelector<HTMLElement>('[ari
   }
   .actions .action {
     flex: 1;
+    min-height: var(--button-height);
     padding: 0;
+    border-radius: var(--radius-button);
+    font-size: var(--size-button);
+    font-weight: 400;
   }
   .actions .primary {
     font-weight: 650;

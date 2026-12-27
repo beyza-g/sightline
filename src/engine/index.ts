@@ -3,7 +3,7 @@ import { createImages } from './images'
 import { createMapView } from './MapView'
 import { formatPrice, prefersReducedMotion } from './math'
 import { createMoves, stepRow, stepSideways } from './moves'
-import { createOptions, placeInRow, rowGroups, rowsWithRoom } from './options'
+import { createOptions, middleOfRow, placeInRow, rowGroups, rowsWithRoom } from './options'
 import { createMapRenderer } from './render/map'
 import { createPlanRenderer } from './render/plan'
 import { createStageArt } from './render/stageArt'
@@ -15,7 +15,15 @@ import type { VenueGeometry } from './types'
 import { createVenue, restrictedFrom } from './venue'
 
 export type { ImageUrls } from './images'
-export type { MapCamera, MapHandlers, MapInsets, MapPoint, MapState, MapView } from './MapView'
+export type {
+  MapCamera,
+  MapHandlers,
+  MapInsets,
+  MapPoint,
+  MapState,
+  ZoomSteps,
+  MapView,
+} from './MapView'
 export type { RowOption, SectionOption } from './options'
 export type { PlanPlace } from './render/plan'
 export type { SeatView, SeatViewOptions, ViewPlace, ViewPoint } from './SeatView'
@@ -55,6 +63,7 @@ export function createVenueEngine(source: VenueGeometry) {
     rowGroups,
     rowsWithRoom,
     placeInRow,
+    middleOfRow,
     ...options,
     scene,
     // drawing

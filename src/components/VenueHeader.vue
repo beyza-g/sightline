@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useTemplateRef } from 'vue'
+
 import { venue } from '@/copy'
 import type { Group, SeatGroup } from '@/engine'
 import { useUiStore } from '@/stores/ui'
@@ -15,59 +17,49 @@ defineProps<{
   size: number
 }>()
 defineEmits<{
-  overview: []
   back: []
   size: [size: number]
-  /** From the selectors, on a phone. */
+  /** From the selectors. */
   section: [id: string]
   pick: [group: SeatGroup]
 }>()
 
 const ui = useUiStore()
+const root = useTemplateRef('root')
+/** Blok ▾: where the focus goes when its place is gone, and the way in for the keyboard. */
+defineExpose({
+  sectionButton: () => root.value?.querySelector<HTMLElement>('.selectors button'),
+})
 </script>
 
 <template>
-  <header class="header" :class="{ seated: place && !place.pit }">
-    <!-- On a phone ← goes back one layer first, as the Back button does (ADR-19). -->
-    <button
-      v-if="ui.isMobile && section"
-      type="button"
-      class="back"
-      :aria-label="venue.overview"
-      @click="$emit('back')"
-    >
-      ←
-    </button>
-    <RouterLink v-else to="/" class="back" :aria-label="venue.back">
-      ←<span class="event">&nbsp;NOVA ECHO</span>
-    </RouterLink>
+  <header ref="root" class="header" :class="{ seated: place && !place.pit }">
+    <!-- On a phone ← goes back one layer first, as the Back button does (ADR-19). Desktop has
+         SiteHeader above this. -->
     <template v-if="ui.isMobile">
-      <SeatSelectors
-        class="plate selectors"
-        :section-id="sectionId"
-        :place="place"
-        :size="size"
-        @section="$emit('section', $event)"
-        @pick="$emit('pick', $event)"
-      />
-      <PeopleMenu class="plate" :size="size" @change="$emit('size', $event)" />
+      <button
+        v-if="section"
+        type="button"
+        class="back"
+        :aria-label="venue.overview"
+        @click="$emit('back')"
+      >
+        ←
+      </button>
+      <RouterLink v-else to="/" class="back" :aria-label="venue.back">
+        ←<span class="event">&nbsp;{{ venue.event }}</span>
+      </RouterLink>
     </template>
-    <template v-else>
-      <nav class="crumbs" :aria-label="venue.breadcrumb">
-        <button
-          type="button"
-          :aria-current="section ? undefined : 'true'"
-          @click="$emit('overview')"
-        >
-          {{ venue.title }}
-        </button>
-        <template v-if="section">
-          <span aria-hidden="true">›</span>
-          <span class="section" aria-current="true">{{ section }}</span>
-        </template>
-      </nav>
-      <GroupSizeStepper :size="size" @change="$emit('size', $event)" />
-    </template>
+    <SeatSelectors
+      class="plate selectors"
+      :section-id="sectionId"
+      :place="place"
+      :size="size"
+      @section="$emit('section', $event)"
+      @pick="$emit('pick', $event)"
+    />
+    <PeopleMenu v-if="ui.isMobile" class="plate" :size="size" @change="$emit('size', $event)" />
+    <GroupSizeStepper v-else :size="size" @change="$emit('size', $event)" />
   </header>
 </template>
 
@@ -81,7 +73,7 @@ const ui = useUiStore()
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 22px;
+  gap: var(--space-8);
   padding: 12px var(--pad-venue) 20px;
   background: linear-gradient(rgb(var(--night-rgb) / 0.85), rgb(var(--night-rgb) / 0));
   pointer-events: none;
@@ -110,33 +102,16 @@ const ui = useUiStore()
 .back:hover {
   background: var(--glass-hover);
 }
-.crumbs {
-  display: flex;
-  align-items: center;
-  gap: var(--space-8);
-  min-width: 0;
-  padding: 0 var(--space-12);
-  border-radius: var(--radius-chip);
-  /* As its neighbours: seats and map labels pass under it. */
+.selectors {
+  padding: var(--space-4);
+  border-radius: var(--radius-button);
+  /* Seats and map labels pass under it. */
   background: var(--glass);
-  font-size: 17px;
-  font-weight: 600;
-  white-space: nowrap;
+  box-shadow: inset 0 0 0 1px var(--glass-line);
 }
-.crumbs button {
-  min-height: var(--chip-height);
-  padding: 0 var(--space-4);
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-decoration: underline 2px;
-  text-underline-offset: 6px;
-  cursor: pointer;
-}
-.section {
-  overflow: hidden;
-  text-overflow: ellipsis;
+.selectors :deep(.trigger) {
+  min-width: 92px;
+  font-size: var(--size-base);
 }
 /* The top bar of the handoff: one line, and the selectors take the room that is left. */
 @container app (max-width: 760px) {
@@ -168,6 +143,16 @@ const ui = useUiStore()
   }
   .selectors {
     flex: 1;
+    padding: 0;
+  }
+  .selectors :deep(.trigger) {
+    min-width: 0;
+    font-size: 14px;
+  }
+}
+@container app (min-width: 761px) and (max-width: 1180px) {
+  .selectors :deep(.trigger) {
+    min-width: 0;
   }
 }
 /* Three selectors and the people just fit at 320 px. */

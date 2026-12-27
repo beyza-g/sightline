@@ -2,7 +2,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 
-import { menu, openVenue, proceedButton, showDetails } from './helpers'
+import { choose, menu, openVenue, PHONE_B, proceedButton, SECTIONS, showDetails } from './helpers'
 
 const SIZES = { desktop: { width: 1440, height: 900 }, mobile: { width: 390, height: 844 } }
 
@@ -32,6 +32,7 @@ test('an open list of the top bar on a phone', async ({ page }) => {
 for (const [name, viewport] of Object.entries(SIZES)) {
   test.describe(name, () => {
     test.use({ viewport })
+    const b = viewport.width < 760 ? PHONE_B[390] : SECTIONS.B
 
     for (const motion of ['no-preference', 'reduce'] as const) {
       test(`event page, motion: ${motion}`, async ({ page }) => {
@@ -60,12 +61,12 @@ for (const [name, viewport] of Object.entries(SIZES)) {
       await settle(page)
       await check(page, 'overview')
 
-      const list = page.getByRole('navigation', { name: 'Bölümler' })
-      await list.getByRole('button', { name: /^B Blok/ }).press('Enter')
+      await page.mouse.click(b.x, b.y)
+      await expect(page.getByTestId('toast')).toContainText('tükendi')
       await settle(page)
       await check(page, 'sold-out section with a toast')
 
-      await list.getByRole('button', { name: /^D Blok/ }).press('Enter')
+      await choose(page, 'Blok', 'D Blok')
       await settle(page)
       await check(page, 'open section')
 

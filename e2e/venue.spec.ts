@@ -4,13 +4,16 @@ import { expect, test, type Page } from '@playwright/test'
 import {
   choose,
   DESKTOP,
+  enterSection,
   expectSection,
+  focusSeats,
   glide,
   handle,
   menu,
   openSection,
   openVenue,
   panel,
+  PHONE_B,
   pickSeat,
   proceedButton,
   SEAT_D7_4,
@@ -27,19 +30,84 @@ const tab = (page: Page) =>
     page.context().browser()!.browserType().name() === 'webkit' ? 'Alt+Tab' : 'Tab',
   )
 const focused = (page: Page) => page.locator(':focus')
+/** Blok ▾ by the keyboard: open, type the start of a name, Enter. */
+async function chooseByKeyboard(page: Page, name: string) {
+  await menu(page, 'Blok').focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('option').first()).toBeAttached()
+  await page.keyboard.type(name)
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('listbox')).toHaveCount(0)
+}
+/** The open D Blok without a seat, with the focus on its seats. */
+async function seatsOfD(page: Page) {
+  await enterSection(page, 'D')
+  await focusSeats(page)
+  await expect(focused(page)).toHaveRole('gridcell')
+}
 
 test.describe('desktop', () => {
   test.use({ viewport: DESKTOP })
 
-  test('"Tüm mekân" is off on the overview, and on in a section', async ({ page }) => {
+  test('the overview has the card, and a section has "Tüm mekân"', async ({ page }) => {
     await openVenue(page)
     const overview = page.getByRole('button', { name: 'Tüm mekân' })
-    await expect(overview).toHaveAttribute('aria-disabled', 'true')
+    const card = page.getByRole('heading', { name: 'Nereden izlemek istersin?' })
+    await expect(card).toBeVisible()
+    await expect(overview).toHaveCount(0)
+    await expect(menu(page, 'Sıra')).toHaveAttribute('aria-disabled', 'true')
+    await expect(menu(page, 'Koltuk')).toHaveAttribute('aria-disabled', 'true')
     await openSection(page, 'D')
-    await expect(overview).toHaveAttribute('aria-disabled', 'false')
-    await overview.click()
+    await expect(card).toHaveCount(0)
+    await expect(menu(page, 'Sıra')).not.toHaveAttribute('aria-disabled')
+    await expect(page.locator('p.price')).toContainText('Kişi başı 2.450 ₺')
+    await overview.focus()
+    await page.keyboard.press('Enter')
     await expectSection(page, null)
-    await expect(overview).toHaveAttribute('aria-disabled', 'true')
+    await expect(menu(page, 'Blok')).toBeFocused()
+  })
+
+  test('a zoom button with no step left is off, to the eye and to assistive tech', async ({
+    page,
+  }) => {
+    await openVenue(page)
+    const zoomIn = page.getByRole('button', { name: 'Yakınlaştır' })
+    const zoomOut = page.getByRole('button', { name: 'Uzaklaştır' })
+    const expectOff = async (button: typeof zoomIn, off: boolean) => {
+      await expect(button).toHaveAttribute('aria-disabled', String(off))
+      await expect(button).toHaveCSS('color', off ? 'rgb(132, 146, 188)' : 'rgb(255, 255, 255)')
+    }
+
+    await expectOff(zoomOut, true)
+    await zoomIn.click()
+    await zoomIn.click()
+    await expectOff(zoomIn, true)
+    await expectOff(zoomOut, false)
+    await zoomOut.click()
+    await zoomOut.click()
+    await expectOff(zoomOut, true)
+
+    // D has two steps of its own. − stays on at the bottom of them: it leads back to the overview.
+    await glide(page) // or the click lands on a moving map
+    await openSection(page, 'D')
+    await zoomIn.click()
+    await zoomIn.click()
+    await expectOff(zoomIn, true)
+    await zoomOut.click()
+    await zoomOut.click()
+    await expectOff(zoomOut, false)
+    await expectSection(page, 'D Blok')
+    await zoomOut.click()
+    await expectSection(page, null)
+    await expectOff(zoomOut, true)
+  })
+
+  test('the header leads back to the event', async ({ page }) => {
+    await openVenue(page)
+    const header = page.locator('.site-header')
+    await expect(header).toContainText('12 Haziran 2027, Cumartesi · Yamaç Açıkhava')
+    await header.getByRole('link', { name: 'Etkinlik NOVA ECHO' }).click()
+    await expect(page).toHaveURL('/')
   })
 
   test('three people on D7-4', async ({ page }) => {
@@ -108,22 +176,36 @@ test.describe('desktop', () => {
     await tab(page)
     await page.keyboard.press('Enter')
 
-    const list = page.getByRole('navigation', { name: 'Bölümler' })
-    await expect(list.getByRole('button', { name: /^A Blok/ })).toBeFocused()
-    for (let i = 0; i < 3; i++) await tab(page)
-    await expect(focused(page)).toHaveText("D Blok, 2.450 ₺, Kısıtlı 1.950 ₺'den")
-    await page.keyboard.press('Enter')
+    await expect(menu(page, 'Blok')).toBeFocused()
+    await chooseByKeyboard(page, 'D')
+    await expect(title(page)).toContainText('D Blok, sıra ')
+    await expect(menu(page, 'Blok')).toBeFocused()
+    for (const [name, option] of [
+      ['Sıra', '7'],
+      ['Koltuk', '3'],
+    ] as const) {
+      await tab(page)
+      await expect(menu(page, name)).toBeFocused()
+      await page.keyboard.press('Enter')
+      await page.keyboard.type(option)
+      await page.keyboard.press('Enter')
+    }
+    await expect(title(page)).toHaveText('D Blok, sıra 7, koltuk 3–5')
 
-    await expect(page.getByRole('grid', { name: 'D Blok koltukları' })).toBeAttached()
-    await expect(focused(page)).toHaveRole('gridcell')
-    await glide(page)
+    // Outside the grid the arrow keys move the group.
+    await page.keyboard.press('ArrowRight')
+    await expect(place(page)).toContainText('D Blok, sıra 7, koltuk 4–6')
+  })
+
+  test('the seats of an open section by keyboard, with the ring on the seat', async ({ page }) => {
+    await openVenue(page)
+    await seatsOfD(page)
     await page.keyboard.press('Home')
     const row = Number(/Sıra (\d+)/.exec((await focused(page).getAttribute('aria-label'))!)![1])
     for (let i = row; i < 7; i++) await page.keyboard.press('ArrowDown')
     for (let i = 1; i < 4; i++) await page.keyboard.press('ArrowRight')
     await expect(focused(page)).toHaveAccessibleName('Sıra 7, koltuk 4, Boş, 2.450 ₺')
 
-    // The ring is on the seat.
     await expect(focused(page)).toHaveCSS('outline-style', 'solid')
     await expect(focused(page)).toHaveCSS('outline-width', '3px')
     const ring = (await focused(page).boundingBox())!
@@ -132,29 +214,22 @@ test.describe('desktop', () => {
 
     await page.keyboard.press('Enter')
     await expect(place(page)).toContainText('Seçili yer: D Blok, sıra 7, koltuk 3–5')
-    await expect(page.getByRole('region', { name: 'Seçili yer' })).toBeFocused()
-
-    // Outside the grid the arrow keys move the group.
-    await page.keyboard.press('ArrowRight')
-    await expect(place(page)).toContainText('D Blok, sıra 7, koltuk 4–6')
+    await expect(panel(page)).toBeFocused()
   })
 
-  test('Esc gives the focus back to the section in the list', async ({ page }) => {
+  test('Esc gives the focus back to Blok ▾', async ({ page }) => {
     await openVenue(page)
-    const button = page.getByRole('button', { name: /^F Blok/ })
-    await button.focus()
-    await page.keyboard.press('Enter')
-    await expect(focused(page)).toHaveRole('gridcell')
+    await chooseByKeyboard(page, 'F')
+    await expectSection(page, 'F Blok')
+    await focusSeats(page)
     await page.keyboard.press('Escape')
-    await expect(button).toBeFocused()
+    await expect(menu(page, 'Blok')).toBeFocused()
     await expectSection(page, null)
   })
 
   test('a sold seat offers the nearest place, by keyboard', async ({ page }) => {
     await openVenue(page)
-    await page.getByRole('button', { name: /^D Blok/ }).focus()
-    await page.keyboard.press('Enter')
-    await expect(focused(page)).toHaveRole('gridcell')
+    await seatsOfD(page)
     await page.keyboard.press('Home')
     for (let i = 0; i < 10; i++) await page.keyboard.press('ArrowUp')
     await expect(focused(page)).toHaveAccessibleName('Sıra 1, koltuk 1, Dolu')
@@ -169,10 +244,9 @@ test.describe('desktop', () => {
 
   test('the standing area by keyboard', async ({ page }) => {
     await openVenue(page)
-    await page.getByRole('button', { name: /^Ayakta alan/ }).focus()
-    await page.keyboard.press('Enter')
+    await chooseByKeyboard(page, 'Ayakta')
     await expect(toast(page)).toContainText('Ayakta alanda duracağın noktaya tıkla')
-    await expect(focused(page)).toHaveAccessibleName('Ayakta alan, 3 kişi, 4.950 ₺')
+    await page.getByRole('button', { name: 'Ayakta alan, 3 kişi, 4.950 ₺' }).focus()
     await page.keyboard.press('Enter')
     await expect(place(page)).toContainText('Ayakta alan, 3 kişi')
   })
@@ -190,11 +264,7 @@ for (const width of [390, 320]) {
           const { scrollWidth, scrollHeight, clientWidth, clientHeight } = document.documentElement
           const wide = [...document.querySelectorAll('.venue *')].filter((element) => {
             const box = element.getBoundingClientRect()
-            return (
-              !element.closest('.sections') &&
-              box.width > 1 &&
-              (box.left < 0 || box.right > clientWidth + 0.5)
-            )
+            return box.width > 1 && (box.left < 0 || box.right > clientWidth + 0.5)
           })
           return [scrollWidth - clientWidth, scrollHeight - clientHeight, wide.length]
         })
@@ -216,8 +286,7 @@ for (const width of [390, 320]) {
       expect((await key.boundingBox())!.height).toBeLessThan(40) // one line
 
       // The widest breadcrumb, with a toast.
-      await page.getByRole('button', { name: /^Ayakta alan/ }).focus()
-      await page.keyboard.press('Enter')
+      await choose(page, 'Blok', 'Ayakta alan')
       await expect(toast(page)).toContainText('dokun')
       expect(await noOverflow()).toEqual([0, 0, 0])
     })
@@ -360,6 +429,55 @@ test.describe('panel, suggestions, compare', () => {
     }
   })
 
+  test('the view is large, and every button stays on screen', async ({ page }) => {
+    await openVenue(page)
+    await openSection(page, 'D')
+    await pickSeat(page)
+    await glide(page)
+    const view = (await panel(page).locator('.preview').boundingBox())!
+    expect(Math.abs(view.width - 835)).toBeLessThanOrEqual(2)
+    expect(Math.abs(view.height - 566)).toBeLessThanOrEqual(4)
+
+    await panel(page).getByRole('button', { name: 'Detaylar' }).click()
+    await expect(proceedButton(page)).toBeInViewport({ ratio: 1 })
+    await page.setViewportSize({ width: 1440, height: 700 })
+    // The seats of the grid are on the map, which may be panned.
+    const buttons = page.locator('.venue button:visible:not([role=gridcell])')
+    for (const button of await buttons.all()) await expect(button).toBeInViewport({ ratio: 1 })
+  })
+
+  for (const width of [1440, 1180, 761]) {
+    test(`the controls of the map do not cover each other, ${width} px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 })
+      await openVenue(page)
+      const overlaps = () =>
+        page.evaluate(() => {
+          const all = '.header > *, .zoom, .actions, .key, .legend, .price, .card, .panel'
+          const boxes = [...document.querySelectorAll('.venue')]
+            .flatMap((venue) => [...venue.querySelectorAll(all)])
+            .filter((element) => !element.closest('.panel') || element.matches('.panel'))
+            .map((element) => [element.className, element.getBoundingClientRect()] as const)
+          return boxes.flatMap(([name, a], i) =>
+            boxes
+              .slice(i + 1)
+              .filter(
+                ([, b]) =>
+                  a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom,
+              )
+              .map(([other]) => `${name} / ${other}`),
+          )
+        })
+      expect(await overlaps()).toEqual([])
+      await enterSection(page, 'D')
+      expect(await overlaps()).toEqual([])
+      await choose(page, 'Sıra', 'Sıra 7')
+      await expect(panel(page)).toBeVisible()
+      await glide(page)
+      expect(await overlaps()).toEqual([])
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+    })
+  }
+
   test('Esc closes one layer at a time and gives the focus back', async ({ page }) => {
     await openVenue(page)
     const suggest = page.getByRole('button', { name: 'Bana öner' })
@@ -383,9 +501,7 @@ test.describe('panel, suggestions, compare', () => {
 
   test('stepping with the keyboard only', async ({ page }) => {
     await openVenue(page)
-    await page.getByRole('button', { name: /^D Blok/ }).focus()
-    await page.keyboard.press('Enter')
-    await expect(focused(page)).toHaveRole('gridcell')
+    await seatsOfD(page)
     await page.keyboard.press('Home')
     const row = Number(/Sıra (\d+)/.exec((await focused(page).getAttribute('aria-label'))!)![1])
     for (let i = row; i < 7; i++) await page.keyboard.press('ArrowDown')
@@ -429,7 +545,7 @@ test.describe('panel, suggestions, compare', () => {
     await page.keyboard.press('Shift+Tab')
     await page.keyboard.press('Escape')
     await expect(panel(page)).toHaveCount(0)
-    await expect(page.getByRole('button', { name: /^D Blok/ })).toBeFocused()
+    await expect(menu(page, 'Blok')).toBeFocused()
   })
 
   test('a changed chip flashes and is announced; ✕ clears the selection', async ({ page }) => {
@@ -460,7 +576,7 @@ for (const width of [390, 320]) {
       await openVenue(page)
       const legend = page.locator('.legend')
       await expect(legend).toHaveCount(0)
-      await page.getByRole('button', { name: /^D Blok/ }).press('Enter')
+      await enterSection(page, 'D')
       await expect(legend.getByText('Kısıtlı')).toBeVisible()
       await expect(legend.getByText('Tekerlekli sandalye')).toBeVisible()
       const box = (await legend.boundingBox())!
@@ -591,14 +707,13 @@ for (const viewport of [
   test.describe(`prices in an open section, ${viewport.width} px`, () => {
     test.use({ viewport, hasTouch: true })
     const price = (page: Page) => page.locator('p.price')
-    const open = (page: Page, name: RegExp) => page.getByRole('button', { name }).press('Enter')
 
     test('the section shows its price and its restricted price until a seat does', async ({
       page,
     }) => {
       await openVenue(page)
       await expect(price(page)).toHaveCount(0)
-      await open(page, /^D Blok/)
+      await enterSection(page, 'D')
       await expect(price(page).locator('span')).toHaveText([
         'Kişi başı 2.450 ₺',
         "Kısıtlı 1.950 ₺'den",
@@ -615,13 +730,15 @@ for (const viewport of [
 
     test('a sold-out section says so', async ({ page }) => {
       await openVenue(page)
-      await open(page, /^B Blok/)
+      await glide(page)
+      const b = PHONE_B[viewport.width as keyof typeof PHONE_B]
+      await page.touchscreen.tap(b.x, b.y)
       await expect(price(page)).toHaveText('Tükendi')
     })
 
     test('the hint of the standing area is under it, above the price', async ({ page }) => {
       await openVenue(page)
-      await open(page, /^Ayakta alan/)
+      await choose(page, 'Blok', 'Ayakta alan')
       await expect(price(page)).toHaveText('Kişi başı 1.650 ₺')
       await expect(toast(page)).toContainText('dokun')
       const hint = (await toast(page).locator('.toast').boundingBox())!
@@ -632,12 +749,12 @@ for (const viewport of [
 
     test('"Tüm mekân" brings the overview back and keeps the focus', async ({ page }) => {
       await openVenue(page)
-      await open(page, /^D Blok/)
+      await enterSection(page, 'D')
       const overview = page.locator('.actions').getByRole('button', { name: 'Tüm mekân' })
       await overview.focus()
       await page.keyboard.press('Enter')
       await expectSection(page, null)
-      await expect(focused(page)).toHaveAccessibleName(/^D Blok/)
+      await expect(menu(page, 'Blok')).toBeFocused()
     })
   })
 }
@@ -678,8 +795,7 @@ for (const viewport of [
 
     test('− at the lowest step closes the section', async ({ page }) => {
       await openVenue(page)
-      await page.getByRole('button', { name: /^D Blok/ }).press('Enter')
-      await glide(page)
+      await enterSection(page, 'D')
       await zoomOut(page).tap()
       await expectSection(page, 'D Blok')
       await zoomOut(page).tap()
@@ -706,10 +822,11 @@ for (const viewport of [
             .map((element) => element.className)
         })
       expect(await covered()).toEqual([])
-      await page.getByRole('button', { name: /^Ayakta alan/ }).press('Enter')
+      await choose(page, 'Blok', 'Ayakta alan')
       await expect(toast(page)).toContainText('dokun')
       expect(await covered()).toEqual([])
-      await page.getByRole('button', { name: /^D Blok/ }).press('Enter')
+      await page.locator('.actions').getByRole('button', { name: 'Tüm mekân' }).click()
+      await enterSection(page, 'D')
       await expect(page.locator('.legend')).toBeVisible()
       expect(await covered()).toEqual([])
       await choose(page, 'Blok', 'G Blok')
@@ -720,8 +837,7 @@ for (const viewport of [
 
     test('a tap on a sold seat or between two rows selects a place', async ({ page }) => {
       await openVenue(page, 2)
-      await page.getByRole('button', { name: /^D Blok/ }).press('Enter')
-      await expect(focused(page)).toHaveRole('gridcell')
+      await seatsOfD(page)
       // The focused cell lies on its seat, so its box says where the seat is.
       const isSold = async () =>
         (await focused(page).getAttribute('aria-label'))!.endsWith(', Dolu')
@@ -747,8 +863,7 @@ for (const viewport of [
       // The same camera again, without a seat. Esc would keep the seat, and with it the sheet.
       await page.evaluate(() => sessionStorage.clear())
       await openVenue(page, 2)
-      await page.getByRole('button', { name: /^D Blok/ }).press('Enter')
-      await glide(page)
+      await enterSection(page, 'D')
       await page.touchscreen.tap((sold[0] + behind[0]) / 2, (sold[1] + behind[1]) / 2)
       await expect(title(page)).toHaveText(/^D Blok, sıra \d+, koltuk \d+–\d+$/)
       expect(await pageScale(page)).toBe(1)
@@ -873,12 +988,8 @@ for (const viewport of [
 
       // The standing area: the names of the steps have no metres.
       await page.keyboard.press('Escape')
-      await page
-        .getByRole('navigation', { name: 'Bölümler' })
-        .getByRole('button', { name: /^Ayakta/ })
-        .press('Enter')
-      await expect(focused(page)).toHaveAccessibleName(/^Ayakta alan/)
-      await page.keyboard.press('Enter')
+      await choose(page, 'Blok', 'Ayakta alan')
+      await page.getByRole('button', { name: /^Ayakta alan, 1 kişi/ }).press('Enter')
       await expect(panel(page).getByRole('button', { name: 'Arkaya', exact: true })).toBeInViewport(
         { ratio: 1 },
       )
@@ -946,7 +1057,6 @@ for (const viewport of [DESKTOP, { width: 390, height: 844 }]) {
     test.use({ viewport, hasTouch: viewport.width < 760 })
 
     const suggest = (page: Page) => page.getByRole('button', { name: 'Bana öner' })
-    const section = (page: Page) => page.getByRole('button', { name: /^H Blok/ })
     const position = (page: Page) => page.evaluate(() => window.history.state.position as number)
 
     /** The ways to close a layer. On a phone the ← of the header is one more. */
@@ -1058,19 +1168,17 @@ for (const viewport of [DESKTOP, { width: 390, height: 844 }]) {
         await expect.poll(() => position(page)).toBe(open)
       }
 
-      // The section, opened from the list.
+      // The section, opened with Blok ▾.
       await page.goBack()
       await expectSection(page, null)
       for (const close of Object.values(ways(page))) {
-        await section(page).focus()
-        await page.keyboard.press('Enter')
-        await expect(focused(page)).toHaveRole('gridcell')
+        await choose(page, 'Blok', 'H Blok')
         await expect.poll(() => position(page)).toBe(open)
         await panel(page).focus()
         await close()
         await expectSection(page, null)
         await expect(panel(page)).toHaveCount(0)
-        await expect(section(page)).toBeFocused()
+        await expect(menu(page, 'Blok')).toBeFocused()
         await expect.poll(() => position(page)).toBe(open - 1)
       }
     })
@@ -1198,7 +1306,7 @@ for (const width of [390, 320]) {
       await openVenue(page)
       await choose(page, 'Blok', 'D Blok')
       await expect(panel(page)).toBeVisible()
-      await page.getByRole('button', { name: /^C Blok/ }).press('Enter')
+      await enterSection(page, 'C')
       await expectSection(page, 'C Blok')
       await expect(panel(page)).toHaveCount(0)
       await expect(menu(page, 'Sıra')).toHaveCount(0)

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// + and − over the map of a phone: the zoom without a pinch.
+// + and − over the map: the zoom without a pinch or a wheel.
 import { venue } from '@/copy'
 
 defineProps<{ canZoom: { in: boolean; out: boolean } }>()
@@ -73,11 +73,11 @@ svg {
 }
 /* On the overview of a short phone, a column would cover the price of J. */
 @media (max-height: 700px) {
-  .zoom:not(.open) {
+  .zoom:not(.open, .desktop) {
     display: flex;
     width: auto;
   }
-  .zoom:not(.open) button + button::before {
+  .zoom:not(.open, .desktop) button + button::before {
     inset: 10px auto 10px 50%;
     width: 1px;
     height: auto;
