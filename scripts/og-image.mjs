@@ -18,10 +18,9 @@ try {
   await page.getByRole('button', { name: '2 kişi', exact: true }).click()
   await page.waitForLoadState('networkidle')
 
-  // By keyboard, so that no pixel positions are needed: the section, then the seat that gets focus.
-  await page.locator('[data-section="D"]').press('Enter')
-  await page.locator(':focus:not([data-section])').waitFor()
-  await page.keyboard.press('Enter')
+  // By the selectors, so that no pixel positions are needed. Choosing a block selects a place in it.
+  await page.getByTestId('section-menu').getByRole('button').click()
+  await page.getByRole('option', { name: /^D Blok/ }).click()
   await page.getByTestId('selected-place').getByText('D Blok').waitFor({ state: 'attached' })
   await page.mouse.move(0, 0)
   await page.evaluate(() => document.activeElement?.blur())
@@ -32,7 +31,7 @@ try {
     const overlay = document.createElement('div')
     overlay.style.cssText =
       'position:fixed;left:0;bottom:0;width:504px;box-sizing:border-box;z-index:1000;padding:120px 36px 40px;color:#fff;' +
-      'font-family:var(--font);background:linear-gradient(transparent,rgba(3,7,22,.92) 55%)'
+      'font-family:var(--font);background:linear-gradient(transparent,rgb(3,5,14) 45%)'
     overlay.innerHTML =
       '<div style="font-size:72px;font-weight:800;line-height:1">Sightline</div>' +
       '<div style="font-size:32px;font-weight:550;margin-top:12px">See your seat before you buy</div>'
