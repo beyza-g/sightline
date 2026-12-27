@@ -6,7 +6,11 @@ import { useEngine } from '@/composables/useEngine'
 import { summary as copy } from '@/copy'
 import type { Group } from '@/engine'
 
-const props = defineProps<{ place: Group }>()
+const props = defineProps<{
+  place: Group
+  /** Without the total, where it is already on the screen. */
+  partsOnly?: boolean
+}>()
 
 const engine = useEngine()
 const rows = computed(() => {
@@ -14,13 +18,13 @@ const rows = computed(() => {
   return [
     [copy.tickets(props.place.size), engine.formatPrice(tickets)],
     [copy.fee, engine.formatPrice(serviceFee)],
-    [copy.total, engine.formatPrice(total)],
+    ...(props.partsOnly ? [] : [[copy.total, engine.formatPrice(total)]]),
   ]
 })
 </script>
 
 <template>
-  <dl class="price">
+  <dl class="price" :class="{ whole: !partsOnly }">
     <div v-for="[name, value] in rows" :key="name">
       <dt>{{ name }}</dt>
       <dd>{{ value }}</dd>
@@ -43,14 +47,14 @@ const rows = computed(() => {
 dd {
   margin: 0;
 }
-.price > div:last-child {
+.whole > div:last-child {
   color: var(--ink);
   font-size: 25px;
   font-weight: 750;
   letter-spacing: -0.02em;
 }
 @container app (max-width: 760px) {
-  .price > div:last-child {
+  .whole > div:last-child {
     font-size: 22px;
   }
 }

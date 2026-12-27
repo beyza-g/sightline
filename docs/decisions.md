@@ -150,6 +150,7 @@ Short ADRs for the Sightline build. Status is "Accepted" unless noted. Reference
 | Seat selection                      | none         | 180 ms, `power2.out`                             |
 | Confirmation ticket                 | 950 ms       | 700 ms, `power3.out`                             |
 | Zoom buttons (v1.2)                 | none         | 320 ms, `power2.out`                             |
+| Seat sheet on a phone (v1.2)        | 380 ms       | 300 ms, `cubic-bezier(.2, .8, .2, 1)`            |
 | Panel, suggestions, plan cone, chip | 340–1500 ms  | Unchanged: not in the spec                       |
 
 The canvas cameras keep the engine's own tweens (ADR-5), with these curves and times. Every new motion has a reduced-motion path.
@@ -171,7 +172,7 @@ The canvas cameras keep the engine's own tweens (ADR-5), with these curves and t
 - Each open layer has its own history entry, with the same address `/mekan`. The entry's state lists the layers open there. `useLayerHistory` writes it through the router (`push` with `state` and `force`).
 - The store leads: a button or Esc closes the layer at once, and the history then goes back by as many entries. On Back, Forward and a reload the entry leads, and the store follows.
 - A layer that is replaced (another section, or a suggestion instead of the sheet) goes back first and then adds the new entry, so Forward never opens something from an abandoned path.
-- Intended difference: the ✕ of the seat panel removes the seat and leaves the section open, while Back, Esc and ← close a layer, here the section with its seat. The seat alone is no layer.
+- Intended difference: the ✕ of the seat panel (desktop only since session 6) removes the seat and leaves the section open, while Back, Esc and ← close a layer, here the section with its seat. The seat alone is no layer.
 - On a phone the ← of the header closes the open section too. On the overview, and on desktop at any time, it leads to the event page.
 
 **Decision: selectors on a phone.** (session 3) The top bar has ←, "Blok ▾ · Sıra ▾ · Koltuk ▾" and "2 kişi ▾" instead of the breadcrumb and the stepper. Desktop keeps those until session 10.
@@ -202,6 +203,18 @@ The canvas cameras keep the engine's own tweens (ADR-5), with these curves and t
 - A touch tap in the open section always selects. When the seat is sold, the group does not fit, or the finger is between two rows, it takes `nearestGroup` in that section. When the section has no room for the group or is sold out, the toast answers. Mouse and keyboard still get the offer "Oraya yerleştir".
 - A wheelchair place is chosen only by a tap on that seat, never as the nearest place.
 - On a screen up to 700 px high the two buttons are side by side on the overview, because a column covers the price of J. With a seat selected they are beside "Tüm mekân" and "Bana öner".
+
+**Decision: the seat sheet on a phone.** (session 6, backlog 3)
+
+- The seat panel of a phone is a sheet with three heights: small 166 px, half 416 px but at most 62% of the screen, full the screen less 96 px. It does not lock the map. Desktop keeps its panel.
+- Small has the place, its category, rating and price; half adds the view. Only the full sheet has the chips, "Detaylar", "Çizim", the split of the price and the way to Compare. Parts under the edge are `inert`.
+- The first selection opens half. Later ones and a reload keep the last height; "Baştan başla" resets it.
+- The 90 px price row is outside the part that moves, so it cannot shift.
+- The handle is a button over the head of the sheet. A drag settles at the nearest height, or after a flick faster than 0.5 px/ms at the next one. A tap goes small, half, full, half. ↑ ↓ on it go one height, because a tap alone never reaches small.
+- The sheet always has its full height and moves with a `transform`, as do the actions and zoom buttons above it. While it is dragged the LED wall waits, or the drag falls to 43 frames per second on a CPU slowed 4 times.
+- The map camera follows small and half. The full sheet covers the map, so it leaves the camera alone, and the map and its actions are `inert`.
+- There is no ✕ and no plan inset on a phone: ← closes the section with its seat, and the map shows the place. Closing only the seat is left to desktop.
+- The four step buttons stay on the view until the swipe of session 7.
 
 **Consequences.** Back returns to the event page only from the overview. Forward and a reload open the suggestions and Compare again; the places in them are calculated, not kept. While "Kaç kişisiniz?" is unanswered no layer is opened from the history. The cross-fade compares paths, so it does not run between layers.
 

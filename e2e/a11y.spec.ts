@@ -2,7 +2,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 
-import { menu, openVenue } from './helpers'
+import { menu, openVenue, proceedButton, showDetails } from './helpers'
 
 const SIZES = { desktop: { width: 1440, height: 900 }, mobile: { width: 390, height: 844 } }
 
@@ -76,15 +76,23 @@ for (const [name, viewport] of Object.entries(SIZES)) {
 
       await page.getByRole('button', { name: /^En iyi görüş/ }).click()
       await settle(page)
+      await check(page, 'selected place')
+      await showDetails(page)
       await page.getByRole('button', { name: 'Detaylar' }).click()
+      await settle(page)
       await check(page, 'seat panel')
 
       await page.getByRole('button', { name: 'Karşılaştır' }).click()
-      await settle(page)
+      // Its fade takes longer than settle() on a busy machine.
+      const compare = page.getByRole('dialog', { name: 'Karşılaştırma' })
+      await expect(compare).toHaveCSS('opacity', '1')
+      const columns = compare.locator('.column')
+      await expect(columns).toHaveCount(3)
+      for (const column of await columns.all()) await expect(column).toHaveCSS('opacity', '1')
       await check(page, 'compare')
 
       await page.keyboard.press('Escape')
-      await page.getByRole('button', { name: 'Bu 3 yerle devam et' }).click()
+      await proceedButton(page).click()
       await expect(page).toHaveURL('/ozet')
       await settle(page)
       await check(page, '/ozet')

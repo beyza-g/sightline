@@ -15,7 +15,7 @@ import ZoomControls from './ZoomControls.vue'
 /** Where Enter puts the group in the standing area: in the middle, 5 m from the stage. */
 const STANDING_START = [0, 5] as const
 
-/** The box of the seat panel, while it is open. */
+/** The box of the seat panel, while it is open. On a phone never the full sheet. */
 const props = defineProps<{ panel?: { width: number; height: number } | null }>()
 
 const flow = useFlowStore()
@@ -37,6 +37,8 @@ const standing = computed(() =>
 // The header, the actions and the key at the bottom, as in design/screens, and the seat panel: on
 // the right on desktop, at the bottom on mobile.
 const PHONE_OVERVIEW = 148
+/** The actions above the seat sheet, which must not cover the selected seat. */
+const PHONE_ACTIONS = 72
 const insets = computed<MapInsets>(() => {
   const side = ui.isMobile ? 6 : 0
   // Phones: the price of the section is above the actions, and the seat legend between them, which
@@ -44,7 +46,9 @@ const insets = computed<MapInsets>(() => {
   const open = !ui.isMobile ? 90 : flow.sectionId === 'P' ? 128 : 166
   const bottom = flow.sectionId ? open : ui.isMobile ? PHONE_OVERVIEW : 20
   const { panel } = props
-  if (panel && ui.isMobile) return { left: side, right: side, top: 64, bottom: panel.height + 40 }
+  if (panel && ui.isMobile) {
+    return { left: side, right: side, top: 64, bottom: panel.height + PHONE_ACTIONS }
+  }
   return { left: side, right: side + (panel?.width ?? 0), top: 64, bottom }
 })
 
@@ -168,7 +172,9 @@ canvas {
   --zoom-bottom: 132px;
 }
 .zoom.seated {
-  --zoom-bottom: calc(var(--sheet-height, 0px) + 12px);
+  --zoom-bottom: 12px;
+  transform: translateY(calc(-1 * var(--sheet-height, 0px)));
+  transition: transform var(--time-sheet) var(--ease-out);
 }
 button.standing {
   position: absolute;

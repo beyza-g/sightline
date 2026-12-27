@@ -1,69 +1,33 @@
 <script setup lang="ts">
-// The selected place: its view, the steps to the next one, its words and its price.
-import { computed, nextTick, onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
+// The selected place on desktop: its view, the steps to the next one, its words and its price.
+// Phones have SeatSheet.vue.
+import { computed, onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
 
 import { useEngine } from '@/composables/useEngine'
+import { useSeatPanel, type SeatPanelProps } from '@/composables/useSeatPanel'
 import { useSlideIn } from '@/composables/useSlideIn'
-import { panel as copy, placeTitle, step } from '@/copy'
-import type { Direction, Group } from '@/engine'
+import { panel as copy, placeTitle } from '@/copy'
 import { useFlowStore } from '@/stores/flow'
-import { useUiStore } from '@/stores/ui'
 import AppButton from './AppButton.vue'
 import PlanInset from './PlanInset.vue'
+import SeatSteps from './SeatSteps.vue'
 import SeatViewCanvas from './SeatViewCanvas.vue'
 import ViewChips from './ViewChips.vue'
 
-const props = defineProps<{
-  place: Group
-  /**
-   * Closed with the focus inside, and what had it before is gone. A prop and not an event: it is
-   * called after the panel is unmounted.
-   */
-  lostFocus: (sectionId: string) => void
-}>()
+const props = defineProps<SeatPanelProps>()
 const emit = defineEmits<{
   proceed: []
   /** The box, for the map camera and the controls around it; null when it closes. */
   box: [box: { width: number; height: number } | null]
 }>()
 
-const STEPS: [Direction, string, 'before' | 'after'][] = [
-  ['left', '←', 'before'],
-  ['forward', '↑', 'before'],
-  ['back', '↓', 'before'],
-  ['right', '→', 'after'],
-]
-
 const flow = useFlowStore()
-const ui = useUiStore()
 const engine = useEngine()
 const root = useTemplateRef('root')
 
-const view = computed(() => engine.describeView(props.place))
-const label = computed(() => engine.placeLabel(props.place))
-const steps = computed(() =>
-  STEPS.map(([direction, arrow, side]) => {
-    const [text, more] = step[props.place.pit ? 'standing' : 'seats'][direction]!
-    const off = !engine.moveGroup(props.place, direction)
-    return { direction, arrow, side, text, more, off }
-  }),
-)
-const previewLabel = computed(() =>
-  copy.preview(label.value, [
-    `${view.value.rating} görüş`,
-    ...view.value.chips.map((chip) => chip.text),
-  ]),
-)
-const details = computed(() => {
-  const { distance, azimuth, visibleShare } = view.value
-  const height = Math.round((props.place.eye - (engine.geometry.stage.z as number)) * 10) / 10
-  return copy.detailsText(
-    Math.round(distance),
-    height,
-    Math.round(Math.abs(azimuth)),
-    Math.round(visibleShare),
-  )
-})
+const { view, label, previewLabel, details, focus } = useSeatPanel(props, () => root.value)
+defineExpose({ focus })
+
 const priceNote = computed(() => {
   const { pit, seats, size } = props.place
   const onePrice = new Set(seats.map((seat) => seat.price)).size === 1
@@ -72,17 +36,10 @@ const priceNote = computed(() => {
     : copy.feeIncluded
 })
 
-const focus = () => root.value?.focus({ preventScroll: true })
-defineExpose({ focus })
+useSlideIn(root, () => ({ xPercent: 12 }), 0.38)
 
-useSlideIn(root, () => (ui.isMobile ? { yPercent: 24 } : { xPercent: 12 }), 0.38)
-
-let returnTo: HTMLElement | null = null
 let observer: ResizeObserver | null = null
-
 onMounted(() => {
-  returnTo = document.activeElement as HTMLElement | null
-  focus()
   const element = root.value!
   // offsetWidth and not the bounding box: the panel is still sliding in.
   const measure = () => emit('box', { width: element.offsetWidth, height: element.offsetHeight })
@@ -90,17 +47,9 @@ onMounted(() => {
   observer.observe(element)
   measure()
 })
-
 onBeforeUnmount(() => {
   observer?.disconnect()
   emit('box', null)
-  if (!root.value?.contains(document.activeElement)) return
-  const sectionId = props.place.section.id
-  // After the flush: the map may be about to remove the seat that had the focus.
-  void nextTick(() => {
-    if (returnTo?.isConnected && returnTo !== document.body) returnTo.focus({ preventScroll: true })
-    else props.lostFocus(sectionId)
-  })
 })
 </script>
 
@@ -128,20 +77,7 @@ onBeforeUnmount(() => {
           <span aria-hidden="true">✕</span>
         </button>
       </div>
-      <!-- aria-disabled and not disabled: at the end of a row the button keeps the focus. -->
-      <div class="steps">
-        <button
-          v-for="s in steps"
-          :key="s.direction"
-          type="button"
-          :data-step="s.direction"
-          :aria-label="`${s.text}, ${s.more}`"
-          :aria-disabled="s.off"
-          @click="flow.move(s.direction)"
-        >
-          {{ s.side === 'before' ? `${s.arrow} ${s.text}` : `${s.text} ${s.arrow}` }}
-        </button>
-      </div>
+      <SeatSteps :place="place" />
     </div>
 
     <div class="text">
@@ -208,8 +144,7 @@ onBeforeUnmount(() => {
   display: flex;
   gap: var(--space-8);
 }
-.tool,
-.steps button {
+.tool {
   min-width: var(--chip-height);
   min-height: var(--chip-height);
   padding: 0 var(--space-16);
@@ -218,8 +153,6 @@ onBeforeUnmount(() => {
   color: var(--white);
   font: 600 15px / var(--leading) var(--font);
   cursor: pointer;
-}
-.tool {
   background: var(--glass-soft);
   box-shadow: inset 0 0 0 1px var(--glass-line);
 }
@@ -229,30 +162,6 @@ onBeforeUnmount(() => {
 .tool[aria-pressed='true'] {
   background: var(--white);
   color: var(--ink);
-}
-.steps {
-  position: absolute;
-  right: var(--pad-preview);
-  bottom: var(--pad-preview);
-  left: var(--pad-preview);
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--space-8);
-}
-.steps button {
-  background: var(--step);
-  box-shadow: inset 0 0 0 1px var(--step-line);
-  white-space: nowrap;
-}
-.steps button:hover {
-  background: var(--step-hover);
-}
-.steps button[aria-disabled='true'] {
-  background: var(--step-off);
-  box-shadow: inset 0 0 0 1px var(--step-off-line);
-  color: var(--step-off-text);
-  cursor: default;
 }
 .text {
   display: flex;
@@ -316,44 +225,5 @@ h2 {
 }
 .proceed {
   flex: 1;
-}
-@container app (max-width: 760px) {
-  .panel {
-    top: auto;
-    left: 0;
-    width: auto;
-    height: 66%;
-    border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
-  }
-  .preview {
-    min-height: 180px;
-  }
-  .steps {
-    flex-wrap: nowrap;
-    gap: var(--space-8);
-  }
-  .steps button {
-    flex: 1 1 auto;
-    padding: 0 var(--space-4);
-    font-size: 13.5px;
-  }
-  .facts {
-    flex-basis: 100%;
-  }
-  .text {
-    gap: var(--space-10);
-  }
-  .total {
-    flex-direction: row;
-    flex-wrap: wrap;
-    width: 100%;
-    margin-left: 0;
-    align-items: baseline;
-    justify-content: flex-start;
-    gap: var(--space-10);
-  }
-  .buttons .button {
-    padding: 0 var(--space-16);
-  }
 }
 </style>

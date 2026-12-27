@@ -6,13 +6,16 @@ import {
   DESKTOP,
   expectSection,
   glide,
+  handle,
   menu,
   openSection,
   openVenue,
   panel,
   pickSeat,
+  proceedButton,
   SEAT_D7_4,
   SECTIONS,
+  showDetails,
   title,
 } from './helpers'
 
@@ -477,7 +480,7 @@ for (const width of [390, 320]) {
         .getByRole('button', { name: /^Dengeli/ })
         .click()
       await glide(page)
-      expect(await overflow('.panel')).toBe(0)
+      expect(await overflow('.bottom-sheet')).toBe(0)
 
       const box = (await panel(page).boundingBox())!
       expect(box.width).toBe(width)
@@ -521,7 +524,7 @@ for (const viewport of [
 ]) {
   test.describe(`prices in an open section, ${viewport.width} px`, () => {
     test.use({ viewport, hasTouch: true })
-    const price = (page: Page) => page.locator('.price')
+    const price = (page: Page) => page.locator('p.price')
     const open = (page: Page, name: RegExp) => page.getByRole('button', { name }).press('Enter')
 
     test('the section shows its price and its restricted price until a seat does', async ({
@@ -623,7 +626,7 @@ for (const viewport of [
       const covered = () =>
         page.evaluate(() => {
           const zoom = document.querySelector('.zoom')!.getBoundingClientRect()
-          const others = '.header > *, .actions > *, .key, .price, .legend, .toast, .panel'
+          const others = '.header > *, .actions > *, .key, .price, .legend, .toast, .bottom-sheet'
           return [...document.querySelectorAll(others)]
             .filter((element) => {
               const box = element.getBoundingClientRect()
@@ -675,8 +678,10 @@ for (const viewport of [
       await expect(title(page)).toHaveText(/^D Blok, sıra \d+, koltuk \d+–\d+$/)
       await expect(toast(page)).toBeEmpty()
 
-      await panel(page).getByRole('button', { name: 'Seçimi kapat' }).tap()
+      // The same camera again, without a seat.
+      await page.keyboard.press('Escape')
       await expect(panel(page)).toHaveCount(0)
+      await page.getByRole('button', { name: /^D Blok/ }).press('Enter')
       await glide(page)
       await page.touchscreen.tap((sold[0] + behind[0]) / 2, (sold[1] + behind[1]) / 2)
       await expect(title(page)).toHaveText(/^D Blok, sıra \d+, koltuk \d+–\d+$/)
@@ -807,7 +812,7 @@ for (const viewport of [DESKTOP, { width: 390, height: 844 }]) {
 
     test('the summary goes back to the open section', async ({ page }) => {
       await openH(page)
-      await panel(page).getByRole('button', { name: 'Bu 3 yerle devam et' }).click()
+      await proceedButton(page).click()
       await expect(page).toHaveURL('/ozet')
       await page.goBack()
       await expect(page).toHaveURL('/mekan')
@@ -982,6 +987,166 @@ for (const width of [390, 320]) {
       await expectSection(page, 'C Blok')
       await expect(panel(page)).toHaveCount(0)
       await expect(menu(page, 'Sıra')).toHaveCount(0)
+    })
+  })
+}
+
+// v1.2, session 6 (ADR-19).
+for (const viewport of [
+  { width: 390, height: 844 },
+  { width: 320, height: 568 },
+]) {
+  test.describe(`the seat sheet, ${viewport.width} px`, () => {
+    test.use({
+      viewport,
+      hasTouch: true,
+      isMobile: async ({ browserName }, use) => use(browserName !== 'firefox'),
+    })
+    const SMALL = 166
+    const HALF = Math.min(416, Math.round(viewport.height * 0.62))
+    const FULL = viewport.height - 96
+
+    const body = (page: Page) => panel(page).locator('.body')
+    /** How much of the sheet shows, once it is at rest. */
+    const expectHeight = (page: Page, height: number) =>
+      expect
+        .poll(async () => Math.round(viewport.height - (await body(page).boundingBox())!.y))
+        .toBe(height)
+    /** The map as it is drawn now. */
+    const mapImage = (page: Page) =>
+      page.locator('.map canvas').evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL())
+
+    async function select(page: Page) {
+      await openVenue(page)
+      await choose(page, 'Blok', 'D Blok')
+      await glide(page) // the sheet has slid in
+      await expectHeight(page, HALF)
+    }
+    /** Drags the handle and stops before the release, so that it is no flick. */
+    async function drag(page: Page, up: number) {
+      const box = (await handle(page).boundingBox())!
+      const [x, y] = [box.x + box.width / 2, box.y + 20]
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      await page.mouse.move(x, y - up, { steps: 6 })
+      await page.waitForTimeout(150) // eslint-disable-line playwright/no-wait-for-timeout
+      await page.mouse.up()
+    }
+
+    test('tap, keyboard and drag on the handle, with the price row in its place', async ({
+      page,
+    }) => {
+      await select(page)
+      await expect(handle(page)).toHaveCSS('touch-action', 'pan-x pinch-zoom')
+      const row = panel(page).locator('.price-row')
+      const before = (await row.boundingBox())!
+      expect(before).toMatchObject({ height: 90, y: viewport.height - 90 })
+      const rests = async (height: number) => {
+        await expectHeight(page, height)
+        expect(await row.boundingBox()).toEqual(before)
+        await expect(proceedButton(page)).toBeInViewport({ ratio: 1 })
+      }
+
+      await handle(page).tap()
+      await rests(FULL)
+      await handle(page).tap()
+      await rests(HALF)
+
+      await handle(page).focus()
+      const place = await title(page).innerText()
+      await page.keyboard.press('ArrowDown')
+      await rests(SMALL)
+      await page.keyboard.press('Enter')
+      await rests(HALF)
+      await page.keyboard.press('ArrowUp')
+      await rests(FULL)
+      await expect(handle(page)).toBeFocused()
+      await expect(title(page)).toHaveText(place) // the arrows did not move the group
+
+      await drag(page, -(FULL - HALF) + 20)
+      await rests(HALF)
+      await drag(page, -(HALF - SMALL) - 60) // past the end
+      await rests(SMALL)
+      await drag(page, 40)
+      await rests(SMALL)
+      await drag(page, FULL - SMALL - 10)
+      await rests(FULL)
+    })
+
+    test('only the full sheet has the details', async ({ page }) => {
+      await select(page)
+      const step = panel(page).getByRole('button', { name: 'Öne, bir sıra' })
+      const more = ['Detaylar', 'Çizim', 'Başka yerlerle karşılaştır'].map((name) =>
+        panel(page).getByRole('button', { name }),
+      )
+      await expect(step).toBeInViewport({ ratio: 1 })
+      const hidden = panel(page).locator('.more')
+      const actions = page.locator('.actions')
+      // Playwright's roles do not know "inert".
+      await expect(hidden).toHaveJSProperty('inert', true)
+      await expect(actions).toHaveJSProperty('inert', false)
+      // It starts behind the price row.
+      expect((await hidden.boundingBox())!.y).toBeGreaterThanOrEqual(viewport.height - 90)
+
+      await showDetails(page)
+      await expectHeight(page, FULL)
+      for (const button of more) {
+        await button.scrollIntoViewIfNeeded()
+        await expect(button).toBeInViewport({ ratio: 1 })
+      }
+      await expect(panel(page)).toContainText('Hizmet bedeli')
+      // What it covers cannot have the focus.
+      await expect(hidden).toHaveJSProperty('inert', false)
+      await expect(actions).toHaveJSProperty('inert', true)
+      await expect(page.locator('.map')).toHaveJSProperty('inert', true)
+
+      await handle(page).press('ArrowDown')
+      await handle(page).press('ArrowDown')
+      await expectHeight(page, SMALL)
+      await expect(panel(page).locator('.preview')).toHaveJSProperty('inert', true)
+      await expect(actions).toHaveJSProperty('inert', false)
+      await expect(page.getByRole('button', { name: 'Bana öner' })).toBeInViewport({ ratio: 1 })
+    })
+
+    test('the map pans above the sheet, and stays when the full one opens', async ({ page }) => {
+      await select(page)
+      await glide(page)
+      const before = await mapImage(page)
+      const [x, y] = [viewport.width / 2, 120]
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      await page.mouse.move(x + 60, y + 10, { steps: 4 })
+      await page.mouse.up()
+      await expect.poll(() => mapImage(page)).not.toBe(before)
+      await expectHeight(page, HALF)
+
+      const panned = await mapImage(page)
+      await handle(page).tap()
+      await expectHeight(page, FULL)
+      await glide(page)
+      expect(await mapImage(page)).toBe(panned)
+    })
+
+    test('the next selection and a reload keep the height', async ({ page }) => {
+      await select(page)
+      await handle(page).press('ArrowDown')
+      await expectHeight(page, SMALL)
+      await page.keyboard.press('Escape')
+      await expect(panel(page)).toHaveCount(0)
+      await choose(page, 'Blok', 'H Blok')
+      await expectHeight(page, SMALL)
+      await page.reload()
+      await expect(title(page)).toContainText('H Blok')
+      await expectHeight(page, SMALL)
+    })
+
+    test('reduced motion jumps to the height', async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await select(page)
+      await handle(page).press('ArrowUp')
+      await expect(handle(page)).toHaveAccessibleName('Paneli küçült')
+      expect(await body(page).evaluate((e) => e.getAnimations().length)).toBe(0)
+      expect(Math.round((await body(page).boundingBox())!.y)).toBe(96)
     })
   })
 }

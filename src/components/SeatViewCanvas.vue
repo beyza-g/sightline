@@ -17,6 +17,8 @@ const props = defineProps<{
   thumb?: boolean
   /** The LED wall plays for a moment after each arrival. */
   live?: boolean
+  /** The wall waits, while a drag needs the frames. */
+  held?: boolean
   /** The alt text, "{yer} konumundan sahne görünümü: {etiketler}". */
   label?: string
 }>()
@@ -46,6 +48,10 @@ watch(
 watch(
   () => props.showLines,
   (value) => view?.setShowLines(!!value),
+)
+watch(
+  () => props.held,
+  (value) => view?.hold(!!value),
 )
 
 onBeforeUnmount(() => {

@@ -19,6 +19,7 @@ import SeatLegend from '@/components/SeatLegend.vue'
 import SectionPrice from '@/components/SectionPrice.vue'
 import SectionList from '@/components/SectionList.vue'
 import SeatPanel from '@/components/SeatPanel.vue'
+import SeatSheet from '@/components/SeatSheet.vue'
 import SuggestionsSheet from '@/components/SuggestionsSheet.vue'
 import VenueHeader from '@/components/VenueHeader.vue'
 import VenueMap from '@/components/VenueMap.vue'
@@ -58,6 +59,8 @@ const place = computed(() => {
   if (!sectionId || (ui.isMobile && selection?.section.id !== sectionId)) return null
   return selection
 })
+/** The full sheet covers the map and its controls, so nothing there can have the focus. */
+const covered = computed(() => ui.isMobile && !!place.value && flow.sheet === 'full')
 const panelBox = shallowRef<{ width: number; height: number } | null>(null)
 
 /** For screen readers: the selected place after each change, with the chips that differ. */
@@ -158,7 +161,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
         @pick="flow.pick"
       />
       <SectionList ref="list" :current="flow.sectionId" @open="openFromList" />
-      <VenueMap ref="map" :panel="panelBox" />
+      <VenueMap ref="map" :panel="panelBox" :inert="covered" />
       <AppToast @acted="afterToast" />
       <template v-if="flow.asked">
         <MapKey v-if="!flow.sectionId" />
@@ -166,7 +169,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
         <SectionPrice v-if="ui.isMobile && flow.sectionId && !place" :section-id="flow.sectionId" />
       </template>
       <div class="sr-only" role="status" data-testid="selected-place">{{ announcement }}</div>
-      <SeatPanel
+      <component
+        :is="ui.isMobile ? SeatSheet : SeatPanel"
         v-if="place"
         ref="panel"
         :place="place"
@@ -174,7 +178,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
         :lost-focus="refocus"
         @proceed="router.push('/ozet')"
       />
-      <BottomActions ref="actions" @overview="ui.isMobile ? back() : flow.openSection(null)" />
+      <BottomActions
+        ref="actions"
+        :inert="covered"
+        @overview="ui.isMobile ? back() : flow.openSection(null)"
+      />
       <SuggestionsSheet
         v-if="flow.suggestions"
         :return-focus="() => actions?.suggestButton()"
