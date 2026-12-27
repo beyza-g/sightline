@@ -103,4 +103,8 @@
   --time-button: 150ms;
   --time-flash: 1500ms;
   --time-page: 420ms;
+  /* The scenes of the event page: the old text goes, then the new one comes. */
+  --time-scene-out: 140ms;
+  --time-scene-in: 260ms;
+  --time-scene-photo: 400ms;
 }

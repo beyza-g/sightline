@@ -2,27 +2,20 @@ import { describe, expect, it } from 'vitest'
 
 import { useEngine } from '@/composables/useEngine'
 import { event } from '@/copy'
-import { captionAt, photoOpacity, storyValue, textOpacity, trackPosition } from '../timeline'
+import { activeStep, captionAt } from '../timeline'
 
 describe('scroll story', () => {
-  it('runs c from 0 to 3, with a rest at both ends', () => {
-    expect([0, 0.05, 1].map(storyValue)).toEqual([0, 0, 3])
-    expect(storyValue(0.5)).toBeCloseTo(1.5)
+  it('shows one hour at every point, and goes through all four in order', () => {
+    const seen = Array.from({ length: 1001 }, (_, i) => activeStep(i / 1000))
+    expect([...new Set(seen)]).toEqual([0, 1, 2, 3])
+    expect(seen).toEqual([...seen].sort())
   })
 
-  it('fades photo i in from i - .75 to i - .25', () => {
-    expect([1.25, 1.5, 1.75].map((c) => photoOpacity(c, 2))).toEqual([0, 0.5, 1])
-    expect(photoOpacity(0, 0)).toBe(1)
-  })
-
-  it('shows one text at a time', () => {
-    expect(textOpacity(1.34, 1)).toBeCloseTo(1)
-    expect(textOpacity(1.5, 1)).toBe(0)
-    expect(textOpacity(1.5, 2)).toBe(0)
-  })
-
-  it('moves the line from hour to hour', () => {
-    expect([0, 1, 2, 3].map(trackPosition)).toEqual([0, 0.25, 0.5625, 1])
+  it('changes the hour at the midpoints', () => {
+    for (const [i, midpoint] of [2 / 9, 1 / 2, 7 / 9].entries()) {
+      expect(activeStep(midpoint - 0.001)).toBe(i)
+      expect(activeStep(midpoint + 0.001)).toBe(i + 1)
+    }
   })
 
   it('changes the caption at y = 28 and y = 17 of the journey', () => {

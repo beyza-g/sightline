@@ -43,10 +43,11 @@ export const event = {
     },
   ],
   previewTitle: 'Almadan önce, koltuğundan bak.',
+  /** The place, and what it is like there (docs/v1.2-design.md). */
   previewCaptions: [
-    'En üst sıra: bütün sahne, uzaktan',
-    'Orta tribün: karşıdan ve net',
-    'Ayakta: sahnenin dibinde, kalabalığın içinde',
+    ['En üst sıra', 'Bütün sahne, uzaktan'],
+    ['Orta tribün', 'Karşıdan ve net'],
+    ['Ayakta', 'Sahnenin dibinde, kalabalığın içinde'],
   ],
   previewCanvas: 'Kaydırdıkça en arka sıradan sahne önüne yaklaşan görünüm',
   answersTitle: 'Gitmeden bilmen gerekenler',

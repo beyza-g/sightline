@@ -46,11 +46,18 @@ watch(near, (value) => (load.value ||= !!value))
       </template>
       <h2 id="preview-title" class="wide">{{ event.previewTitle }}</h2>
       <ol class="captions">
-        <li v-for="(text, i) in event.previewCaptions" :key="text" :class="{ on: i === caption }">
+        <li
+          v-for="([place, text], i) in event.previewCaptions"
+          :key="place"
+          :class="{ on: i === caption }"
+        >
           <div v-if="ui.reducedMotion" class="still">
-            <JourneyCanvas v-if="load" :progress="STILLS[i]!" :label="text" />
+            <JourneyCanvas v-if="load" :progress="STILLS[i]!" :label="`${place}: ${text}`" />
           </div>
-          <p>{{ text }}</p>
+          <p class="caption">
+            <strong>{{ place }}</strong>
+            <span>{{ text }}</span>
+          </p>
         </li>
       </ol>
     </div>
@@ -71,21 +78,44 @@ h2 {
   padding: 0;
   list-style: none;
 }
-p {
+/* The dot says "you", as on the map. */
+.caption {
+  position: relative;
+  display: grid;
   margin: 0;
+  padding-left: 26px;
+}
+.caption::before {
+  position: absolute;
+  top: 8px;
+  left: 0;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--amber);
+  content: '';
+}
+strong {
   font-size: 20px;
-  font-weight: 600;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.caption span {
+  color: var(--on-dark-secondary);
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .preview {
-    height: 300vh;
+    --stage: calc(100vh - var(--ribbon-height));
+    --stage: calc(100lvh - var(--ribbon-height));
+    /* The scroll from one place to the next. */
+    --scroll-step: 480px;
+    height: calc(var(--stage) + 2 * var(--scroll-step));
   }
   .stage {
     position: sticky;
     top: var(--ribbon-height);
-    height: calc(100vh - var(--ribbon-height));
-    height: calc(100lvh - var(--ribbon-height));
+    height: var(--stage);
     overflow: clip;
   }
   .journey,
@@ -106,14 +136,22 @@ p {
   }
   .captions li {
     position: absolute;
-    bottom: calc(100lvh - 100svh + 124px);
+    /* Beside the bar. */
+    bottom: 32px;
     left: var(--pad-event);
     right: var(--pad-event);
     opacity: 0;
-    transition: opacity 250ms ease;
+    transition: opacity var(--time-scene-out) ease;
   }
   .captions .on {
     opacity: 1;
+    transition: opacity var(--time-scene-in) ease var(--time-scene-out);
+  }
+  @container app (max-width: 1180px) {
+    /* Above the bar. */
+    .captions li {
+      bottom: calc(100lvh - 100svh + 112px);
+    }
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -136,8 +174,11 @@ p {
   }
 }
 @container app (max-width: 760px) {
-  p {
-    font-size: 17px;
+  .preview {
+    --scroll-step: 280px;
+  }
+  strong {
+    font-size: 18px;
   }
 }
 </style>
