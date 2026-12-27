@@ -228,6 +228,21 @@ The canvas cameras keep the engine's own tweens (ADR-5), with these curves and t
 - The hint under the view names seats, so the standing area does not show it. The handoff's dots are left out: only ↑ ↓ are on the view.
 - The steps of the standing area no longer say "1,4 metre" to a screen reader, on desktop too: metres belong under "Detaylar".
 
+**Decision: the size question and suggestions on a phone.** (session 8, backlog 7)
+
+- "Kaç kişisiniz?" is a sheet at the bottom.
+- The suggestions are a carousel with CSS scroll snap, under "Sana N öneri". The map above shows the whole venue with a number on each place; the card in view is amber, and a tap on a number shows its card. The numbers are in the dialog, so Tab reaches them.
+- While they are open, the seat sheet, zoom buttons, legend and section price are hidden, and the map is `inert`.
+- The labels stay on the map, so that the prices stay on the overview. The handoff hides them here.
+- "Karşılaştır" stays beside ✕, although the handoff has no such button: without a selection it is the only way to Compare.
+
+**Decision: Compare and the summary on a phone.** (session 9, backlog 4 and 10)
+
+- Compare is a tab list with one card. The view is one canvas, so it stays where it is and its camera moves to the place of the tab. The plan inset is left out, as in the seat sheet.
+- A tab is named "C · 9", "Sağ Yan" or "Ayakta"; two places of one side block also get their row.
+- The button is "Bununla kal" or "Bu yere geç", and "Bu yeri seç" when nothing is selected.
+- The summary view is 240 px high, without the plan inset. The total and "Demoyu tamamla" are a row that sticks to the bottom; the split above it has no total.
+
 **Consequences.** Back returns to the event page only from the overview. Forward and a reload open the suggestions and Compare again; the places in them are calculated, not kept. While "Kaç kişisiniz?" is unanswered no layer is opened from the history. The cross-fade compares paths, so it does not run between layers.
 
 ## ADR-20: The show in the seat view

@@ -86,7 +86,7 @@ for (const [name, viewport] of Object.entries(SIZES)) {
       // Its fade takes longer than settle() on a busy machine.
       const compare = page.getByRole('dialog', { name: 'Karşılaştırma' })
       await expect(compare).toHaveCSS('opacity', '1')
-      const columns = compare.locator('.column')
+      const columns = compare.locator(viewport.width < 760 ? '[role=tab]' : '.column')
       await expect(columns).toHaveCount(3)
       for (const column of await columns.all()) await expect(column).toHaveCSS('opacity', '1')
       await check(page, 'compare')

@@ -1,10 +1,11 @@
 // Summary and confirmation, docs/plan.md, session 7.
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import pixelmatch from 'pixelmatch'
 import { PNG } from 'pngjs'
 
 import {
   answerSize,
+  choose,
   expectSection,
   glide,
   openSection,
@@ -130,6 +131,31 @@ test.describe('desktop', () => {
 
 test.describe('mobile, 390 px', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
+
+  test('the whole flow, with the total and the button on the screen', async ({ page }) => {
+    await page.goto('/')
+    await page.getByRole('link', { name: 'Yerini seç' }).first().click()
+    await answerSize(page)
+    await choose(page, 'Blok', 'D Blok')
+    await choose(page, 'Sıra', 'Sıra 7')
+    await proceed(page)
+
+    await expect(page).toHaveURL('/ozet')
+    const finish = page.getByRole('button', { name: 'Demoyu tamamla' })
+    const total = page.locator('.bar .total')
+    await expect(finish).toBeInViewport({ ratio: 1 })
+    await expect(total).toBeInViewport({ ratio: 1 })
+    const view = (await page.getByRole('img', { name: /sahne görünümü/ }).boundingBox())!
+    expect(view.height).toBeGreaterThanOrEqual(240)
+    // The split adds up to the total.
+    const amount = async (row: Locator) => Number((await row.innerText()).replace(/\D/g, ''))
+    const [tickets, fee] = await page.getByRole('article').locator('dd').all()
+    expect((await amount(tickets!)) + (await amount(fee!))).toBe(await amount(total))
+
+    await finish.click()
+    await expect(page).toHaveURL('/onay')
+    await expect(page.getByRole('article', { name: 'Demo bilet' })).toBeVisible()
+  })
 
   test('summary and confirmation fit the width', async ({ page }) => {
     const overflow = () =>

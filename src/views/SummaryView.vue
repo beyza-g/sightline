@@ -61,11 +61,28 @@ h1 {
   header {
     padding: var(--space-14) var(--space-16) 0;
   }
+  /* The price row of the ticket stays at the bottom of the screen. */
+  .summary {
+    display: flex;
+    flex-direction: column;
+  }
   .content {
-    padding: var(--space-14) var(--space-16) var(--space-40);
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--space-16);
+    width: 100%;
+    padding: var(--space-14) var(--space-16) 0;
   }
   h1 {
-    margin-bottom: var(--space-14);
+    margin-bottom: 0;
+    font-size: 30px;
+  }
+  .change {
+    border: 0;
+    padding: 0;
+    color: var(--blue);
+    font-weight: 650;
   }
 }
 </style>

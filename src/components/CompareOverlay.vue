@@ -7,13 +7,16 @@ import { useSlideIn } from '@/composables/useSlideIn'
 import { compare as copy } from '@/copy'
 import type { Group } from '@/engine'
 import { useFlowStore } from '@/stores/flow'
+import { useUiStore } from '@/stores/ui'
 import AppButton from './AppButton.vue'
 import CompareColumn from './CompareColumn.vue'
+import CompareTabs from './CompareTabs.vue'
 
 defineProps<{ groups: Group[] }>()
 defineEmits<{ choose: [group: Group] }>()
 
 const flow = useFlowStore()
+const ui = useUiStore()
 const overlay = useTemplateRef('overlay')
 useFocusTrap(overlay)
 // ADR-17: the screen in 550 ms and its cards in 350 ms, starting together.
@@ -31,10 +34,24 @@ useSlideIn(useTemplateRef('list'), () => ({ x: 48 }), 0.55, 'power2.out')
     tabindex="-1"
   >
     <header>
+      <button
+        v-if="ui.isMobile"
+        type="button"
+        class="back"
+        :aria-label="copy.close"
+        @click="flow.compare = null"
+      >
+        <span aria-hidden="true">←</span>
+      </button>
       <h2>{{ copy.title }}</h2>
-      <AppButton variant="outline" @click="flow.compare = null">{{ copy.close }}</AppButton>
+      <AppButton v-if="!ui.isMobile" variant="outline" @click="flow.compare = null">
+        {{ copy.close }}
+      </AppButton>
     </header>
-    <ul ref="list">
+    <div v-if="ui.isMobile" ref="list" class="phone">
+      <CompareTabs :groups="groups" @choose="$emit('choose', $event)" />
+    </div>
+    <ul v-else ref="list">
       <CompareColumn
         v-for="(group, i) in groups"
         :key="group.key"
@@ -99,16 +116,36 @@ ul {
     grid-template-rows: clamp(200px, 40vh, 320px) repeat(4, auto);
   }
 }
-/* One column: each place has its own rows, and the overlay scrolls. */
+/* A phone: tabs, one card, and the button at the bottom (CompareTabs). */
 @container app (max-width: 760px) {
   .compare {
-    grid-template-rows: auto auto;
-    align-content: start;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: var(--space-8);
+    padding: var(--space-10) var(--space-16) calc(var(--space-16) + env(safe-area-inset-bottom));
+    overflow: hidden;
+    background: var(--summary-bg);
   }
-  ul {
-    grid-template-rows: none;
-    grid-template-columns: minmax(0, 1fr);
-    row-gap: var(--space-28);
+  header {
+    justify-content: flex-start;
+    gap: var(--space-4);
+  }
+  h2 {
+    font-size: 19px;
+  }
+  .back {
+    flex: none;
+    width: var(--chip-height);
+    height: var(--chip-height);
+    margin-left: calc(-1 * var(--space-12));
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ink);
+    font: 650 22px / 1 var(--font);
+    cursor: pointer;
+  }
+  .phone {
+    min-height: 0;
   }
 }
 </style>

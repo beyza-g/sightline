@@ -242,6 +242,11 @@ export const suggestions = {
   title: (size: number) => (size > 1 ? `${size} kişi, yan yana` : 'Tek kişilik öneriler'),
   sheet: 'Öneriler',
   close: 'Önerileri kapat',
+  /** The title on a phone (docs/v1.2-design.md). */
+  count: (n: number) => `Sana ${n} öneri`,
+  choose: 'Bu yeri seç',
+  /** new, a numbered button on the map for screen readers */
+  marker: (n: number) => `Öneri ${n}`,
 }
 
 export const compare = {
@@ -252,6 +257,17 @@ export const compare = {
   base: 'Karşılaştırma buna göre',
   keep: 'Bununla kal',
   choose: 'Bunu seç',
+  /** On a phone (docs/v1.2-design.md), when there is a selection to leave. */
+  move: 'Bu yere geç',
+  against: 'Diğer yerler buna göre karşılaştırılır.',
+  /** new, the name of the tab list for screen readers */
+  places: 'Karşılaştırılan yerler',
+  /** A short name for a tab: "C · 9", "Sağ Yan", "Ayakta". */
+  tab: (group: Group) => {
+    if (group.pit) return 'Ayakta'
+    const { id, name, shape } = group.section
+    return shape === 'rect' ? name : `${id} · ${group.row.row}`
+  },
 }
 
 export const summary = {
