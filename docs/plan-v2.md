@@ -6,12 +6,13 @@ v2 changes how the venue is drawn, following [v2-visual-spec.md](v2-visual-spec.
 
 Sessions U1 and U2 and the v1.2.0 row are replaced by [plan-v1.2.md](plan-v1.2.md).
 
-| Release | Contents                          | Tagged after |
-| ------- | --------------------------------- | ------------ |
-| v1.0.1  | View cache fix (§0)               | session 0    |
-| v1.1.0  | Stage A (§1)                      | session 3    |
-| v1.2.0  | Backlog sessions U1 and U2 (§6)   | session U2   |
-| v2.0.0  | Stage B, WebGL behind `auto` (§2) | session B6   |
+| Release | Contents                                              | Tagged after |
+| ------- | ----------------------------------------------------- | ------------ |
+| v1.0.1  | View cache fix (§0)                                   | session 0    |
+| v1.1.0  | Stage A (§1)                                          | session 3    |
+| v1.2.0  | Backlog sessions U1 and U2 (§6)                       | session U2   |
+| v1.3.0  | New mark and demo ticket (Brand items of the backlog) | PR #38       |
+| v2.0.0  | Stage B, WebGL behind `auto` (§2)                     | session B6   |
 
 Stage B merges into `main` with the flag on `2d`, so `main` can be released at any time.
 
@@ -57,6 +58,7 @@ Still valid: `three` stays at 0.187, because `postprocessing` 6.39.6 needs a ver
 - **Structure:** a small interface in `src/engine/render/`, implemented in `src/renderer3d/` and loaded with `import()`. WebGL sits behind and is `aria-hidden`. The 2D canvas stays in front with input, labels, selection, cone and "Çizim".
 - **Cameras:** both are pinhole cameras with a shifted lens, so WebGL gets the same projection and hit tests do not change.
 - **Obstructions:** meshes are built from `createBlockers()` in `sight.ts`. Towers must look solid (they hide part of the stage from 560 seats). So must the crew area at the desk: for 35 seats it alone hides part of the stage. A check of all 2,012 seats found no stage point hidden by the terraces or by 0.9 m chair backs.
+- **When 3D loads:** 2D always draws first. On an eligible desktop the chunk is preloaded and the scene is built when the browser is idle, after `/mekan` is interactive, so it is normally ready before the first selection. If it is ready later, 2D changes to 3D only while the view is at rest (no camera move, drag or LED play), with a 200 ms cross-fade.
 - **Always 2D:** the event page, widths up to 760 px, coarse pointers, reduced motion, data saver, and no hardware WebGL2.
 - **Done when:** type-check, lint, format, unit, e2e and 2D baselines pass. 2D pixels change only for the cone line (session B2).
 
@@ -67,6 +69,7 @@ Three points shape the order:
 1. The plain crowd and a basic return to 2D are part of the spike.
 2. Stills are a session of their own, after the look is approved.
 3. The map is optional: no other session depends on it.
+4. There are two points to stop: the numbers after B1 and the look after B2.
 
 **B1 → B2 → B3 → (B4) → B5 → B6**
 
@@ -76,15 +79,17 @@ Three points shape the order:
 
 - **Goal:** adapter, layered canvas, terraces, instanced seats, boxes and a plain crowd in the panel. The same scene is also drawn from the map's overview camera on a dev page, to judge the map.
 - **Files:** `src/renderer3d/` (new), `SeatView.ts`, `engine/index.ts`, `useEngine.ts`, `SeatViewCanvas.vue`, `DevView.vue`, `check-bundle-size.mjs`, `package.json`, ADR-16.
-- **Tests:** projection against `createShot`; mesh boxes equal `createBlockers()`; the initial bundle has no `three`; import failure, no WebGL2 and a lost context each return to 2D.
+- **Tests:** projection against `createShot`; mesh boxes equal `createBlockers()`; the initial bundle has no `three`; on an eligible desktop the chunk loads and the scene is built without a selection, and only after `/mekan` is interactive; a scene that is ready during a move waits, and is swapped in with the cross-fade once the view rests; import failure, no WebGL2 and a lost context each return to 2D.
 - **Accepted when:** the numbers below are in ADR-16, with one verdict for the panel and one for the map.
 
-| Measure (Apple M4, 1440×900)              | Go                                                                          |
-| ----------------------------------------- | --------------------------------------------------------------------------- |
-| Frame time during a move, 95th percentile | ≤ 16.7 ms; for the map verdict, with both canvases live                     |
-| 3D chunk, gzip                            | ≤ 180 KB. If over, try our own bloom and blur without `postprocessing` once |
-| Added memory (heap, buffers, textures)    | ≤ 150 MB, and back to the start after 10 open and close cycles              |
-| Projection error                          | ≤ 0.5 px                                                                    |
+| Measure (Apple M4, 1440×900)                                           | Go                                                                                                                                                                  |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Work per frame during a move, at device pixel ratio 2, 95th percentile | CPU ≤ 8 ms and GPU ≤ 8 ms, measured separately; for the map verdict, with both canvases live                                                                        |
+| 3D chunk, gzip                                                         | ≤ 180 KB, with the bloom and depth of field code of B2 and B5 in the build, even if switched off. If over, try our own bloom and blur without `postprocessing` once |
+| Added memory (heap, buffers, textures)                                 | ≤ 150 MB, and back to the start after 10 open and close cycles                                                                                                      |
+| Projection error                                                       | ≤ 0.5 px                                                                                                                                                            |
+
+The CPU time includes the 2D overlay. The GPU time comes from timer queries, because the frame interval alone hides how much room is left. The 8 ms leave room for the look of B2 and for weaker laptops. Between 8 and 16.7 ms the numbers are reported and the verdict is decided by hand; above 16.7 ms it is a no-go. From B2 to B6 the limit is 16.7 ms, measured in the same way.
 
 | Verdict     | What follows                                                               |
 | ----------- | -------------------------------------------------------------------------- |
@@ -97,11 +102,13 @@ Three points shape the order:
 #### B2. The look of the seat view (Opus)
 
 - **Goal:** four lights without shadow maps, haze, beams, concrete, LED texture, lit crowd, bloom on stage and LED only. The LED still plays for 5 s and then holds.
+- **Crowd:** no head may hide a stage point that `lineOfSight` calls visible, from a seat or from the standing area. Standing eyes are at 1.62 m and the heads around them at 1.63 to 1.83 m, so the renderer lowers or leaves out the heads in the way. The crowd data does not change.
 - **Backlog:** remove the dashed centre line from the mini map (`plan.ts`), as its own commit with two new `plan-*` baselines.
 - **Files:** `src/renderer3d/` (lights, materials, crowd, post), `palette.ts`, `led.ts`, `plan.ts`.
-- **Tests:** the "stage is brightest" and "wall is darker than the key light" checks, now also in 3D; at sample seats, the 36 stage points are hidden exactly where `lineOfSight` says; no frames when idle.
-- **Accepted when:** front, far, side and blocked views clearly differ; each blocked view shows the blocker its chip names; the spike limits still hold.
-- **To approve:** the panel at 1440 for D7, H11, F11, L4, standing, a tower-blocked seat and a desk-blocked seat, each beside 2D; the mini map.
+- **Tests:** the "stage is brightest" and "wall is darker than the key light" checks, now also in 3D; with the crowd drawn, at sample seats and standing places, the 36 stage points are hidden exactly where `lineOfSight` says; no frames when idle.
+- **Accepted when:** front, far, side and blocked views clearly differ; each blocked view shows the blocker its chip names; the 16.7 ms, chunk and memory limits hold.
+- **Go/no-go:** side by side, 3D must look clearly better than 2D for front, far, side and blocked seats. One round of fixes is allowed. If it is still not better, Stage B stops: 2D stays the default, B3 to B6 are dropped, and ADR-16 says why. The mini map change ships either way.
+- **To approve:** the go/no-go; the panel at 1440 for D7, H11, F11, L4, standing, a tower-blocked seat and a desk-blocked seat, each beside 2D; the mini map.
 
 #### B3. Stills (Sonnet; starts after the session B2 look is approved)
 
@@ -116,7 +123,7 @@ Three points shape the order:
 - **Goal:** overview, sections, all seat states, hover and selection. First split `drawMap` with no pixel change, then add the WebGL scene. Labels, prices, capsule, tooltip and cone stay in 2D, and the cone has no line inside.
 - **Files:** `render/map.ts`, `MapView.ts`, `VenueMap.vue`, `src/renderer3d/map.ts` (new), `e2e/venue.spec.ts`, `e2e/contrast.spec.ts`.
 - **Tests:** `sectionAt`, `seatAt` and `pitPointAt` give the same answers in 2D and 3D over a grid of points; 2,012 instances at their JSON positions; contrast measured on both layers combined.
-- **Accepted when:** states are readable in greyscale; category colours are within ΔE 5 of `palette.ts`; ≤ 100 draw calls; the spike limits hold with map and panel live.
+- **Accepted when:** states are readable in greyscale; category colours are within ΔE 5 of `palette.ts`; ≤ 100 draw calls; the 16.7 ms, chunk and memory limits hold with map and panel live.
 - **To approve:** overview, section C open, D with a selection and cone, a hover, and the standing area, each beside 2D.
 
 #### B5. Camera flights (Opus)
@@ -126,7 +133,7 @@ Three points shape the order:
 - **Unchanged:** seat to seat stays 480 ms, or 700 ms across sections; the map keeps its ADR-17 times. Depth of field runs only while the camera moves.
 - **Files:** `SeatView.ts`, `SeatViewCanvas.vue`, `SeatPanel.vue`, `src/renderer3d/` (post), ADR-17.
 - **Tests:** plays once; each way of skipping; "Devam et" works during the flight; reduced motion jumps; a settled view has no blur.
-- **Accepted when:** the last frame equals the settled view, and frames stay ≤ 16.7 ms with blur on.
+- **Accepted when:** the last frame equals the settled view, and CPU and GPU each stay ≤ 16.7 ms per frame with blur on.
 - **To approve:** a screen recording of the flight and of a seat step, plus stills at 0, 0.6 and 1.2 s.
 
 #### B6. Quality, baselines and release (Opus; two PRs)
@@ -173,7 +180,7 @@ Each session: `npm run type-check`, `check:lint`, `format:check`, `test:unit -- 
 
 - **Speed:** 60 fps on desktop at 1440×900 during a fly-in, on a named test machine; no frames when idle.
 - **Initial JS:** 74 KB gzip today. `check:size` enforces both initial-JS rules of [CLAUDE.md](../CLAUDE.md).
-- **3D chunk:** at most 180 KB gzip; `check:size` fails above it (ADR-16). A test build of `three` and `postprocessing` alone is 159 KB. Session B1 measures the real size. Pin `three` to 0.187; `postprocessing` does not support 0.188 yet.
+- **3D chunk:** at most 180 KB gzip; `check:size` fails above it (ADR-16). A test build of `three` and `postprocessing` alone is 159 KB. Session B1 measures the real size, with bloom and depth of field in the build. Pin `three` to 0.187; `postprocessing` does not support 0.188 yet.
 - **Assets, both renderers:** crowd, band, hills, desk and stage textures, ≤ 380 KB together (now 340; v1 had 426).
 - **Assets, 3D only:** none planned. The LED wall and the concrete are drawn by code.
 
@@ -196,14 +203,14 @@ The numbers are those of [v2-backlog.md](v2-backlog.md). Item 8 is part of Stage
 
 ### Proposals for approval
 
-These change how the flow behaves. None is decided: each one is approved, changed or rejected before its session starts, and an item without approval is left out of that session. ADR-19 records the outcome.
+These change how the flow behaves. All four are decided and shipped in v1.2.0; ADR-19 has the full decisions, and ADR-11 the timeline.
 
-| Proposal | Item | Change                                                                                                         | Status |
-| -------- | ---- | -------------------------------------------------------------------------------------------------------------- | ------ |
-| A        | 1    | On touch, a first tap previews the group and a second tap on it places it. Mouse and keyboard stay as they are | Open   |
-| B        | 2    | Each open layer enters the browser history, so Back closes one layer in the order of Esc                       | Open   |
-| C        | 4    | On mobile, compare uses shorter previews, so two fit on one screen and the third is a scroll away              | Open   |
-| D        | 9    | Timeline text switches from one hour to the next at the midpoint instead of fading out and in                  | Open   |
+| Proposal | Item | Change                                                                                                         | Status                                                                                                        |
+| -------- | ---- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| A        | 1    | On touch, a first tap previews the group and a second tap on it places it. Mouse and keyboard stay as they are | Decided, changed (ADR-19): one tap selects, and takes the nearest place that fits                             |
+| B        | 2    | Each open layer enters the browser history, so Back closes one layer in the order of Esc                       | Decided, as proposed (ADR-19)                                                                                 |
+| C        | 4    | On mobile, compare uses shorter previews, so two fit on one screen and the third is a scroll away              | Decided, changed (ADR-19): tabs with one card at a time                                                       |
+| D        | 9    | Timeline text switches from one hour to the next at the midpoint instead of fading out and in                  | Decided, changed (ADR-19): it changes at the midpoint, but the old text fades out before the new one comes in |
 
 After v2.0.0: breadcrumb segments as dropdown selectors (Overrides, 7), because they change a flow.
 
