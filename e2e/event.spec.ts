@@ -1,5 +1,5 @@
 // The event page of docs/plan.md, session 7.
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 
 const SIZES = { desktop: { width: 1440, height: 900 }, mobile: { width: 390, height: 844 } }
 
@@ -14,6 +14,25 @@ const scrollInto = (page: Page, name: string, progress: number) =>
     const top = element.getBoundingClientRect().top + window.scrollY - ribbon
     window.scrollTo(0, top + p * (element.clientHeight - (window.innerHeight - ribbon)))
   }, progress)
+
+const HOURS = ['19.00', '20.00', '21.15', '~23.00']
+/** The steps whose text is fully there, or -1 for one that is halfway. */
+const shownHours = (page: Page) =>
+  steps(page)
+    .locator('.text')
+    .evaluateAll((texts) =>
+      texts
+        .map((text, i) => [Number(getComputedStyle(text).opacity), i] as const)
+        .filter(([opacity]) => opacity > 0)
+        .flatMap(([opacity, i]) => (opacity === 1 ? [i] : [-1, -1])),
+    )
+/** The width of the words, not of their box. */
+const textWidth = (locator: Locator) =>
+  locator.evaluate((element) => {
+    const range = document.createRange()
+    range.selectNodeContents(element)
+    return range.getBoundingClientRect().width
+  })
 
 async function openEvent(page: Page) {
   await page.goto('/')
@@ -87,12 +106,78 @@ for (const [name, viewport] of Object.entries(SIZES)) {
       await openEvent(page)
       for (const [i, progress] of [0.05, 0.361, 0.639, 1].entries()) {
         await scrollInto(page, 'Gecenin akışı', progress)
-        for (const other of [0, 1, 2, 3]) {
-          await expect(steps(page).nth(other).getByRole('heading').locator('..')).toHaveCSS(
-            'opacity',
-            other === i ? '1' : '0',
-          )
+        await expect.poll(() => shownHours(page)).toEqual([i])
+        // Its photo has loaded and shows, through every box around it.
+        const shows = () =>
+          steps(page)
+            .nth(i)
+            .locator('img')
+            .evaluate((img: HTMLImageElement) => {
+              let opacity = img.naturalWidth ? 1 : 0
+              for (let at: Element | null = img; at; at = at.parentElement) {
+                opacity *= Number(getComputedStyle(at).opacity)
+              }
+              return opacity
+            })
+        await expect.poll(shows).toBe(1)
+        await expect(page.locator('.mark.passed')).toHaveCount(i + 1)
+        await expect(page.locator('.mark.now')).toHaveText(HOURS[i]!)
+      }
+    })
+
+    test('one hour is readable wherever the scroll stops', async ({ page }) => {
+      await openEvent(page)
+      // The scene follows the scroll once ScrollTrigger is there.
+      await scrollInto(page, 'Gecenin akışı', 1)
+      await expect.poll(() => shownHours(page)).toEqual([3])
+      for (let stop = 0; stop < 40; stop++) {
+        const progress = stop / 39
+        const hour = [2 / 9, 1 / 2, 7 / 9].filter((midpoint) => progress > midpoint).length
+        await scrollInto(page, 'Gecenin akışı', progress)
+        await expect.poll(() => shownHours(page), `stop ${stop}`).toEqual([hour])
+      }
+    })
+
+    test('no two hours are readable at once, down and back up', async ({ page }) => {
+      await openEvent(page)
+      await scrollInto(page, 'Gecenin akışı', 0)
+      await expect.poll(() => shownHours(page)).toEqual([0])
+      const story = page.getByRole('region', { name: 'Gecenin akışı' })
+      const { overlap, hours } = await story.evaluate(async (section) => {
+        const texts = [...section.querySelectorAll('.text')]
+        const start = window.scrollY
+        const length = section.clientHeight - (window.innerHeight - 32)
+        const result = { overlap: 0, hours: new Set<number>() }
+        const began = performance.now()
+        // Down and up twice, with the turns in the middle of a change.
+        for (let t = 0; t < 1; t = (performance.now() - began) / 3000) {
+          window.scrollTo(0, start + length * (0.5 - 0.5 * Math.cos(t * 4 * Math.PI)))
+          await new Promise(requestAnimationFrame)
+          const opacity = texts.map((text) => Number(getComputedStyle(text).opacity))
+          opacity.forEach((value, i) => value > 0.9 && result.hours.add(i))
+          result.overlap = Math.max(result.overlap, opacity.sort((a, b) => b - a)[1]!)
         }
+        return { overlap: result.overlap, hours: result.hours.size }
+      })
+      expect(hours).toBeGreaterThan(1)
+      expect(overlap).toBeLessThan(0.05)
+    })
+
+    test('one caption shows at each place of the preview', async ({ page }) => {
+      await openEvent(page)
+      const captions = page.getByRole('region', { name: 'Almadan önce' }).getByRole('listitem')
+      for (const [i, progress] of [0.05, 0.42, 1].entries()) {
+        await scrollInto(page, 'Almadan önce', progress)
+        for (const other of [0, 1, 2]) {
+          await expect(captions.nth(other)).toHaveCSS('opacity', other === i ? '1' : '0')
+        }
+        // The bar does not cover it.
+        const caption = (await captions.nth(i).locator('.caption').boundingBox())!
+        const text = (await captions.nth(i).locator('span').boundingBox())!
+        const over = (await bar(page).boundingBox())!
+        const isAbove = caption.y + caption.height <= over.y
+        const isBeside = text.x + (await textWidth(captions.nth(i).locator('span'))) <= over.x
+        expect(isAbove || isBeside).toBe(true)
       }
     })
 
@@ -104,6 +189,14 @@ for (const [name, viewport] of Object.entries(SIZES)) {
     })
   })
 }
+
+test('the page is about 5.6 screens long on a phone', async ({ page }) => {
+  await page.setViewportSize(SIZES.mobile)
+  await openEvent(page)
+  const screens = await page.evaluate(() => document.documentElement.scrollHeight / innerHeight)
+  expect(screens).toBeGreaterThan(5.2)
+  expect(screens).toBeLessThan(6)
+})
 
 test('desktop: the bar shows once the hero is gone', async ({ page }) => {
   await page.setViewportSize(SIZES.desktop)
@@ -131,6 +224,7 @@ for (const [width, height] of [
     await openEvent(page)
     const hero = page.locator('.hero')
     const isPhone = width <= 760
+    // eslint-disable-next-line playwright/no-conditional-in-test
     const priced = isPhone ? bar(page) : hero
     const parts = [
       page.getByRole('heading', { level: 1 }),
