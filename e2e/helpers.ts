@@ -4,8 +4,10 @@ import { expect, type Page } from '@playwright/test'
 export const DESKTOP = { width: 1440, height: 900 }
 
 /** Points on the page at 1440×900. The map glides to the same camera every time. */
-export const SECTIONS = { B: { x: 541, y: 607 }, D: { x: 899, y: 607 } }
-export const SEAT_D7_4 = { x: 581, y: 559 }
+export const SECTIONS = { B: { x: 564, y: 564 }, D: { x: 888, y: 576 } }
+export const SEAT_D7_4 = { x: 602, y: 557 }
+/** B on the overview of a phone, by the width of the page. */
+export const PHONE_B = { 390: { x: 111, y: 458 }, 320: { x: 92, y: 287 } }
 
 const isPhone = (page: Page) => page.viewportSize()!.width <= 760
 
@@ -49,16 +51,30 @@ export async function answerSize(page: Page, size = 3) {
   await page.waitForLoadState('networkidle') // eslint-disable-line playwright/no-networkidle
 }
 
-/** The open section by the header, such as "D Blok"; null is the overview. */
+/** The open section by Blok ▾, such as "D Blok"; null is the overview. */
 export async function expectSection(page: Page, name: string | null) {
-  if (isPhone(page)) {
-    await expect(page.getByTestId('section-menu').locator('.text')).toHaveText(name ?? 'Blok')
-  } else {
-    await expect(page.getByRole('navigation', { name: 'Konum' })).toHaveText(
-      name ? `Mekân›${name}` : 'Mekân',
-    )
-  }
+  await expect(page.getByTestId('section-menu').locator('.text')).toHaveText(name ?? 'Blok')
 }
+
+/**
+ * Opens a section without a seat, from the overview, as a tap on the map does. Through the state
+ * that the tab keeps, so that it needs no point on the map for each size.
+ */
+export async function enterSection(page: Page, id: string) {
+  await page.evaluate((sectionId) => {
+    const kept = JSON.parse(sessionStorage.getItem('sightline-flow')!) as object
+    sessionStorage.setItem('sightline-flow', JSON.stringify({ ...kept, sectionId }))
+  }, id)
+  // Not a reload: the history entry of an open layer would win over the kept state.
+  await page.goto('/')
+  await page.goto('/mekan')
+  await page.waitForLoadState('networkidle') // eslint-disable-line playwright/no-networkidle
+  await expectSection(page, `${id} Blok`)
+  await glide(page)
+}
+
+/** The seat that Tab reaches in the open section. */
+export const focusSeats = (page: Page) => page.locator('[role=gridcell][tabindex="0"]').focus()
 
 /** Opens a section with a click on the map, on desktop. */
 export async function openSection(page: Page, id: keyof typeof SECTIONS) {

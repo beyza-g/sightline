@@ -2,6 +2,8 @@
 // canvas through, so the contrast depends on what is drawn behind them. axe cannot see a canvas.
 import { expect, test, type Page } from '@playwright/test'
 
+import { choose, enterSection } from './helpers'
+
 /** The worst contrast of each text over the canvas, for the lightest and darkest pixel behind it. */
 const readContrast = (page: Page) =>
   page.evaluate(() => {
@@ -79,7 +81,7 @@ async function expectReadable(page: Page, texts: string[]) {
 /** The controls that must be among the samples. */
 const DESKTOP_TEXTS = {
   'the overview': ['Kategori 1', 'Bana öner'],
-  'an open section': ['Tüm mekân'],
+  'an open section': ['Tüm mekân', 'Kişi başı 2.450 ₺'],
   'the standing area': ['Tüm mekân'],
 }
 const PHONE_TEXTS = {
@@ -122,8 +124,9 @@ for (const [width, height] of [
         await page.waitForLoadState('networkidle') // eslint-disable-line playwright/no-networkidle
         // eslint-disable-next-line playwright/no-conditional-in-test
         if (name) {
-          const list = page.getByRole('navigation', { name: 'Bölümler' })
-          await list.getByRole('button', { name: new RegExp(`^${name}`) }).dispatchEvent('click')
+          // eslint-disable-next-line playwright/no-conditional-in-test
+          if (name === 'Ayakta') await choose(page, 'Blok', 'Ayakta alan')
+          else await enterSection(page, 'D')
           // The glide: the canvas is read at its end.
           await page.waitForTimeout(1000) // eslint-disable-line playwright/no-wait-for-timeout
         }
