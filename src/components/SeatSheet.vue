@@ -4,6 +4,7 @@
 import { computed, onBeforeUnmount, useTemplateRef } from 'vue'
 
 import { useEngine } from '@/composables/useEngine'
+import { useSeatSwipe } from '@/composables/useSeatSwipe'
 import { useSeatPanel, type SeatPanelProps } from '@/composables/useSeatPanel'
 import { panel as copy, placeTitle } from '@/copy'
 import { useFlowStore } from '@/stores/flow'
@@ -29,6 +30,9 @@ const sheet = useTemplateRef('sheet')
 
 const { view, label, previewLabel, details, focus } = useSeatPanel(props, () => sheet.value?.root)
 defineExpose({ focus })
+
+const canvas = useTemplateRef('canvas')
+const swipe = useSeatSwipe(() => props.place, canvas)
 
 onBeforeUnmount(() => emit('box', null))
 
@@ -56,16 +60,21 @@ const category = computed(() => props.place.section.categoryInfo)
 
     <template #default="{ dragging }">
       <!-- Under the edge of a lower sheet nothing can have the focus. -->
-      <div class="preview" :inert="flow.sheet === 'small'">
+      <div class="preview" :class="{ hinted: !place.pit }" :inert="flow.sheet === 'small'">
         <SeatViewCanvas
+          ref="canvas"
+          class="swipe-area"
           :place="place"
           :show-lines="flow.lines"
           :label="previewLabel"
           live
           :held="dragging"
+          v-on="swipe"
         />
-        <SeatSteps :place="place" />
+        <SeatSteps :place="place" rows-only />
       </div>
+      <!-- The standing area has no seats to name. -->
+      <p v-if="!place.pit" class="hint">{{ copy.swipe }}</p>
       <div class="more" :inert="flow.sheet !== 'full'">
         <ViewChips :chips="view.chips" :changed="flow.changed" />
         <div class="switches">
@@ -129,17 +138,29 @@ h2 {
   color: var(--low-text);
   font-weight: 650;
 }
-/* It fills the half sheet. */
+/* With what is under it, it fills the half sheet. */
 .preview {
+  --below: var(--space-12);
   position: relative;
-  height: calc(var(--sheet-half) - var(--sheet-head) - var(--sheet-price) - var(--space-12));
-  margin: 0 var(--space-16) var(--space-12);
+  height: calc(var(--sheet-half) - var(--sheet-head) - var(--sheet-price) - var(--below));
+  margin: 0 var(--space-16) var(--below);
   overflow: clip;
   border-radius: var(--radius-card);
 }
 .preview > canvas:first-child {
   position: absolute;
   inset: 0;
+}
+.hinted {
+  --below: 40px;
+}
+.hint {
+  height: 40px;
+  margin: -40px var(--space-16) 0;
+  color: var(--mute);
+  font-size: 14px;
+  line-height: 40px;
+  text-align: center;
 }
 .more {
   padding: var(--space-4) var(--space-16) var(--space-16);

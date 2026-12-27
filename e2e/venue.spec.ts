@@ -698,32 +698,181 @@ test.describe('quick taps on a phone', () => {
     isMobile: async ({ browserName }, use) => use(browserName !== 'firefox'),
   })
 
-  test('three quick taps move exactly three seats, without zooming the page', async ({ page }) => {
-    await openVenue(page, 1) // row 7 has no third step for a group of three
-    await page.getByRole('button', { name: /^D Blok/ }).press('Enter')
-    await expect(focused(page)).toHaveRole('gridcell')
-    await page.keyboard.press('Home')
-    const row = Number(/Sıra (\d+)/.exec((await focused(page).getAttribute('aria-label'))!)![1])
-    for (let i = row; i < 7; i++) await page.keyboard.press('ArrowDown')
-    for (let i = 1; i < 3; i++) await page.keyboard.press('ArrowRight')
-    await page.keyboard.press('Enter')
-    await expect(title(page)).toHaveText('D Blok, sıra 7, koltuk 3')
+  test('three quick taps move exactly three rows, without zooming the page', async ({ page }) => {
+    await openVenue(page, 1)
+    await choose(page, 'Blok', 'D Blok')
+    await choose(page, 'Sıra', 'Sıra 2')
+    await expect(title(page)).toContainText('D Blok, sıra 2,')
 
-    const right = panel(page).getByRole('button', { name: 'Yan koltuk, sağa' })
-    await expect(right).toHaveCSS('touch-action', 'manipulation')
+    const back = panel(page).getByRole('button', { name: 'Arkaya, bir sıra' })
+    await expect(back).toHaveCSS('touch-action', 'manipulation')
     await glide(page) // the sheet has slid in
     // Fixed points, as a thumb taps: a button that moved between taps would be missed.
-    const box = (await right.boundingBox())!
+    const box = (await back.boundingBox())!
+    expect(box).toMatchObject({ width: 44, height: 44 })
     for (let i = 0; i < 3; i++) {
       await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2)
     }
 
-    await expect(title(page)).toHaveText('D Blok, sıra 7, koltuk 6')
+    await expect(title(page)).toContainText('D Blok, sıra 5,')
     await glide(page)
-    await expect(title(page)).toHaveText('D Blok, sıra 7, koltuk 6')
+    await expect(title(page)).toContainText('D Blok, sıra 5,')
     expect(await page.evaluate(() => window.visualViewport!.scale)).toBe(1)
   })
 })
+
+// v1.2, session 7 (ADR-19).
+for (const viewport of [
+  { width: 390, height: 844 },
+  { width: 320, height: 568 },
+]) {
+  test.describe(`swipe to the next seat, ${viewport.width} px`, () => {
+    test.use({
+      viewport,
+      hasTouch: true,
+      isMobile: async ({ browserName }, use) => use(browserName !== 'firefox'),
+    })
+
+    const view = (page: Page) => panel(page).locator('.preview canvas')
+    const viewImage = (page: Page) =>
+      view(page).evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL())
+    async function select(page: Page, seat = '3') {
+      await openVenue(page, 1)
+      await choose(page, 'Blok', 'D Blok')
+      await choose(page, 'Sıra', 'Sıra 7')
+      await choose(page, 'Koltuk', seat)
+      await expect(title(page)).toHaveText(`D Blok, sıra 7, koltuk ${seat}`)
+      await glide(page)
+    }
+    async function press(page: Page) {
+      const box = (await view(page).boundingBox())!
+      const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      return { x, y, width: box.width }
+    }
+
+    test('three quick swipes move exactly three seats', async ({ page }) => {
+      await select(page)
+      await expect(view(page)).toHaveCSS('touch-action', 'pan-y pinch-zoom')
+      for (let i = 0; i < 3; i++) {
+        const { x, y, width } = await press(page)
+        await page.mouse.move(x - width * 0.3, y, { steps: 3 })
+        await page.mouse.up()
+      }
+      await expect(title(page)).toHaveText('D Blok, sıra 7, koltuk 6')
+      await glide(page)
+      await expect(title(page)).toHaveText('D Blok, sıra 7, koltuk 6')
+      await expect(place(page)).toContainText('koltuk 6')
+    })
+
+    test('the view follows the finger, and a short swipe returns', async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'no-preference' })
+      await select(page)
+      const { x, y, width } = await press(page)
+      await page.mouse.move(x - width * 0.18, y, { steps: 3 })
+      await page.waitForTimeout(200) // eslint-disable-line playwright/no-wait-for-timeout
+      const held = await viewImage(page)
+      await page.mouse.move(x - width * 0.12, y)
+      await expect.poll(() => viewImage(page)).not.toBe(held)
+      await page.waitForTimeout(200) // eslint-disable-line playwright/no-wait-for-timeout
+      await page.mouse.up()
+      await glide(page)
+      await expect(title(page)).toHaveText('D Blok, sıra 7, koltuk 3')
+    })
+
+    test('reduced motion jumps to the new seat on release', async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await select(page)
+      const before = await viewImage(page)
+      const { x, y, width } = await press(page)
+      await page.mouse.move(x - width * 0.5, y, { steps: 3 })
+      await page.waitForTimeout(100) // eslint-disable-line playwright/no-wait-for-timeout
+      expect(await viewImage(page)).toBe(before)
+      await page.mouse.up()
+      await expect(title(page)).toHaveText('D Blok, sıra 7, koltuk 4')
+      await expect.poll(() => viewImage(page)).not.toBe(before)
+      const after = await viewImage(page)
+      await glide(page)
+      expect(await viewImage(page)).toBe(after)
+    })
+
+    test('only ↑ ↓ are on the view, and the hint is under it', async ({ page }) => {
+      await select(page)
+      await expect(panel(page).locator('.steps button')).toHaveCount(2)
+      const hint = panel(page).getByText('Yan koltuk için görüntüyü kaydır')
+      await expect(hint).toBeInViewport({ ratio: 1 })
+      const box = (await hint.boundingBox())!
+      expect(box.y + box.height).toBeLessThanOrEqual(viewport.height - 90)
+
+      // The standing area: the names of the steps have no metres.
+      await page.keyboard.press('Escape')
+      await page
+        .getByRole('navigation', { name: 'Bölümler' })
+        .getByRole('button', { name: /^Ayakta/ })
+        .press('Enter')
+      await expect(focused(page)).toHaveAccessibleName(/^Ayakta alan/)
+      await page.keyboard.press('Enter')
+      await expect(panel(page).getByRole('button', { name: 'Arkaya', exact: true })).toBeInViewport(
+        { ratio: 1 },
+      )
+      await expect(hint).toHaveCount(0)
+    })
+
+    test('by finger: a swipe steps, a drag up scrolls the full sheet, a pinch zooms', async ({
+      page,
+      browserName,
+    }) => {
+      // eslint-disable-next-line playwright/no-skipped-test
+      test.skip(browserName !== 'chromium', 'touch events come from the Chrome protocol')
+      await select(page)
+      const client = await page.context().newCDPSession(page)
+      const touch = (
+        type: 'touchStart' | 'touchMove' | 'touchEnd',
+        ...points: [number, number][]
+      ) =>
+        client.send('Input.dispatchTouchEvent', {
+          type,
+          touchPoints: points.map(([x, y], id) => ({ x, y, id })),
+        })
+      const middle = async () => {
+        const box = (await view(page).boundingBox())!
+        return [box.x + box.width / 2, box.y + box.height / 2] as const
+      }
+
+      let [x, y] = await middle()
+      await touch('touchStart', [x, y])
+      for (let i = 1; i <= 6; i++) await touch('touchMove', [x - i * 20, y])
+      await touch('touchEnd')
+      await expect(title(page)).toHaveText('D Blok, sıra 7, koltuk 4')
+
+      // A low window, so that the full sheet has something to scroll.
+      await page.setViewportSize({ width: viewport.width, height: 568 })
+      await showDetails(page)
+      await glide(page)
+      ;[x, y] = await middle()
+      const scroller = panel(page).locator('.content')
+      await touch('touchStart', [x, y])
+      for (let i = 1; i <= 6; i++) await touch('touchMove', [x, y - i * 15])
+      await touch('touchEnd')
+      await expect.poll(() => scroller.evaluate((e) => e.scrollTop)).toBeGreaterThan(20)
+      await expect(title(page)).toHaveText('D Blok, sıra 7, koltuk 4')
+
+      await scroller.evaluate((e) => e.scrollTo(0, 0))
+      await glide(page)
+      ;[x, y] = await middle()
+      await touch('touchStart', [x - 20, y], [x + 20, y])
+      for (let i = 1; i <= 6; i++) {
+        await touch('touchMove', [x - 20 - i * 10, y], [x + 20 + i * 10, y])
+      }
+      await touch('touchEnd')
+      await expect
+        .poll(() => page.evaluate(() => window.visualViewport!.scale))
+        .toBeGreaterThan(1.2)
+      await expect(title(page)).toHaveText('D Blok, sıra 7, koltuk 4')
+    })
+  })
+}
 
 // v1.2, session 2 (ADR-19).
 for (const viewport of [DESKTOP, { width: 390, height: 844 }]) {
@@ -885,9 +1034,9 @@ for (const width of [390, 320]) {
       await expect(menu(page, 'Koltuk')).toHaveText('3–5')
 
       // The steps of the panel move the selectors too.
-      await panel(page).getByRole('button', { name: 'Yan koltuk, sağa' }).click()
-      await expect(title(page)).toHaveText('D Blok, sıra 7, koltuk 4–6')
-      await expect(menu(page, 'Koltuk')).toHaveText('4–6')
+      await panel(page).getByRole('button', { name: 'Öne, bir sıra' }).click()
+      await expect(title(page)).toContainText('D Blok, sıra 6,')
+      await expect(menu(page, 'Sıra')).toHaveText('Sıra 6')
     })
 
     test('the people chip changes the size and keeps the place', async ({ page }) => {

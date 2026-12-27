@@ -44,6 +44,11 @@ body {
   touch-action: manipulation;
 }
 
+.app-root .swipe-area {
+  /* To the side is the next seat. Up and down scroll the sheet. */
+  touch-action: pan-y pinch-zoom;
+}
+
 .wide {
   font-stretch: 125%;
   letter-spacing: -0.03em;

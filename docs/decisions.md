@@ -151,6 +151,7 @@ Short ADRs for the Sightline build. Status is "Accepted" unless noted. Reference
 | Confirmation ticket                 | 950 ms       | 700 ms, `power3.out`                             |
 | Zoom buttons (v1.2)                 | none         | 320 ms, `power2.out`                             |
 | Seat sheet on a phone (v1.2)        | 380 ms       | 300 ms, `cubic-bezier(.2, .8, .2, 1)`            |
+| Swipe on the view, release (v1.2)   | none         | 240 ms, `power2.out`                             |
 | Panel, suggestions, plan cone, chip | 340–1500 ms  | Unchanged: not in the spec                       |
 
 The canvas cameras keep the engine's own tweens (ADR-5), with these curves and times. Every new motion has a reduced-motion path.
@@ -214,7 +215,18 @@ The canvas cameras keep the engine's own tweens (ADR-5), with these curves and t
 - The sheet always has its full height and moves with a `transform`, as do the actions and zoom buttons above it. While it is dragged the LED wall waits, or the drag falls to 43 frames per second on a CPU slowed 4 times.
 - The map camera follows small and half. The full sheet covers the map, so it leaves the camera alone, and the map and its actions are `inert`.
 - There is no ✕ and no plan inset on a phone: ← closes the section with its seat, and the map shows the place. Closing only the seat is left to desktop.
-- The four step buttons stay on the view until the swipe of session 7.
+
+**Decision: swipe to the next seat on a phone.** (session 7, backlog 3)
+
+- A swipe on the seat view goes to the free place on that side, the one that ← → and the desktop buttons reach. The picture follows the finger, so a swipe to the left goes to the right.
+- The camera moves between the two places, so every frame is a true view and not two pictures side by side. A finger that comes during a settle takes the camera where it is.
+- It commits at 22% of the width or at 0.45 px/ms. A flick back to the start does not commit. One swipe is one step, however long it is; in the standing area it is 1.4 m.
+- At the end of a row the camera leans 22% of the way to where the next seat would be, and returns.
+- Only ↑ ↓ stay on the view, as 34 px squares with a 44 px touch area. Without a gesture, Koltuk ▾ and the arrow keys go to the side; in the standing area a tap on the map does too.
+- Up and down on the view scroll the sheet, and a pinch zooms the page (`touch-action: pan-y pinch-zoom`, on the view only).
+- With reduced motion the view stays still under the finger and jumps to the new place on release.
+- The hint under the view names seats, so the standing area does not show it. The handoff's dots are left out: only ↑ ↓ are on the view.
+- The steps of the standing area no longer say "1,4 metre" to a screen reader, on desktop too: metres belong under "Detaylar".
 
 **Consequences.** Back returns to the event page only from the overview. Forward and a reload open the suggestions and Compare again; the places in them are calculated, not kept. While "Kaç kişisiniz?" is unanswered no layer is opened from the history. The cross-fade compares paths, so it does not run between layers.
 

@@ -22,6 +22,21 @@ export function stepSideways(group: SeatGroup, direction: -1 | 1): SeatGroup | n
   return null
 }
 
+/**
+ * One seat, or one step in the standing area, to the side, also where nobody can go. At the end of
+ * a row the view leans that way.
+ */
+export function pointBeside(group: Group, direction: 'left' | 'right') {
+  const { x, y, eye } = group
+  if (group.pit) return { x: x + PIT_STEPS[direction][0], y, eye }
+  const { seats } = group.row
+  const i = Math.min(group.startIndex, seats.length - 2)
+  const [seat, next] = [seats[i], seats[i + 1]]
+  if (!seat || !next) return { x, y, eye }
+  const step = (direction === 'right') === (group.section.id !== 'R') ? 1 : -1
+  return { x: x + (next.x - seat.x) * step, y: y + (next.y - seat.y) * step, eye }
+}
+
 /** Same relative place in the next row that has room, at most 5 seats off. direction: -1 = forward, 1 = back. */
 export function stepRow(group: SeatGroup, direction: -1 | 1): SeatGroup | null {
   const { section, size, accessible } = group
@@ -138,5 +153,13 @@ export function createMoves(
     }
   }
 
-  return { moveGroup, placeLabel, compareList, compareDifferences, priceBreakdown, journeyCamera }
+  return {
+    moveGroup,
+    pointBeside,
+    placeLabel,
+    compareList,
+    compareDifferences,
+    priceBreakdown,
+    journeyCamera,
+  }
 }

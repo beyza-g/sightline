@@ -14,6 +14,9 @@ export interface SeatViewOptions {
 /** A group, a point, or journeyCamera(). */
 export type ViewPlace = Place & { nearLimit?: number }
 
+/** Where an eye is. */
+export type ViewPoint = Pick<Place, 'x' | 'y' | 'eye'>
+
 const LED_PLAY = 5000 // ms; short enough to need no pause button (WCAG 2.2.2)
 const LED_STEADY = 0.7 // the share of that time before it slows down
 const LINES_STAY = 420 // ms after an arrival, and the same again to fade out
@@ -45,6 +48,8 @@ export function createSeatView(
     private moving = false
     /** The camera is between two places. Not true while it only settles. */
     private gliding = false
+    /** Where the camera was when a finger took it, until the next go(). */
+    private grabbed: ViewCamera | null = null
     /** The LED picture, 0 to 1. It stops at a whole number, which is the still picture. */
     private phase = 0
     private readonly layers = new ViewLayers()
@@ -84,6 +89,7 @@ export function createSeatView(
       // A new place during a glide: the camera goes on from where it is, without stopping first.
       const ease = this.gliding ? easeOutPower2 : easeInOutCubic
       this.gliding = false
+      this.grabbed = null
       this.layers.clear()
       const from = this.cam && { ...this.cam }
       if (!from || !duration || prefersReducedMotion()) {
@@ -116,6 +122,29 @@ export function createSeatView(
       this.moving = true
       this.gliding = true
       this.raf = requestAnimationFrame(frame)
+    }
+
+    /**
+     * A finger holds the camera at a share of the way to another place, from where it was when the
+     * finger took it, also in the middle of a move. go() lets it go. Nothing moves with reduced motion.
+     */
+    between(to: ViewPoint, share: number) {
+      if (this.dead || !this.cam || prefersReducedMotion()) return
+      this.grabbed ??= { ...this.cam }
+      const from = this.grabbed
+      const k = clamp(share, 0, 1)
+      this.cam = {
+        x: lerp(from.x, to.x, k),
+        y: lerp(from.y, to.y, k),
+        eye: lerp(from.eye, to.eye, k),
+      }
+      // The outline drawing comes in as at the start of go().
+      this.lineOpacity = Math.max(this.lineOpacity, Math.min(1, k * 5))
+      // Not "moving": no frame follows by itself, so "Çizim" and a new size must be able to draw.
+      this.moving = false
+      this.gliding = true // go() carries on without starting from a standstill
+      this.layers.clear()
+      this.redraw()
     }
 
     /**

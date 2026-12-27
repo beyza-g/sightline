@@ -41,11 +41,11 @@ describe('snapTo', () => {
 })
 
 describe('speedAt', () => {
-  const samples = [0, 40, 80, 120].map((time) => ({ time, height: 200 + time }))
+  const samples = [0, 40, 80, 120].map((time) => ({ time, at: 200 + time }))
 
   it('is the speed of the last 100 ms, with its direction', () => {
     expect(speedAt(120, samples)).toBe(1)
-    const down = samples.map(({ time, height }) => ({ time, height: -height }))
+    const down = samples.map(({ time, at }) => ({ time, at: -at }))
     expect(speedAt(120, down)).toBe(-1)
   })
 
