@@ -32,6 +32,8 @@ export interface MapState {
   groupSize?: number
   /** The parts of the canvas covered by UI, so the camera centres on what is left. */
   insets?: MapInsets
+  /** The insets on the overview, which the zoom steps start from. Default: insets. */
+  overviewInsets?: MapInsets
   /** Of the glide, in ms. Default: by what changed (MOTIONS); 0 = jump. */
   duration?: number
 }
@@ -47,6 +49,11 @@ const DRAG_START = 5 // px
 const WHEEL_PAUSE = 200 // ms without wheel events that end a wheel gesture
 const PINCH_OPEN = 1.15 // spread that opens a section on the overview
 const NARROW_CROP = 1.15 // the venue's width in a narrow box, as a share of the box (ADR-19)
+/** The zoom buttons of a phone, as multiples of the overview. */
+const ZOOM_STEPS = [1, 2, 4, 7]
+const STEP_SLACK = 1.15 // a step this close to the current zoom would look like no step
+/** Where the middle of the free part may go while the overview is dragged, in metres. */
+const ROAM = { x0: -34, x1: 34, y0: -4, y1: 38 }
 const REVEAL_MARGIN = 40 // px between a keyboard seat and the edge of the free part
 
 interface Motion {
@@ -59,6 +66,7 @@ const MOTIONS = {
   section: { duration: 850, ease: easeInOutPower3 },
   overview: { duration: 650, ease: easeInOutPower3 },
   settle: { duration: 450, ease: easeOutPower2 },
+  step: { duration: 320, ease: easeOutPower2 },
 } satisfies Record<string, Motion>
 const SELECT_TIME = 180 // ms
 
@@ -84,6 +92,7 @@ export function createMapView(
     private readonly listeners = new AbortController()
 
     private insets = NO_INSETS
+    private overviewInsets: MapInsets | null = null
     private sectionId: string | null = null
     private selection: Group | null = null
     private groupSize = 2
@@ -96,6 +105,12 @@ export function createMapView(
     private pixelRatio = 1
     private raf = 0
     private flying = false
+    /** Where the last glide goes, so that quick zoom steps add up. */
+    private goal: MapCamera | null = null
+    /** The overview is zoomed in by the buttons: it can be dragged, and keeps its labels. */
+    private roaming = false
+    /** The least opacity of the labels: 1 while roaming, and gone when a section has opened. */
+    private labels = 0
     private motion: Motion = MOTIONS.settle
     /** When the selection appeared; it grows in with the first frames of its glide. */
     private selectedAt = -Infinity
@@ -121,6 +136,8 @@ export function createMapView(
         if (!this.cam) return
         // Resizing clears the canvas, so draw at once and not in the next frame.
         this.stop()
+        this.roaming = false
+        this.labels = 0
         this.cam = this.target()
         this.draw()
       })
@@ -139,10 +156,10 @@ export function createMapView(
     }
 
     /** The canvas box, and the part of it that no UI covers. */
-    private size() {
+    private size(insets = this.insets) {
       const width = this.canvas.clientWidth
       const height = this.canvas.clientHeight
-      const { left, right, top, bottom } = this.insets
+      const { left, right, top, bottom } = insets
       return {
         width,
         height,
@@ -155,8 +172,8 @@ export function createMapView(
      * Camera for the whole venue. Narrow boxes look more from above, and the outer edges of F and K
      * run off the screen, so that the rest is larger. The labels stay on it (drawLabels).
      */
-    overview(): MapCamera {
-      const { freeWidth, freeHeight } = this.size()
+    overview(insets = this.insets): MapCamera {
+      const { freeWidth, freeHeight } = this.size(insets)
       const narrow = freeWidth < 700
       const pitch = narrow ? 1.42 : 1.0
       const scale = Math.min(
@@ -197,12 +214,15 @@ export function createMapView(
     }
 
     // Glide to the target. Scale is interpolated on a log curve, so the zoom feels even.
-    private fly({ duration, ease }: Motion) {
-      const to = this.target()
+    private fly({ duration, ease }: Motion, to = this.target()) {
       this.stop()
+      this.goal = to
+      const labelsFrom = this.labels
+      const labelsTo = this.roaming ? 1 : 0
       const from = this.cam
       if (!from || !duration || prefersReducedMotion()) {
         this.cam = to
+        this.labels = labelsTo
         this.redraw()
         return
       }
@@ -219,6 +239,8 @@ export function createMapView(
           pitch: lerp(from.pitch, to.pitch, k),
           scale: Math.exp(lerp(logFrom, logTo, k)),
         }
+        // Back on the overview the labels stay until its own opacity has taken over.
+        this.labels = u < 1 && !this.sectionId ? labelsFrom : lerp(labelsFrom, labelsTo, k)
         this.flying = u < 1
         this.raf = this.flying ? requestAnimationFrame(frame) : 0
         this.draw()
@@ -241,7 +263,7 @@ export function createMapView(
     /** The only way in for state. */
     set(next: MapState) {
       if (this.dead) return
-      const { sectionId, selection, groupSize, insets, duration } = next
+      const { sectionId, selection, groupSize, insets, overviewInsets, duration } = next
       const cameraChanged =
         (sectionId !== undefined && sectionId !== this.sectionId) ||
         (insets !== undefined && !sameInsets(insets, this.insets)) ||
@@ -252,9 +274,11 @@ export function createMapView(
       if (selection !== undefined) this.selection = selection
       if (groupSize !== undefined) this.groupSize = groupSize
       if (insets !== undefined) this.insets = { ...insets }
+      if (overviewInsets !== undefined) this.overviewInsets = overviewInsets
       this.ghost = null
       if (cameraChanged) {
         this.hoveredSection = null
+        this.roaming = false
         // A group chosen together with its section, or the panel that opens for it, is part of the
         // fly-in and adds no camera move of its own.
         if (sectionChanged) this.motion = this.sectionId ? MOTIONS.section : MOTIONS.overview
@@ -398,7 +422,7 @@ export function createMapView(
       const ghost = this.ghostAt(seat)
       const hoveredId = section === 'P' ? 'P' : (section?.id ?? null)
       const canOpen = section === 'P' || (!!section && section.id !== this.sectionId)
-      this.canvas.style.cursor = ghost || canOpen ? 'pointer' : this.sectionId ? 'grab' : 'default'
+      this.canvas.style.cursor = ghost || canOpen ? 'pointer' : this.isFree() ? 'grab' : 'default'
       if (
         ghost?.group?.key !== this.ghost?.group?.key ||
         ghost?.failedSeat !== this.ghost?.failedSeat ||
@@ -411,10 +435,15 @@ export function createMapView(
     }
 
     // Seat of the open section: pick or fail. Standing area: a point, kept inside the area and off
-    // the sound desk. Another section: enter it.
-    click(point: MapPoint) {
-      const seat = this.seatAt(point)
+    // the sound desk. Another section: enter it. A finger is less exact than a mouse, so its tap
+    // takes the nearest place that fits (ADR-19).
+    click(point: MapPoint, isTouch = false) {
       const section = this.sectionAt(point)
+      const isOpen = !!section && section !== 'P' && section.id === this.sectionId
+      const seat = this.seatAt(point)
+      if (isTouch && (seat ? !section || section === 'P' || isOpen : isOpen)) {
+        return this.tapPlace(point, seat)
+      }
       if (seat && (!section || section === 'P' || section.id === this.sectionId)) {
         const group = fitGroup(seat, this.groupSize) // null for a sold seat
         if (group) {
@@ -429,6 +458,21 @@ export function createMapView(
       } else if (section && section.id !== this.sectionId) {
         this.handlers.section(section.id)
       }
+    }
+
+    /** A tap in the open section. The seat is null when none is under the finger. */
+    private tapPlace(point: MapPoint, seat: Seat | null) {
+      const open = sectionsById[this.sectionId!]!
+      const seats = open.rows.flatMap((row) => row.seats)
+      const at = seat ?? this.nearestSeat(seats, point, Infinity)
+      if (!at) return
+      // A wheelchair place is only for a tap on the seat itself.
+      const isMeant = !!seat || at.state !== 'accessible'
+      const group = isMeant ? fitGroup(at, this.groupSize) : null
+      const place = group ?? nearestGroup(at, this.groupSize, open)
+      if (place?.section === open) this.handlers.pick(place)
+      // No room in the whole section, or it is sold out: the toast says where there is.
+      else this.handlers.fail(at, place, at.state === 'sold')
     }
 
     private standingGroupAt(point: MapPoint) {
@@ -463,6 +507,7 @@ export function createMapView(
         project: this.projection(),
         scale,
         zoom: this.zoom(),
+        labels: Math.max(1 - this.zoom(), this.labels),
         insets: this.insets,
         sectionId: this.sectionId,
         hoveredSection: this.hoveredSection,
@@ -525,10 +570,10 @@ export function createMapView(
       if (e.pointerType !== 'touch') this.hover(point)
     }
 
-    /** True when the press drags the map. On the overview a drag does nothing. */
+    /** True when the press drags the map. On the whole overview a drag does nothing. */
     private movePress(press: NonNullable<typeof this.press>, point: MapPoint) {
       press.moved ||= Math.hypot(point[0] - press.start[0], point[1] - press.start[1]) > DRAG_START
-      if (!press.moved || !this.sectionId || !this.cam) return false
+      if (!press.moved || !this.isFree() || !this.cam) return false
       this.pan(point[0] - press.last[0], point[1] - press.last[1])
       press.last = point
       return true
@@ -552,7 +597,9 @@ export function createMapView(
         return
       }
       this.press = null
-      if (isClick && press && !press.moved) this.click(this.positionOf(e))
+      if (isClick && press && !press.moved) {
+        this.click(this.positionOf(e), e.pointerType === 'touch')
+      }
     }
 
     private pointerLeave(e: PointerEvent) {
@@ -580,16 +627,17 @@ export function createMapView(
       pinch.distance = distance
       pinch.middle = middle
       if (pinch.done) return
-      if (this.sectionId) this.pan(dx, dy)
+      if (this.isFree()) this.pan(dx, dy)
       pinch.done = this.zoomOrOpen(factor, pinch.spread, middle)
     }
 
     /**
-     * One step of a pinch: zooms inside a section, or opens one from the overview. True when it
-     * has opened or closed a section, so the rest of the gesture is ignored.
+     * One step of a pinch: zooms inside a section or the zoomed overview, or opens a section from
+     * the whole overview. True when it has opened or closed one, so the rest of the gesture is
+     * ignored.
      */
     private zoomOrOpen(factor: number, spread: number, middle: MapPoint) {
-      if (this.sectionId) return this.zoomBy(factor, middle)
+      if (this.isFree()) return this.zoomBy(factor, middle)
       return spread > PINCH_OPEN && this.openAt(middle)
     }
 
@@ -616,17 +664,70 @@ export function createMapView(
       const { cam } = this
       if (!cam) return
       this.stop()
-      this.cam = {
+      this.cam = this.inRoam({
         ...cam,
         x: cam.x - dx / cam.scale,
         y: cam.y - dy / cam.scale / Math.sin(cam.pitch),
-      }
+      })
       this.ghost = null
       this.redraw()
     }
 
+    /** The camera can be moved by hand: in a section, and on the zoomed overview. */
+    private isFree() {
+      return !!this.sectionId || this.roaming
+    }
+
+    /** Keeps the venue on the screen while the overview is dragged. */
+    private inRoam(cam: MapCamera): MapCamera {
+      if (!this.roaming) return cam
+      return { ...cam, x: clamp(cam.x, ROAM.x0, ROAM.x1), y: clamp(cam.y, ROAM.y0, ROAM.y1) }
+    }
+
+    /** The scale of the whole venue. The seat panel leaves less room, and must not move the steps. */
+    private stepBase() {
+      return this.overview(this.overviewInsets ?? this.insets).scale
+    }
+
+    /** The scale of the next zoom step that way, or null at the end. The lowest is the overview. */
+    private nextStep(direction: 1 | -1): number | null {
+      const now = (this.flying ? this.goal : this.cam)?.scale
+      if (!now) return null
+      const lowest = this.stepBase()
+      const scales = ZOOM_STEPS.map((step) => Math.min(step * lowest, MAX_SCALE))
+      if (direction > 0) return scales.find((scale) => scale > now * STEP_SLACK) ?? null
+      const lower = scales.filter((scale) => scale * STEP_SLACK < now).at(-1)
+      // A section is never the overview, however close its zoom is.
+      return lower ?? (this.sectionId ? lowest : null)
+    }
+
+    canStep(direction: 1 | -1): boolean {
+      return this.nextStep(direction) !== null
+    }
+
+    /** One press of + or −, around the middle of the free part. */
+    step(direction: 1 | -1) {
+      const cam = this.flying ? this.goal : this.cam
+      const scale = this.nextStep(direction)
+      if (this.dead || !cam || !scale) return
+      this.ghost = null
+      if (scale === this.stepBase()) return this.toOverview(MOTIONS.step)
+      if (!this.sectionId) {
+        this.roaming = true
+        this.labels = 1
+      }
+      this.fly(MOTIONS.step, { ...cam, scale })
+    }
+
+    /** Closes the section, or takes the zoomed overview back to the whole one. */
+    private toOverview(motion: Motion) {
+      if (this.sectionId) return this.handlers.section(null)
+      this.roaming = false
+      this.fly(motion)
+    }
+
     /**
-     * Zooms inside a section, around the canvas centre or an anchor point.
+     * Zooms by hand, around the canvas centre or an anchor point.
      * Zooming out near the overview goes back to it; then this returns true.
      */
     private zoomBy(factor: number, anchor?: MapPoint) {
@@ -635,7 +736,7 @@ export function createMapView(
       const min = this.overview().scale
       const scale = clamp(cam.scale * factor, min, MAX_SCALE)
       if (factor < 1 && scale < min * 1.22) {
-        this.handlers.section(null)
+        this.toOverview(MOTIONS.overview)
         return true
       }
       this.stop()
@@ -646,6 +747,7 @@ export function createMapView(
         this.cam.x += (anchor[0] - this.insets.left - freeWidth / 2) * shift
         this.cam.y += ((anchor[1] - this.insets.top - freeHeight / 2) * shift) / Math.sin(cam.pitch)
       }
+      this.cam = this.inRoam(this.cam)
       this.redraw()
       return false
     }
@@ -667,7 +769,7 @@ export function createMapView(
       if (now - this.lastWheel > WHEEL_PAUSE) this.wheelSpent = false
       this.lastWheel = now
       if (this.wheelSpent || this.flying || !this.cam || !e.deltaY) return
-      if (this.sectionId) {
+      if (this.isFree()) {
         // A trackpad pinch arrives as a wheel event with ctrlKey and much smaller steps.
         // The clamp is for a real mouse wheel with Ctrl held.
         const step = e.ctrlKey ? clamp(e.deltaY, -25, 25) * 0.01 : e.deltaY * 0.0016

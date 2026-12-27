@@ -610,6 +610,227 @@ describe('on a phone', () => {
   })
 })
 
+// v1.2 session 5 (ADR-19). At 390×844 without the ribbon, with the insets of VenueMap.
+describe('zoom steps', () => {
+  const OVERVIEW = { left: 6, right: 6, top: 64, bottom: 148 }
+  const openPhone = (state: MapState = {}) => {
+    const { port } = createPair()
+    const created = createMap(port, 390, 812)
+    const { canvas, handlers, map } = created
+    handlers.section.mockImplementation((sectionId) => map.set({ sectionId }))
+    map.set({ insets: OVERVIEW, overviewInsets: OVERVIEW, ...state, duration: 0 })
+    tick()
+    const drag = ([x, y]: MapPoint, dx: number, dy: number) => {
+      const send = (type: string, clientX: number, clientY: number) =>
+        canvas.dispatchEvent(
+          new PointerEvent(type, { clientX, clientY, pointerId: 1, pointerType: 'touch' }),
+        )
+      send('pointerdown', x, y)
+      send('pointermove', x + dx, y + dy)
+      send('pointerup', x + dx, y + dy)
+      tick()
+    }
+    const whole = map.overview().scale
+    return { ...created, engine: port, drag, whole, zoom: () => map.camera!.scale / whole }
+  }
+  const press = (map: MapView, direction: 1 | -1) => {
+    map.step(direction)
+    finishGlide()
+  }
+
+  it('are 1, 2, 4 and 7 times the overview, and end there', () => {
+    const { map, zoom } = openPhone()
+    const seen = [zoom()]
+    expect(map.canStep(-1)).toBe(false)
+    for (let i = 0; i < 3; i++) {
+      press(map, 1)
+      seen.push(zoom())
+    }
+    expect(map.canStep(1)).toBe(false)
+    press(map, 1)
+    for (let i = 0; i < 4; i++) {
+      seen.push(zoom())
+      press(map, -1)
+    }
+    expect(seen.map((value) => Number(value.toFixed(3)))).toEqual([1, 2, 4, 7, 7, 4, 2, 1])
+    expect(rounded(map.camera!)).toEqual(rounded(map.overview()))
+  })
+
+  it('add up when pressed quickly, in 320 ms', () => {
+    const { map, zoom } = openPhone()
+    map.step(1)
+    tick(100)
+    map.step(1)
+    tick(310)
+    expect(frames.size).toBe(1)
+    tick(10)
+    expect(frames.size).toBe(0)
+    expect(zoom()).toBeCloseTo(4)
+  })
+
+  it('jump with reduced motion', () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    const { map, zoom } = openPhone()
+    map.step(1)
+    expect(zoom()).toBeCloseTo(2)
+    map.step(-1)
+    expect(map.camera).toEqual(map.overview())
+  })
+
+  it('zoom inside a section, and − at the lowest step closes it', () => {
+    const { handlers, map, zoom } = openPhone({ sectionId: 'D' })
+    press(map, -1)
+    expect(zoom()).toBeCloseTo(2)
+    expect(handlers.section).not.toHaveBeenCalled()
+    press(map, -1)
+    expect(handlers.section.mock.calls).toEqual([[null]])
+    expect(rounded(map.camera!)).toEqual(rounded(map.overview()))
+  })
+
+  it('do not depend on the seat panel', () => {
+    const { engine, map, zoom } = openPhone({ sectionId: 'D' })
+    const group = engine.placeInSection(engine.sectionsById.D!, 2)
+    map.set({ selection: group, insets: { ...OVERVIEW, bottom: 576 }, duration: 0 })
+    press(map, 1)
+    expect(zoom()).toBeCloseTo(7)
+  })
+
+  it('never pass 74 px per metre, also where that is under 7 times', () => {
+    const { map } = open()
+    for (let i = 0; i < 5; i++) press(map, 1)
+    expect(map.camera!.scale).toBeCloseTo(74)
+    expect(map.canStep(1)).toBe(false)
+  })
+
+  it('let the overview be dragged above 1×, but not off the screen', () => {
+    const { drag, handlers, map } = openPhone()
+    drag([200, 400], 50, 0)
+    expect(map.camera).toEqual(map.overview())
+    press(map, 1)
+    const before = map.camera!
+    drag([200, 400], 50, 0)
+    expect(map.camera!.x).toBeCloseTo(before.x - 50 / before.scale)
+    drag([200, 400], 5000, 5000)
+    expect([map.camera!.x, map.camera!.y]).toEqual([-34, -4])
+    expect(handlers.section).not.toHaveBeenCalled()
+
+    press(map, -1)
+    expect(rounded(map.camera!)).toEqual(rounded(map.overview()))
+    drag([200, 400], 50, 0)
+    expect(rounded(map.camera!)).toEqual(rounded(map.overview()))
+  })
+
+  it.each([1, 2, 3])('keep the prices, and a tap still opens a block (%i ×)', (presses) => {
+    const { engine, handlers, map } = openPhone()
+    for (let i = 0; i < presses; i++) press(map, 1)
+    const { labels } = map['hits']!
+    expect(labels).toHaveLength(engine.geometry.sections.length + 1)
+    const c = labels.find(({ id }) => id === 'C')!
+    // The labels of blocks off the screen are off it too.
+    expect(labels.find(({ id }) => id === 'F')!.x).toBeLessThan(0)
+    map.click([c.x + c.width / 2, c.y + c.height / 2], true)
+    expect(handlers.section.mock.calls).toEqual([['C']])
+    finishGlide()
+    expect(map['hits']!.labels).toEqual([])
+  })
+
+  it('leave the pinch free on the zoomed overview, down to the whole one', () => {
+    const { canvas, handlers, map, zoom } = openPhone()
+    press(map, 1)
+    const send = (type: string, pointerId: number, clientX: number) =>
+      canvas.dispatchEvent(
+        new PointerEvent(type, { clientX, clientY: 400, pointerId, pointerType: 'touch' }),
+      )
+    send('pointerdown', 1, 100)
+    send('pointerdown', 2, 200)
+    send('pointermove', 2, 250)
+    expect(zoom()).toBeCloseTo(3)
+    send('pointermove', 2, 130)
+    finishGlide()
+    expect(rounded(map.camera!)).toEqual(rounded(map.overview()))
+    expect(handlers.section).not.toHaveBeenCalled()
+  })
+})
+
+describe('a tap in an open section', () => {
+  const tapAll = (sectionId: string, groupSize: number) => {
+    const created = open({ sectionId, groupSize })
+    const { handlers, map } = created
+    let taps = 0
+    for (let x = 5; x < WIDTH; x += 9) {
+      for (let y = 5; y < HEIGHT; y += 9) {
+        const section = map.sectionAt([x, y])
+        if (section === 'P' || section?.id !== sectionId) continue
+        taps++
+        map.click([x, y], true)
+      }
+    }
+    return { ...created, handlers, taps }
+  }
+
+  it.each(['A', 'C', 'D', 'F', 'H', 'L', 'R'])('always finds a place in %s', (id) => {
+    const { handlers, taps } = tapAll(id, 2)
+    expect(taps).toBeGreaterThan(100)
+    expect(handlers.pick).toHaveBeenCalledTimes(taps)
+    expect(handlers.pick.mock.calls.every(([group]) => group.section.id === id)).toBe(true)
+    expect(handlers.fail).not.toHaveBeenCalled()
+  })
+
+  it('reports a sold-out section wherever it is tapped', () => {
+    const { handlers, taps } = tapAll('B', 2)
+    expect(handlers.fail).toHaveBeenCalledTimes(taps)
+    expect(handlers.pick).not.toHaveBeenCalled()
+  })
+
+  it('takes the nearest place for a sold seat, where a mouse is offered it', () => {
+    const { engine, handlers, map, pointer, pointOfSeat } = open({ sectionId: 'D', groupSize: 2 })
+    const sold = engine.sectionsById
+      .D!.rows.flatMap((r) => r.seats)
+      .find((s) => s.state === 'sold')!
+    const nearest = engine.nearestGroup(sold, 2, sold.sectionRef)!
+    const point = pointOfSeat(sold.id)
+    pointer('pointerdown', point)
+    pointer('pointerup', point)
+    expect(handlers.pick).not.toHaveBeenCalled()
+    expect(handlers.fail.mock.calls.map(([seat, group]) => [seat.id, group?.key])).toEqual([
+      [sold.id, nearest.key],
+    ])
+    pointer('pointerdown', point, { pointerType: 'touch' })
+    pointer('pointerup', point, { pointerType: 'touch' })
+    expect(handlers.pick.mock.calls.map(([group]) => group.key)).toEqual([nearest.key])
+    expect(handlers.fail).toHaveBeenCalledOnce()
+    expect(map.seatAt(point)).toBe(sold)
+  })
+
+  it('chooses a wheelchair place only when that seat is tapped', () => {
+    const { engine, handlers, map, pointOfSeat } = open({ groupSize: 1 })
+    const seats = engine.allSeats.filter((seat) => seat.state === 'accessible')
+    expect(seats.length).toBeGreaterThan(0)
+    for (const seat of seats) {
+      map.set({ sectionId: seat.sectionRef.id, duration: 0 })
+      tick()
+      handlers.pick.mockClear()
+      const [x, y] = pointOfSeat(seat.id)
+      map.click([x, y], true)
+      expect(handlers.pick.mock.calls[0]![0].seats).toEqual([seat])
+      for (const [dx, dy] of [
+        [0, 45],
+        [0, -45],
+        [45, 0],
+        [-45, 0],
+      ] as const) {
+        handlers.pick.mockClear()
+        if (map.seatAt([x + dx, y + dy])?.state === 'accessible') continue
+        map.click([x + dx, y + dy], true)
+        const accessible = handlers.pick.mock.calls.filter(
+          ([group]) => 'accessible' in group && group.accessible,
+        )
+        expect(accessible).toEqual([])
+      }
+    }
+  })
+})
+
 describe('previewSeat', () => {
   it('pans a seat outside the free part into view, also after a glide', () => {
     const { engine, map } = open({ sectionId: 'D' })
