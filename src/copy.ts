@@ -1,5 +1,5 @@
 // Turkish strings from design/copy-tr.md. Strings marked "new" are not in that file.
-import type { Group, Seat, SeatState } from '@/engine'
+import type { Direction, Group, Seat, SeatState } from '@/engine'
 
 /** new: while the pictures of the venue are on their way (spec §9, gap 5). */
 export const LOADING = 'Yükleniyor…'
@@ -205,6 +205,8 @@ export const panel = {
   /** The seat sheet of a phone (docs/v1.2-design.md). */
   proceedShort: 'Devam et',
   peopleFee: (size: number) => `${venue.people(size)}, hizmet dahil`,
+  /** Under the view: a swipe moves to the next seat. */
+  swipe: 'Yan koltuk için görüntüyü kaydır',
   compareOthers: 'Başka yerlerle karşılaştır',
   /** new, the handle of the sheet for screen readers */
   grow: 'Paneli büyüt',
@@ -221,7 +223,7 @@ export const panel = {
 }
 
 /** The four step buttons: what is on the button, and (new) what a screen reader adds. */
-export const step = {
+export const step: Record<'seats' | 'standing', Record<Direction, [string, string?]>> = {
   seats: {
     left: ['Yan koltuk', 'sola'],
     forward: ['Öne', 'bir sıra'],
@@ -229,10 +231,10 @@ export const step = {
     right: ['Yan koltuk', 'sağa'],
   },
   standing: {
-    left: ['Sola', '1,4 metre'],
-    forward: ['Öne', '1,4 metre'],
-    back: ['Arkaya', '1,4 metre'],
-    right: ['Sağa', '1,4 metre'],
+    left: ['Sola'],
+    forward: ['Öne'],
+    back: ['Arkaya'],
+    right: ['Sağa'],
   },
 }
 

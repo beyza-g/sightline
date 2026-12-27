@@ -44,14 +44,15 @@ export const afterStep = (size: SheetSize, step: 1 | -1): SheetSize =>
 
 export interface Sample {
   time: number
-  height: number
+  /** In px, along the way of the finger. */
+  at: number
 }
 /** The speed at the release. A finger that has stopped before it has none. */
 export function speedAt(time: number, samples: readonly Sample[]) {
   const recent = samples.filter((sample) => time - sample.time <= FLICK_TIME)
   const first = recent[0]
   if (!first || time <= first.time) return 0
-  return (recent.at(-1)!.height - first.height) / (time - first.time)
+  return (recent.at(-1)!.at - first.at) / (time - first.time)
 }
 
 /** `body` is the part that moves. Its CSS height is the full height of the sheet. */
@@ -123,7 +124,7 @@ export function useSheetSnap(body: Ref<HTMLElement | null>, size: Ref<SheetSize>
       dragged = dragging.value = true
       const { small, full } = heights.value
       const height = Math.min(full, Math.max(small, drag.from + up))
-      drag.samples.push({ time: e.timeStamp, height })
+      drag.samples.push({ time: e.timeStamp, at: height })
       show(height, false)
     },
     pointerup(e: PointerEvent) {

@@ -4,14 +4,14 @@ import { onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue'
 
 import { useEngine } from '@/composables/useEngine'
 import { useImagesReady } from '@/composables/useImagesReady'
-import type { SeatView, ViewPlace } from '@/engine'
+import type { SeatView, ViewPlace, ViewPoint } from '@/engine'
 import LoadingNote from './LoadingNote.vue'
 
 type SectionPlace = ViewPlace & { section?: { id: string } }
 
 const props = defineProps<{
   place: SectionPlace
-  /** Of the camera move, in ms. Default: 480 inside a section, 700 across sections. */
+  /** Of the camera move, in ms. Default: 480 inside a section, 700 across sections, 240 after a drag. */
   duration?: number
   showLines?: boolean
   thumb?: boolean
@@ -30,6 +30,23 @@ const canvas = useTemplateRef('canvas')
 let view: SeatView | null = null
 let observer: ResizeObserver | null = null
 
+/** ms from the release of a finger to the place. */
+const SWIPE = 240
+let isDragged = false
+
+/** A finger holds the camera on the way to a place beside this one. */
+function between(to: ViewPoint, share: number) {
+  isDragged = true
+  view?.between(to, share)
+}
+/** Released without a new place. */
+function back() {
+  if (!isDragged) return
+  isDragged = false
+  view?.go(props.place, SWIPE)
+}
+defineExpose({ between, back })
+
 onMounted(() => {
   view = new (useEngine().SeatView)(canvas.value!, { thumb: props.thumb, live: props.live })
   view.setShowLines(!!props.showLines)
@@ -42,7 +59,8 @@ watch(
   () => props.place,
   (to, from) => {
     const same = to.section?.id === from.section?.id
-    view?.go(to, props.duration ?? (same ? 480 : 700))
+    view?.go(to, props.duration ?? (isDragged ? SWIPE : same ? 480 : 700))
+    isDragged = false
   },
 )
 watch(
