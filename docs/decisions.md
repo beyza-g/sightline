@@ -170,7 +170,7 @@ The canvas cameras keep the engine's own tweens (ADR-5), with these curves and t
 - Each open layer has its own history entry, with the same address `/mekan`. The entry's state lists the layers open there. `useLayerHistory` writes it through the router (`push` with `state` and `force`).
 - The store leads: a button or Esc closes the layer at once, and the history then goes back by as many entries. On Back, Forward and a reload the entry leads, and the store follows.
 - A layer that is replaced (another section, or a suggestion instead of the sheet) goes back first and then adds the new entry, so Forward never opens something from an abandoned path.
-- The seat alone is no layer. The panel's ✕ still clears the selection and leaves the section open.
+- Intended difference: the ✕ of the seat panel removes the seat and leaves the section open, while Back, Esc and ← close a layer, here the section with its seat. The seat alone is no layer.
 - On a phone the ← of the header closes the open section too. On the overview, and on desktop at any time, it leads to the event page.
 
 **Consequences.** Back returns to the event page only from the overview. Forward and a reload open the suggestions and Compare again; the places in them are calculated, not kept. While "Kaç kişisiniz?" is unanswered no layer is opened from the history. The cross-fade compares paths, so it does not run between layers.

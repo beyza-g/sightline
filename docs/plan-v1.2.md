@@ -112,7 +112,7 @@ Backlog 8 shipped in v1.1.0. `main` stays releasable throughout: each session le
 **Done**
 
 - [ ] From compare, Back never skips to the event page
-- [ ] Esc, ✕, ← and Back all end in the same state
+- [ ] Esc, ← and Back all end in the same state, as do the close buttons of the suggestions and compare. The seat panel's ✕ only removes the seat (ADR-19)
 - [ ] Focus lands where Esc puts it
 
 ## Session 3: selectors and people chip on mobile
