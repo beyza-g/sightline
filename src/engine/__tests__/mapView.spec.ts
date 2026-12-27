@@ -188,7 +188,6 @@ describe('hit tests match the oracle', { timeout: 20_000 }, () => {
   const inset = { left: 0, right: 420, top: 0, bottom: 0 }
   const cases: [name: string, size: [number, number], state: MapState][] = [
     ['overview', [WIDTH, HEIGHT], {}],
-    ['overview, mobile', [390, 844], {}],
     ['section D', [WIDTH, HEIGHT], { sectionId: 'D', groupSize: 3 }],
     ['section F with a panel', [WIDTH, HEIGHT], { sectionId: 'F', groupSize: 8, insets: inset }],
     ['section L', [WIDTH, HEIGHT], { sectionId: 'L', groupSize: 1 }],
@@ -508,10 +507,106 @@ describe('labels', () => {
     expect(drawn[drawn.indexOf('F') + 2]).toBe("Kısıtlı 1.150 ₺'den")
   })
 
-  it('break it into two lines on mobile', () => {
+  it('put ◐ before it on mobile, without the ₺', () => {
     const { drawn } = texts(390, 844)
     const f = drawn.indexOf('F')
-    expect(drawn.slice(f, f + 4)).toEqual(['F', '1.450 ₺', 'Kısıtlı', "1.150'den"])
+    expect(drawn.slice(f, f + 3)).toEqual(['F', '1.450 ₺', '1.150'])
+  })
+})
+
+// Not against the oracle: v1.2 has a camera and label places of its own there (ADR-19).
+describe('on a phone', () => {
+  const SIZES = [
+    [390, 812, 'at 390×844'],
+    [320, 536, 'at 320×568'],
+  ] as const // without the ribbon
+  const OVERVIEW = { left: 6, right: 6, top: 64, bottom: 148 }
+  const STANDING = { ...OVERVIEW, bottom: 128 }
+
+  /** Text about as wide as Archivo's, which the mock above does not need. */
+  const measured = (width: number, height: number, state: MapState) => {
+    let font = 10
+    const set = vi.fn<(key: string | symbol, value: unknown) => void>((key, value) => {
+      if (key === 'font') font = Number(/([\d.]+)px/.exec(String(value))![1])
+    })
+    const old = methods.measureText
+    const fillText = vi.fn<(text: string) => void>()
+    vi.mocked(HTMLCanvasElement.prototype.getContext).mockReturnValue(
+      new Proxy(context, { set: (_, key, value) => (set(key, value), true) }) as never,
+    )
+    methods.measureText = (text: string) => ({ width: text.length * font * 0.6 })
+    methods.fillText = fillText
+    const { port } = createPair()
+    const { map } = createMap(port, width, height)
+    map.set({ ...state, duration: 0 })
+    tick()
+    methods.measureText = old
+    delete methods.fillText
+    return { engine: port, map, drawn: fillText.mock.calls.map(([text]) => text) }
+  }
+
+  it.each(SIZES)('%i×%i: the labels stay on the screen and apart', (width, height) => {
+    const { engine, map } = measured(width, height, { insets: OVERVIEW })
+    const { labels } = map['hits']!
+    expect(labels).toHaveLength(engine.geometry.sections.length + 1)
+    for (const l of labels) {
+      expect(l.x).toBeGreaterThanOrEqual(0)
+      expect(l.x + l.width).toBeLessThanOrEqual(width)
+      expect(l.y).toBeGreaterThanOrEqual(OVERVIEW.top)
+      expect(l.y + l.height).toBeLessThanOrEqual(height - OVERVIEW.bottom)
+    }
+    const overlaps = labels.flatMap((a, i) =>
+      labels
+        .slice(i + 1)
+        .filter(
+          (b) =>
+            a.x < b.x + b.width &&
+            b.x < a.x + a.width &&
+            a.y < b.y + b.height &&
+            b.y < a.y + a.height,
+        )
+        .map((b) => a.id + b.id),
+    )
+    expect(overlaps).toEqual([])
+  })
+
+  it.each(SIZES)('%i×%i: every price is on the overview', (width, height) => {
+    const { engine, drawn } = measured(width, height, { insets: OVERVIEW })
+    const { sections, pit } = engine.geometry
+    const plain = (price: number) => engine.formatPrice(price).replace(' ₺', '')
+    const prices = sections.flatMap((s) => {
+      const restricted = engine.restrictedFrom(s)
+      return [
+        s.soldOut ? 'Tükendi' : engine.formatPrice(s.price),
+        ...(restricted ? [plain(restricted)] : []),
+      ]
+    })
+    expect(drawn.filter((text) => /\d{3}|Tükendi/.test(text))).toEqual([
+      ...prices,
+      engine.formatPrice(pit.price),
+    ])
+  })
+
+  it.each(SIZES)('%i×%i: a tap on a label or a seat finds its section', (width, height) => {
+    const { map } = measured(width, height, { insets: OVERVIEW })
+    const { labels, seats } = map['hits']!
+    const idAt = (point: MapPoint) => {
+      const section = map.sectionAt(point)
+      return section === 'P' ? 'P' : section?.id
+    }
+    for (const l of labels) expect(idAt([l.x + l.width / 2, l.y + l.height / 2])).toBe(l.id)
+    const isUnderLabel = ([x, y]: MapPoint) =>
+      labels.some((l) => x >= l.x && x <= l.x + l.width && y >= l.y && y <= l.y + l.height)
+    const wrong = [...seats].filter(([seat, [x, y]]) => {
+      return x > 0 && x < width && !isUnderLabel([x, y]) && idAt([x, y]) !== seat.sectionRef.id
+    })
+    expect(wrong.map(([seat]) => seat.id)).toEqual([])
+  })
+
+  it.each(SIZES)('%i×%i: no label is left in the open standing area', (width, height) => {
+    const { map, drawn } = measured(width, height, { sectionId: 'P', insets: STANDING })
+    expect(map['hits']!.labels).toEqual([])
+    expect(drawn.filter((text) => text.includes('₺'))).toEqual([])
   })
 })
 

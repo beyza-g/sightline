@@ -46,6 +46,7 @@ const MAX_SCALE = 74
 const DRAG_START = 5 // px
 const WHEEL_PAUSE = 200 // ms without wheel events that end a wheel gesture
 const PINCH_OPEN = 1.15 // spread that opens a section on the overview
+const NARROW_CROP = 1.15 // the venue's width in a narrow box, as a share of the box (ADR-19)
 const REVEAL_MARGIN = 40 // px between a keyboard seat and the edge of the free part
 
 interface Motion {
@@ -150,13 +151,16 @@ export function createMapView(
       }
     }
 
-    /** Camera for the whole venue. Narrow boxes look more from above, so the venue fits the width. */
+    /**
+     * Camera for the whole venue. Narrow boxes look more from above, and the outer edges of F and K
+     * run off the screen, so that the rest is larger. The labels stay on it (drawLabels).
+     */
     overview(): MapCamera {
       const { freeWidth, freeHeight } = this.size()
       const narrow = freeWidth < 700
       const pitch = narrow ? 1.42 : 1.0
       const scale = Math.min(
-        (freeWidth * (narrow ? 0.99 : 0.93)) / (narrow ? 69.5 : 72),
+        (freeWidth * (narrow ? 0.99 * NARROW_CROP : 0.93)) / (narrow ? 69.5 : 72),
         (freeHeight * 0.98) / (50 * Math.sin(pitch) + (narrow ? 4 : 5)),
       )
       return { x: 0, y: narrow ? 12.5 : 11.2, z: 3, scale, pitch }
@@ -260,6 +264,16 @@ export function createMapView(
       } else {
         this.redraw()
       }
+    }
+
+    /**
+     * 0 on the overview, 1 in a section. In a narrow box the standing area is only 1.8 times the
+     * overview, so there the labels must be gone sooner.
+     */
+    private zoom() {
+      const { freeWidth } = this.size()
+      const range = freeWidth < 700 ? 0.5 : 1.1
+      return clamp((this.cam!.scale / this.overview().scale - 1.15) / range, 0, 1)
     }
 
     /** From metres to the canvas, with the current camera. */
@@ -448,7 +462,7 @@ export function createMapView(
         ratio,
         project: this.projection(),
         scale,
-        zoom: clamp((scale / this.overview().scale - 1.15) / 1.1, 0, 1),
+        zoom: this.zoom(),
         insets: this.insets,
         sectionId: this.sectionId,
         hoveredSection: this.hoveredSection,

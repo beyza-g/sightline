@@ -82,6 +82,8 @@ const STAGE_X = 11
 const PERSON = 1.85 // metres
 /** Pixels per metre. Above it seats are sprites, below it batched paths. */
 const SPRITE_SCALE = 20
+/** Pixels between a mobile label and the edge of the screen. */
+const LABEL_EDGE = 4
 const LAMP_REACH = 0.55 // metres
 const LAMP_STRENGTH = 0.6 // small practical lights: the stage stays the focal point
 
@@ -805,10 +807,12 @@ export function createMapRenderer({ geometry, scene, art: stageArt }: MapDeps) {
       const opacity = 1 - zoom
       if (opacity <= 0) return
       const narrow = width - insets.left - insets.right < 700
-      const nameFont = `800 ${narrow ? 12 : 16}px Archivo, sans-serif`
-      const priceFont = `600 ${narrow ? 10 : 14}px Archivo, sans-serif`
-      const extraFont = `600 ${narrow ? 8.5 : 12}px Archivo, sans-serif`
-      const extraLine = narrow ? 9 : 18
+      const small = width < 360
+      const nameFont = `800 ${small ? 12 : narrow ? 13 : 16}px Archivo, sans-serif`
+      const priceFont = `600 ${small ? 10 : narrow ? 11 : 14}px Archivo, sans-serif`
+      const extraFont = `600 ${small ? 10 : narrow ? 10.5 : 12}px Archivo, sans-serif`
+      const extraLine = small ? 11 : narrow ? 12 : 18
+      const sign = narrow ? 10 : 0 // room for the ◐ before a restricted price
 
       const drawLabel = (
         id: string,
@@ -817,9 +821,9 @@ export function createMapRenderer({ geometry, scene, art: stageArt }: MapDeps) {
         price: string,
         color: string,
         off = false,
-        extra: string[] = [],
+        extra: string | null = null,
       ) => {
-        const [x, y] = project(...position)
+        const [centre, y] = project(...position)
         ctx.globalAlpha = opacity
         ctx.textAlign = 'center'
         ctx.textBaseline = 'middle'
@@ -828,13 +832,15 @@ export function createMapRenderer({ geometry, scene, art: stageArt }: MapDeps) {
         ctx.font = priceFont
         const priceWidth = ctx.measureText(price).width
         ctx.font = extraFont
-        const extraWidth = Math.max(0, ...extra.map((line) => ctx.measureText(line).width))
+        const extraWidth = extra ? ctx.measureText(extra).width + sign : 0
         const w = Math.max(
           Math.max(nameWidth, priceWidth) + (narrow ? 7 : 24),
-          extraWidth + (narrow ? 4 : 20),
+          extraWidth + (narrow ? 7 : 20),
         )
-        const base = narrow ? 29 : 46 // name and price
-        const h = base + extra.length * extraLine
+        // On a phone the venue may be wider than the screen; its labels never are.
+        const x = narrow ? clamp(centre, w / 2 + LABEL_EDGE, width - w / 2 - LABEL_EDGE) : centre
+        const base = small ? 27 : narrow ? 30 : 46 // name and price
+        const h = base + (extra ? extraLine : 0)
         const top = y - h / 2
         // A click on a label opens its section, while the label is still easy to see.
         if (opacity > 0.5) {
@@ -853,24 +859,36 @@ export function createMapRenderer({ geometry, scene, art: stageArt }: MapDeps) {
         ctx.font = priceFont
         ctx.fillText(price, x, top + base * 0.72)
         ctx.font = extraFont
-        extra.forEach((line, i) => ctx.fillText(line, x, top + base + extraLine * (i + 0.3)))
+        if (extra) {
+          const lineY = top + base + extraLine * 0.3
+          ctx.fillText(extra, x + sign / 2, lineY)
+          if (sign) drawHalfRing(x - extraWidth / 2 + 3.5, lineY - 0.5, 3.5)
+        }
         ctx.globalAlpha = 1
+      }
+
+      /** ◐, as the restricted seats and the legend show it. Archivo has no such character. */
+      const drawHalfRing = (x: number, y: number, r: number) => {
+        ctx.lineWidth = 1
+        ctx.strokeStyle = ctx.fillStyle
+        ctx.beginPath()
+        ctx.arc(x, y, r, 0, 2 * Math.PI)
+        ctx.stroke()
+        ctx.beginPath()
+        ctx.arc(x, y, r, Math.PI / 2, 1.5 * Math.PI)
+        ctx.fill()
       }
 
       for (const section of geometry.sections) {
         const side = narrow ? (section.id === 'L' ? 'Sol' : 'Sağ') : section.name
-        // Not in the prototype (spec §9, gap 2). On mobile the labels nearly touch, so the line
-        // breaks in two and leaves the ₺ to the price above it.
+        // Not in the prototype (spec §9, gap 2). On mobile the labels nearly touch, so ◐ stands for
+        // the words, and the ₺ is on the price above it (docs/v1.2-design.md).
         const price = restrictedFrom(section)
         const full = price && formatPrice(price)
-        const extra = !full
-          ? []
-          : narrow
-            ? ['Kısıtlı', `${full.replace(' ₺', '')}'den`]
-            : [`Kısıtlı ${full}'den`]
+        const extra = full ? (narrow ? full.replace(' ₺', '') : `Kısıtlı ${full}'den`) : null
         drawLabel(
           section.id,
-          labelPosition(section),
+          labelPosition(section, narrow),
           section.shape === 'rect' ? side : section.id,
           section.soldOut ? 'Tükendi' : formatPrice(section.price),
           CATEGORY_COLORS[section.category]!,
