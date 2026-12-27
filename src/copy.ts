@@ -131,6 +131,13 @@ export const venue = {
   selected: 'Seçili yer',
 }
 
+/** The top bar of the venue on a phone (docs/v1.2-design.md). */
+export const selectors = {
+  section: 'Blok',
+  row: 'Sıra',
+  seat: 'Koltuk',
+}
+
 /** The names of the seat legend. */
 export const seatState: Record<SeatState | 'selected', string> = {
   available: 'Boş',
@@ -148,6 +155,10 @@ export const seatLabel = (seat: Seat, isSelected: boolean, price: string) =>
     seatState[seat.state],
     ...(seat.state === 'sold' ? [] : [price]),
   ].join(', ')
+
+/** "3–5", or "3" for one person. */
+export const seatNumbers = ({ seats }: Group) =>
+  seats.length > 1 ? `${seats[0]!.number}–${seats.at(-1)!.number}` : `${seats[0]?.number ?? ''}`
 
 /** The title of a selected place: "{yer}", or "Ayakta alan, {N} kişi". */
 export const placeTitle = (group: Group, label: string) =>

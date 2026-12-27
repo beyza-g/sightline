@@ -167,6 +167,29 @@ export const useFlowStore = defineStore('flow', () => {
     if (section.soldOut) reportSoldOut(section)
   }
 
+  /**
+   * A section chosen by name: the group goes to its middle, where Sıra and Koltuk can move it on. A
+   * seat that is already in the section stays. In the standing area only a tap can say where.
+   */
+  function chooseSection(id: string) {
+    const engine = useEngine()
+    const section = engine.sectionsById[id]
+    if (!section || section.soldOut || selection.value?.section.id === id) {
+      if (id !== sectionId.value) openSection(id)
+      return
+    }
+    const group = engine.placeInSection(section, size.value)
+    if (group) return pick(group)
+    // The section opens without a place, and the toast offers the nearest one elsewhere.
+    openSection(id)
+    const { x0, x1, y0, y1 } = section.bounds
+    const nearest = engine.nearestGroup({ x: (x0 + x1) / 2, y: (y0 + y1) / 2 }, size.value)
+    if (nearest) {
+      const text = toast.noFit(size.value, engine.placeLabel(nearest))
+      message.value = { text, group: nearest }
+    }
+  }
+
   /** What is open, from the bottom up. Esc and Back close the last one. */
   const layers = computed<Layer[]>(() => [
     ...(sectionId.value ? [`${SECTION}${sectionId.value}` as const] : []),
@@ -255,6 +278,7 @@ export const useFlowStore = defineStore('flow', () => {
     closeSelection,
     openCompare,
     openSection,
+    chooseSection,
     showLayers,
     closeLayer,
     reset,

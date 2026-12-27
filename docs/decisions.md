@@ -173,6 +173,15 @@ The canvas cameras keep the engine's own tweens (ADR-5), with these curves and t
 - Intended difference: the ✕ of the seat panel removes the seat and leaves the section open, while Back, Esc and ← close a layer, here the section with its seat. The seat alone is no layer.
 - On a phone the ← of the header closes the open section too. On the overview, and on desktop at any time, it leads to the event page.
 
+**Decision: selectors on a phone.** (session 3) The top bar has ←, "Blok ▾ · Sıra ▾ · Koltuk ▾" and "2 kişi ▾" instead of the breadcrumb and the stepper. Desktop keeps those until session 10.
+
+- `options.ts` answers what can be chosen. It uses `groupAt`, and shares the row matching with `stepRow`, so Sıra ▾ and ↑ ↓ land on the same place.
+- Sıra and Koltuk only show for a selected seat, so choosing a block has to select one: the place nearest to the middle of the block. A seat that is already in the block stays. When the group does not fit in the block, it opens empty and the toast offers the nearest place elsewhere.
+- In the standing area Blok ▾ only opens it: the tapped point is the place.
+- Wheelchair seats are in the lists by name. A new row avoids them unless the group has one already or the row has no other room.
+- On a phone the seat panel only shows for a seat in the open section. Opening another section used to leave the old seat's panel over the new section's map.
+- Each list is a button with an ARIA listbox (`SelectMenu.vue`). Esc closes it before any layer. After a choice the focus goes back to its button and not to the panel, because the next selector is the next step.
+
 **Consequences.** Back returns to the event page only from the overview. Forward and a reload open the suggestions and Compare again; the places in them are calculated, not kept. While "Kaç kişisiniz?" is unanswered no layer is opened from the history. The cross-fade compares paths, so it does not run between layers.
 
 ## ADR-20: The show in the seat view
