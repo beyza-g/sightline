@@ -1,38 +1,29 @@
 // The venue flow of docs/plan.md, session 5.
 import { expect, test, type Page } from '@playwright/test'
 
-const DESKTOP = { width: 1440, height: 900 }
-// Points on the page at 1440×900. The map glides to the same camera every time.
-const SECTION_B = { x: 541, y: 607 }
-const SECTION_D = { x: 899, y: 607 }
-const SEAT_D7_4 = { x: 581, y: 559 }
+import {
+  choose,
+  DESKTOP,
+  expectSection,
+  glide,
+  menu,
+  openSection,
+  openVenue,
+  panel,
+  pickSeat,
+  SEAT_D7_4,
+  SECTIONS,
+  title,
+} from './helpers'
 
 const toast = (page: Page) => page.getByTestId('toast')
 const place = (page: Page) => page.getByTestId('selected-place')
-const crumbs = (page: Page) => page.getByRole('navigation', { name: 'Konum' })
 /** Safari on a Mac reaches buttons with Option+Tab. */
 const tab = (page: Page) =>
   page.keyboard.press(
     page.context().browser()!.browserType().name() === 'webkit' ? 'Alt+Tab' : 'Tab',
   )
 const focused = (page: Page) => page.locator(':focus')
-
-/** The camera glides for up to 850 ms. A focused control or a click needs the end position. */
-const glide = (page: Page) => page.waitForTimeout(1000) // eslint-disable-line playwright/no-wait-for-timeout
-
-async function openVenue(page: Page, size = 3) {
-  await page.goto('/mekan')
-  await page.getByRole('button', { name: `${size} kişi`, exact: true }).click()
-  await expect(page.getByRole('dialog')).toHaveCount(0)
-  // The canvas draws once its images are there.
-  await page.waitForLoadState('networkidle') // eslint-disable-line playwright/no-networkidle
-}
-
-async function openD(page: Page) {
-  await page.mouse.click(SECTION_D.x, SECTION_D.y)
-  await expect(crumbs(page)).toContainText('D Blok')
-  await glide(page)
-}
 
 test.describe('desktop', () => {
   test.use({ viewport: DESKTOP })
@@ -41,25 +32,25 @@ test.describe('desktop', () => {
     await openVenue(page)
     const overview = page.getByRole('button', { name: 'Tüm mekân' })
     await expect(overview).toHaveAttribute('aria-disabled', 'true')
-    await openD(page)
+    await openSection(page, 'D')
     await expect(overview).toHaveAttribute('aria-disabled', 'false')
     await overview.click()
-    await expect(crumbs(page)).toHaveText('Mekân')
+    await expectSection(page, null)
     await expect(overview).toHaveAttribute('aria-disabled', 'true')
   })
 
   test('three people on D7-4', async ({ page }) => {
     await openVenue(page)
-    await openD(page)
-    await page.mouse.click(SEAT_D7_4.x, SEAT_D7_4.y)
+    await openSection(page, 'D')
+    await pickSeat(page)
     await expect(place(page)).toContainText('D Blok, sıra 7, koltuk 3–5')
     await expect(place(page)).toContainText('7.350 ₺')
   })
 
   test('raising the size refits the group, then moves it, each with a toast', async ({ page }) => {
     await openVenue(page)
-    await openD(page)
-    await page.mouse.click(SEAT_D7_4.x, SEAT_D7_4.y)
+    await openSection(page, 'D')
+    await pickSeat(page)
     const more = page.getByRole('button', { name: 'Bir kişi artır' })
     await more.click()
     await expect(toast(page)).toContainText('4 kişilik yerin: D Blok, sıra 7')
@@ -79,9 +70,9 @@ test.describe('desktop', () => {
   }) => {
     const soldOut = "B Blok tükendi. D Blok'ta yer var."
     await openVenue(page)
-    await page.mouse.click(SECTION_B.x, SECTION_B.y)
+    await page.mouse.click(SECTIONS.B.x, SECTIONS.B.y)
     await expect(toast(page)).toContainText(soldOut)
-    await expect(crumbs(page)).toContainText('B Blok')
+    await expectSection(page, 'B Blok')
     await glide(page)
 
     await page.mouse.click(720, 480)
@@ -91,13 +82,13 @@ test.describe('desktop', () => {
     await page.keyboard.press('Escape')
     await expect(toast(page)).toBeEmpty()
     await glide(page)
-    await page.mouse.move(SECTION_B.x, SECTION_B.y)
+    await page.mouse.move(SECTIONS.B.x, SECTIONS.B.y)
     await page.mouse.wheel(0, -100)
-    await expect(crumbs(page)).toContainText('B Blok')
+    await expectSection(page, 'B Blok')
     await expect(toast(page)).toContainText(soldOut)
 
     await page.getByRole('button', { name: "D Blok'a git" }).click()
-    await expect(crumbs(page)).toContainText('D Blok')
+    await expectSection(page, 'D Blok')
   })
 
   test('the whole selection with the keyboard only', async ({ page }) => {
@@ -153,7 +144,7 @@ test.describe('desktop', () => {
     await expect(focused(page)).toHaveRole('gridcell')
     await page.keyboard.press('Escape')
     await expect(button).toBeFocused()
-    await expect(crumbs(page)).toHaveText('Mekân')
+    await expectSection(page, null)
   })
 
   test('a sold seat offers the nearest place, by keyboard', async ({ page }) => {
@@ -208,7 +199,7 @@ for (const width of [390, 320]) {
       await expect(page.getByRole('dialog')).toBeVisible()
       expect(await noOverflow()).toEqual([0, 0, 0])
       await page.getByRole('button', { name: '3 kişi', exact: true }).click()
-      await expect(crumbs(page)).toHaveText('Mekân')
+      await expectSection(page, null)
       await expect(page.getByText('Bir bölüme dokun, yaklaş.')).toBeVisible()
       expect(await noOverflow()).toEqual([0, 0, 0])
 
@@ -245,16 +236,14 @@ test.describe('touch', () => {
     await touch('touchMove', 122, 152)
     await touch('touchMove', 107, 167)
     await touch('touchEnd')
-    await expect(crumbs(page)).toContainText('B Blok')
+    await expectSection(page, 'B Blok')
     await expect(toast(page)).toContainText('B Blok tükendi')
   })
 })
 
 // Session 6: seat panel, suggestions, compare.
-const panel = (page: Page) => page.getByRole('region', { name: 'Seçili yer' })
 const sheet = (page: Page) => page.getByRole('dialog', { name: 'Öneriler' })
 const compare = (page: Page) => page.getByRole('dialog', { name: 'Karşılaştırma' })
-const title = (page: Page) => panel(page).getByRole('heading', { level: 2 })
 
 test.describe('panel, suggestions, compare', () => {
   test.use({ viewport: DESKTOP })
@@ -272,7 +261,7 @@ test.describe('panel, suggestions, compare', () => {
       .click()
 
     await expect(sheet(page)).toHaveCount(0)
-    await expect(crumbs(page)).toContainText('H Blok')
+    await expectSection(page, 'H Blok')
     await expect(title(page)).toHaveText('H Blok, sıra 11, koltuk 11–13')
     await expect(panel(page)).toContainText('5.850 ₺')
     await expect(panel(page)).toContainText('Kişi başı 1.950 ₺, hizmet dahil')
@@ -284,8 +273,8 @@ test.describe('panel, suggestions, compare', () => {
 
   test('compare three places, then choose one', async ({ page }) => {
     await openVenue(page)
-    await openD(page)
-    await page.mouse.click(SEAT_D7_4.x, SEAT_D7_4.y)
+    await openSection(page, 'D')
+    await pickSeat(page)
     const open = panel(page).getByRole('button', { name: 'Karşılaştır' })
     // From the keyboard: Safari does not focus a button on a mouse click.
     await open.focus()
@@ -343,8 +332,8 @@ test.describe('panel, suggestions, compare', () => {
 
   test('compare fits the window, with every button on screen', async ({ page }) => {
     await openVenue(page)
-    await openD(page)
-    await page.mouse.click(SEAT_D7_4.x, SEAT_D7_4.y)
+    await openSection(page, 'D')
+    await pickSeat(page)
     await panel(page).getByRole('button', { name: 'Karşılaştır' }).click()
     const buttons = compare(page).locator('.column button')
     await expect(buttons).toHaveCount(3)
@@ -610,7 +599,7 @@ for (const viewport of [DESKTOP, { width: 390, height: 844 }]) {
       await expect(suggest(page)).toBeFocused()
       await expect(title(page)).toHaveText('H Blok, sıra 11, koltuk 11–13')
       await page.goBack()
-      await expect(crumbs(page)).toHaveText('Mekân')
+      await expectSection(page, null)
       await expect(panel(page)).toHaveCount(0)
       await expect(page).toHaveURL('/mekan')
 
@@ -622,7 +611,7 @@ for (const viewport of [DESKTOP, { width: 390, height: 844 }]) {
       await expect(compare(page)).toBeVisible()
 
       for (let i = 0; i < 3; i++) await page.goBack()
-      await expect(crumbs(page)).toHaveText('Mekân')
+      await expectSection(page, null)
       await page.goBack()
       await expect(page).toHaveURL('/')
     })
@@ -639,7 +628,7 @@ for (const viewport of [DESKTOP, { width: 390, height: 844 }]) {
       await expect(sheet(page)).toHaveCount(0)
       await expect(title(page)).toHaveText('H Blok, sıra 11, koltuk 11–13')
       await page.goBack()
-      await expect(crumbs(page)).toHaveText('Mekân')
+      await expectSection(page, null)
       await expect(page).toHaveURL('/mekan')
     })
 
@@ -651,7 +640,7 @@ for (const viewport of [DESKTOP, { width: 390, height: 844 }]) {
       await expect(page).toHaveURL('/mekan')
       await expect(title(page)).toHaveText('H Blok, sıra 11, koltuk 11–13')
       await page.goBack()
-      await expect(crumbs(page)).toHaveText('Mekân')
+      await expectSection(page, null)
       await expect(page).toHaveURL('/mekan')
     })
 
@@ -678,7 +667,7 @@ for (const viewport of [DESKTOP, { width: 390, height: 844 }]) {
 
       // The section, opened from the list.
       await page.goBack()
-      await expect(crumbs(page)).toHaveText('Mekân')
+      await expectSection(page, null)
       for (const close of Object.values(ways(page))) {
         await section(page).focus()
         await page.keyboard.press('Enter')
@@ -686,11 +675,140 @@ for (const viewport of [DESKTOP, { width: 390, height: 844 }]) {
         await expect.poll(() => position(page)).toBe(open)
         await panel(page).focus()
         await close()
-        await expect(crumbs(page)).toHaveText('Mekân')
+        await expectSection(page, null)
         await expect(panel(page)).toHaveCount(0)
         await expect(section(page)).toBeFocused()
         await expect.poll(() => position(page)).toBe(open - 1)
       }
+    })
+  })
+}
+
+// v1.2, session 3: the top bar on a phone.
+for (const width of [390, 320]) {
+  test.describe(`selectors, ${width} px`, () => {
+    test.use({ viewport: { width, height: 844 }, hasTouch: true })
+
+    const header = (page: Page) => page.locator('.header')
+
+    test('reach D7 3–5 with the selectors alone', async ({ page }) => {
+      await openVenue(page)
+      await expect(menu(page, 'Sıra')).toHaveCount(0)
+      await choose(page, 'Blok', 'D Blok')
+      await expectSection(page, 'D Blok')
+      await expect(title(page)).toContainText('D Blok, sıra ')
+      await expect(menu(page, 'Blok')).toBeFocused()
+      await choose(page, 'Sıra', 'Sıra 7')
+      await expect(title(page)).toContainText('D Blok, sıra 7')
+      await choose(page, 'Koltuk', '3–5')
+      await expect(title(page)).toHaveText('D Blok, sıra 7, koltuk 3–5')
+      await expect(place(page)).toContainText('D Blok, sıra 7, koltuk 3–5')
+      await expect(menu(page, 'Sıra')).toHaveText('Sıra 7')
+      await expect(menu(page, 'Koltuk')).toHaveText('3–5')
+
+      // The steps of the panel move the selectors too.
+      await panel(page).getByRole('button', { name: 'Yan koltuk, sağa' }).click()
+      await expect(title(page)).toHaveText('D Blok, sıra 7, koltuk 4–6')
+      await expect(menu(page, 'Koltuk')).toHaveText('4–6')
+    })
+
+    test('the people chip changes the size and keeps the place', async ({ page }) => {
+      await openVenue(page)
+      await choose(page, 'Blok', 'D Blok')
+      await choose(page, 'Sıra', 'Sıra 7')
+      await choose(page, 'Koltuk', '3–5')
+      await choose(page, 'Kişi sayısı', '2 kişi')
+      await expect(menu(page, 'Kişi sayısı')).toHaveText('2 kişi')
+      await expect(toast(page)).toContainText('2 kişilik yerin: D Blok, sıra 7')
+      const seats = await menu(page, 'Koltuk').innerText()
+      await expect(title(page)).toHaveText(`D Blok, sıra 7, koltuk ${seats.trim()}`)
+    })
+
+    test('the bar is one line and fits, with its lists', async ({ page }) => {
+      await openVenue(page, 8)
+      const fits = async (state: string) => {
+        const parts = await header(page)
+          .locator('.back, .trigger, [role=listbox]')
+          .evaluateAll((all) =>
+            all.map((e) => {
+              const { left, right, top, height } = e.getBoundingClientRect()
+              const cut = e.scrollWidth - e.clientWidth
+              return { left, right, top, height, cut, list: e.role === 'listbox' }
+            }),
+          )
+        for (const part of parts) {
+          expect(part.left, state).toBeGreaterThanOrEqual(0)
+          expect(part.right, state).toBeLessThanOrEqual(width)
+          expect(part.cut, state).toBeLessThanOrEqual(0)
+          expect(part.height, state).toBeGreaterThanOrEqual(44)
+        }
+        const line = parts.filter(({ list }) => !list)
+        expect(new Set(line.map(({ top }) => Math.round(top))).size, state).toBe(1)
+        for (let i = 1; i < line.length; i++) {
+          expect(line[i]!.left, state).toBeGreaterThanOrEqual(line[i - 1]!.right - 0.5)
+        }
+      }
+      await fits('overview')
+      for (const section of ['Sağ Yan', 'H Blok', 'Ayakta alan']) {
+        await choose(page, 'Blok', section)
+        await expectSection(page, section)
+        await fits(section)
+        for (const list of await header(page).locator('.trigger').all()) {
+          await list.click()
+          await expect(page.getByRole('listbox')).toBeVisible()
+          await fits(`${section}, list`)
+          await page.keyboard.press('Escape')
+        }
+      }
+      await expect(menu(page, 'Sıra')).toHaveCount(0)
+    })
+
+    test('Esc closes an open list before the section', async ({ page }) => {
+      await openVenue(page)
+      await choose(page, 'Blok', 'H Blok')
+      await menu(page, 'Sıra').focus()
+      await page.keyboard.press('Enter')
+      await expect(focused(page)).toHaveRole('option')
+      // Over the panel.
+      await expect(focused(page)).toBeInViewport({ ratio: 1 })
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('listbox')).toHaveCount(0)
+      await expect(menu(page, 'Sıra')).toBeFocused()
+      await expectSection(page, 'H Blok')
+      await page.keyboard.press('Escape')
+      await expectSection(page, null)
+      await expect(panel(page)).toHaveCount(0)
+      await expect(menu(page, 'Blok')).toBeFocused()
+
+      // Back takes an open list along with its section.
+      await choose(page, 'Blok', 'G Blok')
+      await menu(page, 'Koltuk').click()
+      await expect(focused(page)).toHaveRole('option')
+      await page.goBack()
+      await expectSection(page, null)
+      await expect(page.getByRole('listbox')).toHaveCount(0)
+      await expect(menu(page, 'Blok')).toBeFocused()
+    })
+
+    test('the sold-out section is listed and cannot be chosen', async ({ page }) => {
+      await openVenue(page)
+      await menu(page, 'Blok').click()
+      const sold = page.getByRole('option', { name: /^B Blok/ })
+      await expect(sold).toContainText('Tükendi')
+      await expect(sold).toHaveAttribute('aria-disabled', 'true')
+      await sold.dispatchEvent('click')
+      await expect(page.getByRole('listbox')).toBeVisible()
+      await expectSection(page, null)
+    })
+
+    test('a section opened beside the seat has no seat of another one', async ({ page }) => {
+      await openVenue(page)
+      await choose(page, 'Blok', 'D Blok')
+      await expect(panel(page)).toBeVisible()
+      await page.getByRole('button', { name: /^C Blok/ }).press('Enter')
+      await expectSection(page, 'C Blok')
+      await expect(panel(page)).toHaveCount(0)
+      await expect(menu(page, 'Sıra')).toHaveCount(0)
     })
   })
 }

@@ -2,6 +2,8 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 
+import { menu, openVenue } from './helpers'
+
 const SIZES = { desktop: { width: 1440, height: 900 }, mobile: { width: 390, height: 844 } }
 
 async function check(page: Page, state: string) {
@@ -14,6 +16,18 @@ async function check(page: Page, state: string) {
 
 /** Past the slide-ins and the camera moves, so that colours are the final ones. */
 const settle = (page: Page) => page.waitForTimeout(900) // eslint-disable-line playwright/no-wait-for-timeout
+
+test('an open list of the top bar on a phone', async ({ page }) => {
+  await page.setViewportSize(SIZES.mobile)
+  await openVenue(page)
+  await menu(page, 'Blok').click()
+  await expect(page.getByRole('listbox')).toBeVisible()
+  await check(page, 'Blok')
+  await page.getByRole('option', { name: /^H Blok/ }).click()
+  await menu(page, 'Koltuk').click()
+  await settle(page)
+  await check(page, 'Koltuk')
+})
 
 for (const [name, viewport] of Object.entries(SIZES)) {
   test.describe(name, () => {
