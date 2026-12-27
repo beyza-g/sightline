@@ -261,7 +261,7 @@ export const compare = {
   move: 'Bu yere geç',
   against: 'Diğer yerler buna göre karşılaştırılır.',
   /** new, the name of the tab list for screen readers */
-  places: 'Yerler',
+  places: 'Karşılaştırılan yerler',
   /** A short name for a tab: "C · 9", "Sağ Yan", "Ayakta". */
   tab: (group: Group) => {
     if (group.pit) return 'Ayakta'
