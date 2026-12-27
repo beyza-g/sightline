@@ -42,6 +42,8 @@ async function restart() {
   background: var(--blue);
 }
 .words {
+  /* Over the shadow of the ticket. */
+  position: relative;
   max-width: 500px;
 }
 h1 {

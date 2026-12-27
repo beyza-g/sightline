@@ -118,6 +118,29 @@ test.describe('desktop', () => {
     await expect(page.getByRole('dialog', { name: 'Kaç kişisiniz?' })).toBeVisible()
   })
 
+  for (const [width, height] of [
+    [1440, 900],
+    [1280, 720],
+  ] as const) {
+    test(`the button of the summary is on the first screen at ${width}×${height}`, async ({
+      page,
+    }) => {
+      await selectD7(page)
+      await proceed(page)
+      await page.setViewportSize({ width, height })
+      await expect(page.getByRole('button', { name: 'Demoyu tamamla' })).toBeInViewport({
+        ratio: 1,
+      })
+      // The view is on top, over the full width of the ticket, and the place is below it.
+      const ticket = (await page.getByRole('article').boundingBox())!
+      const view = (await page.getByRole('img', { name: /sahne görünümü/ }).boundingBox())!
+      const place = (await page.getByRole('article').getByRole('heading').boundingBox())!
+      expect(view.width).toBe(ticket.width)
+      expect(view.height).toBeGreaterThanOrEqual(180)
+      expect(place.y).toBeGreaterThanOrEqual(view.y + view.height)
+    })
+  }
+
   test('with reduced motion the ticket is there at once', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await selectD7(page)
@@ -183,5 +206,38 @@ test.describe('mobile, 390 px', () => {
     await expect(ticket).toBeInViewport()
     await expect(page.getByRole('button', { name: 'Baştan başla' })).toBeVisible()
     expect(await overflow()).toBe(0)
+  })
+
+  test('a group of 8 has large seat numbers that fit both tickets', async ({ page }) => {
+    await page.goto('/mekan')
+    await answerSize(page, 8)
+    await page.getByRole('button', { name: 'Bana öner' }).click()
+    await page.getByRole('button', { name: /^En iyi görüş/ }).click()
+    await proceed(page)
+
+    const check = async () => {
+      const numbers = page.getByRole('article').locator('.numbers')
+      await expect(numbers).toHaveText(/^\d+–\d+$/)
+      const {
+        size,
+        text,
+        box,
+        page: over,
+      } = await numbers.evaluate((element) => ({
+        size: parseFloat(getComputedStyle(element).fontSize),
+        text: element.scrollWidth,
+        box: element.clientWidth,
+        page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      }))
+      expect(size).toBeGreaterThanOrEqual(60)
+      expect(text).toBeLessThanOrEqual(box)
+      expect(over).toBe(0)
+    }
+    await expect(page).toHaveURL('/ozet')
+    await check()
+    await page.getByRole('button', { name: 'Demoyu tamamla' }).click()
+    await expect(page).toHaveURL('/onay')
+    await check()
+    await expect(page.getByText('Demo bilet, girişte geçerli değildir')).toBeVisible()
   })
 })

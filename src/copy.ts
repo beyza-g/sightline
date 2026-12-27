@@ -179,6 +179,12 @@ export const seatNumbers = ({ seats }: Group) =>
 export const placeTitle = (group: Group, label: string) =>
   group.pit ? `${label}, ${venue.people(group.size)}` : label
 
+/** The same title in two lines for a ticket: where, and the large numbers under it. */
+export const placeLines = (group: Group): [string, string] =>
+  group.pit
+    ? ['Ayakta alan,', venue.people(group.size)]
+    : [`${group.section.name}, sıra ${group.row.row}, koltuk`, seatNumbers(group)]
+
 /**
  * The possessive ending of a number from 0 to 100, as it is read: "%100'ü", "%96'sı". It follows
  * the last word: the unit, else the ten, else "yüz" or "sıfır".
@@ -303,16 +309,9 @@ export const confirmation = {
   ticket: 'Demo bilet',
   event: 'NOVA ECHO',
   note: 'Demo bilet, girişte geçerli değildir',
-  /** The label and value of each field on the ticket. */
-  fields: (group: Group): [string, string][] => {
-    const numbers = group.pit ? [] : group.seats.map((seat) => seat.number)
-    return [
-      ['Tarih', '12 Haziran 2027'],
-      ['Sahnede', '21.15'],
-      ['Yer', group.pit ? 'Ayakta alan' : `${group.section.name}, sıra ${group.row.row}`],
-      group.pit
-        ? ['Kişi', String(group.size)]
-        : ['Koltuk', numbers.length > 1 ? `${numbers[0]}–${numbers.at(-1)}` : `${numbers[0]}`],
-    ]
-  },
+  /** The label and value of each field on the ticket, under the place. */
+  fields: [
+    ['Tarih', '12 Haziran 2027'],
+    ['Sahnede', '21.15'],
+  ],
 }

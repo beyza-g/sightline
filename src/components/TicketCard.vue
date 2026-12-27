@@ -3,7 +3,7 @@
 import { computed } from 'vue'
 
 import { useEngine } from '@/composables/useEngine'
-import { panel, placeTitle, summary as copy } from '@/copy'
+import { panel, summary as copy } from '@/copy'
 import type { Group } from '@/engine'
 import { useUiStore } from '@/stores/ui'
 import AppButton from './AppButton.vue'
@@ -11,6 +11,8 @@ import HoursRow from './HoursRow.vue'
 import PlanInset from './PlanInset.vue'
 import PriceSplit from './PriceSplit.vue'
 import SeatViewCanvas from './SeatViewCanvas.vue'
+import TicketPaper from './TicketPaper.vue'
+import TicketPlace from './TicketPlace.vue'
 import ViewChips from './ViewChips.vue'
 
 const props = defineProps<{ place: Group }>()
@@ -30,22 +32,28 @@ const previewLabel = computed(() =>
 
 <template>
   <article class="ticket">
-    <div class="preview">
-      <SeatViewCanvas :place="place" :label="previewLabel" />
-      <PlanInset v-if="!ui.isMobile" class="inset" :place="place" />
-    </div>
-    <div class="text">
-      <h2 class="wide">{{ copy.event }}</h2>
-      <p class="when">{{ copy.when }}</p>
-      <h3>{{ placeTitle(place, label) }}</h3>
-      <ViewChips :rating="view.rating" :chips="view.chips" />
-      <HoursRow class="part" />
-      <PriceSplit class="part" :place="place" :parts-only="ui.isMobile" />
-      <template v-if="!ui.isMobile">
-        <AppButton class="complete" @click="$emit('complete')">{{ copy.complete }}</AppButton>
-        <p class="note">{{ copy.note }}</p>
+    <TicketPaper>
+      <template #view>
+        <SeatViewCanvas :place="place" :label="previewLabel" />
+        <PlanInset v-if="!ui.isMobile" class="inset" :place="place" />
       </template>
-    </div>
+      <div class="columns">
+        <div>
+          <h2><TicketPlace :place="place" /></h2>
+          <p class="event wide">{{ copy.event }}</p>
+          <p class="when">{{ copy.when }}</p>
+          <ViewChips class="chips" :rating="view.rating" :chips="view.chips" />
+        </div>
+        <div class="side">
+          <HoursRow />
+          <PriceSplit class="price" :place="place" :parts-only="ui.isMobile" />
+          <template v-if="!ui.isMobile">
+            <AppButton class="complete" @click="$emit('complete')">{{ copy.complete }}</AppButton>
+            <p class="note">{{ copy.note }}</p>
+          </template>
+        </div>
+      </div>
+    </TicketPaper>
   </article>
   <!-- A phone: the total and the button stay on the screen. -->
   <div v-if="ui.isMobile" class="bar">
@@ -60,62 +68,45 @@ const previewLabel = computed(() =>
 
 <style scoped>
 .ticket {
-  display: grid;
-  grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr);
-  overflow: clip;
-  border-radius: var(--radius-sheet);
-  background: var(--white);
-  box-shadow: var(--shadow-ticket);
-}
-.preview {
-  position: relative;
-  min-height: 420px;
-  border-right: 2px dashed var(--ticket-dash);
-  /* The gaps of the dashed line show the ticket, not the night. */
-  background: var(--night) padding-box;
-}
-.preview > canvas:first-child {
-  position: absolute;
-  inset: 0;
+  --paper-shadow: var(--shadow-ticket);
+  /* What the header, the title and the text take is left out, so the button is on the first screen. */
+  --view-height: clamp(180px, 100dvh - var(--summary-rest), 420px);
 }
 .inset {
   position: absolute;
   top: var(--pad-preview);
   left: var(--pad-preview);
 }
-.text {
-  display: flex;
-  flex-direction: column;
-  padding: var(--pad-ticket);
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr);
+  gap: var(--space-40);
 }
 h2,
-h3,
 p {
   margin: 0;
 }
-h2 {
-  font-size: var(--size-ticket-event);
+.event {
+  margin-top: var(--space-14);
+  font-size: 21px;
   font-weight: 800;
-  line-height: 1;
+  line-height: 1.2;
 }
 .when {
-  margin-top: var(--space-12);
+  margin-top: var(--space-4);
   color: var(--mute);
 }
-h3 {
-  margin: var(--space-20) 0 var(--space-14);
-  font-size: 21px;
-  font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: -0.02em;
+.chips {
+  margin-top: var(--space-14);
 }
-.part {
-  margin-top: var(--space-20);
-  padding-top: var(--space-18);
+.price {
+  margin-top: var(--space-14);
+  padding-top: var(--space-14);
   border-top: 1px solid var(--line);
 }
 .complete {
-  margin-top: var(--space-18);
+  width: 100%;
+  margin-top: var(--space-14);
   font-weight: 400;
 }
 .note {
@@ -126,17 +117,19 @@ h3 {
 }
 @container app (max-width: 760px) {
   .ticket {
+    --view-height: 240px;
+  }
+  .columns {
     grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .side {
+    margin-top: var(--space-18);
+    padding-top: var(--space-18);
+    border-top: 1px solid var(--line);
   }
   .when {
     font-size: 14.5px;
-  }
-  .preview {
-    /* 240 px of view, and the dashed line. */
-    height: 242px;
-    min-height: 0;
-    border-right: 0;
-    border-bottom: 2px dashed var(--ticket-dash);
   }
   .bar {
     position: sticky;

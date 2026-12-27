@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { panel, possessive } from '../copy'
+import { useEngine } from '@/composables/useEngine'
+import { panel, placeLines, placeTitle, possessive } from '../copy'
 
 describe('Detaylar', () => {
   it.each([
@@ -23,5 +24,16 @@ describe('Detaylar', () => {
 
   it('puts the ending on the share', () => {
     expect(panel.detailsText(20, 3, 10, 100)).toContain("sahnenin %100'ü açık")
+  })
+})
+
+describe('the place on a ticket', () => {
+  it.each([1, 3, 8])('has the words of the title in two lines, for %i', (size) => {
+    const engine = useEngine()
+    const groups = engine.compareList(null, size)
+    expect(groups.length).toBeGreaterThan(0)
+    for (const group of groups) {
+      expect(placeLines(group).join(' ')).toBe(placeTitle(group, engine.placeLabel(group)))
+    }
   })
 })
