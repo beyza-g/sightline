@@ -48,6 +48,7 @@ export function createSeatView(
     /** The LED picture, 0 to 1. It stops at a whole number, which is the still picture. */
     private phase = 0
     private readonly layers = new ViewLayers()
+    private held = false
     private dead = false
 
     constructor(canvas: HTMLCanvasElement, options: SeatViewOptions = {}) {
@@ -123,7 +124,8 @@ export function createSeatView(
      * frames only redraw the stage.
      */
     private settle(fadeLines: boolean) {
-      const startTime = performance.now()
+      let startTime = performance.now()
+      let last = startTime
       const { live } = this.options
       const from = this.phase
       // A move can interrupt the wall. It goes on from there, and never races to its end.
@@ -132,6 +134,12 @@ export function createSeatView(
       this.moving = true
       const frame = (now: number) => {
         if (this.dead) return
+        if (this.held) startTime += Math.max(0, now - last)
+        last = now
+        if (this.held) {
+          this.raf = requestAnimationFrame(frame)
+          return
+        }
         const after = Math.max(0, now - startTime)
         if (this.showLines) this.lineOpacity = 1
         else this.lineOpacity = fadeLines ? clamp(2 - after / LINES_STAY, 0, 1) : 0
@@ -149,6 +157,14 @@ export function createSeatView(
       this.showLines = value
       this.lineOpacity = value ? 1 : 0
       this.redraw()
+    }
+
+    /**
+     * Stops the wall and the fading lines where they are, and lets them go on later: a finger that
+     * drags the sheet needs the frames (ADR-19). A camera move is not stopped.
+     */
+    hold(value: boolean) {
+      this.held = value
     }
 
     redraw() {

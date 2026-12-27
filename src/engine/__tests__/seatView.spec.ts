@@ -180,6 +180,25 @@ describe('the live LED wall', () => {
     expect(view['phase']).toBeCloseTo(phase, 1)
   })
 
+  it('draws nothing while it is held, and then plays the rest', () => {
+    const { view, place } = createLive()
+    const draw = vi.spyOn(view as unknown as { draw(): void }, 'draw')
+    view.go(place)
+    tick(1000)
+    const phase = view['phase']
+    view.hold(true)
+    draw.mockClear()
+    for (let now = 1016; now <= 4000; now += 16) tick(now)
+    expect(draw).not.toHaveBeenCalled()
+    view.hold(false)
+    tick(4000)
+    expect(view['phase']).toBeCloseTo(phase, 1)
+    tick(7900)
+    expect(frames.size).toBe(1)
+    tick(8100)
+    expect(frames.size).toBe(0)
+  })
+
   it('stays still with reduced motion', () => {
     vi.stubGlobal('matchMedia', () => ({ matches: true }))
     const { view, place } = createLive()
