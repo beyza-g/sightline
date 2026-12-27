@@ -114,6 +114,9 @@ export const venue = {
   people: (size: number) => `${size} kişi`,
   overview: 'Tüm mekân',
   suggest: 'Bana öner',
+  /** The buttons of the map on a phone (docs/v1.2-design.md). */
+  zoomIn: 'Yakınlaştır',
+  zoomOut: 'Uzaklaştır',
   map: (isMobile: boolean) => {
     const press = isMobile ? 'dokun' : 'tıkla'
     return `Yamaç Açıkhava haritası. Bölüme ${press}, yaklaş; koltuğa ${press}, grubunu yerleştir.`

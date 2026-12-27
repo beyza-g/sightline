@@ -108,6 +108,8 @@ function onLeave() {
   /* Right above the price line (SectionPrice.vue). */
   .low {
     top: auto;
+    /* Left of the zoom buttons (ZoomControls.vue). */
+    right: calc(var(--pad-venue) + 56px);
     bottom: calc(128px + env(safe-area-inset-bottom));
   }
 }

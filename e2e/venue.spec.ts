@@ -573,6 +573,118 @@ for (const viewport of [
   })
 }
 
+// v1.2, session 5 (ADR-19).
+for (const viewport of [
+  { width: 390, height: 844 },
+  { width: 320, height: 568 },
+]) {
+  test.describe(`zoom buttons and taps, ${viewport.width} px`, () => {
+    test.use({
+      viewport,
+      hasTouch: true,
+      isMobile: async ({ browserName }, use) => use(browserName !== 'firefox'),
+    })
+    const zoomIn = (page: Page) => page.getByRole('button', { name: 'Yakınlaştır' })
+    const zoomOut = (page: Page) => page.getByRole('button', { name: 'Uzaklaştır' })
+    const pageScale = (page: Page) => page.evaluate(() => window.visualViewport!.scale)
+
+    test('+ and − step through the zoom, by finger and keyboard', async ({ page }) => {
+      await openVenue(page)
+      await expect(zoomOut(page)).toHaveAttribute('aria-disabled', 'true')
+      const box = (await zoomIn(page).boundingBox())!
+      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44)
+      for (let i = 0; i < 3; i++) {
+        await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2)
+      }
+      await expect(zoomIn(page)).toHaveAttribute('aria-disabled', 'true')
+      await expect(zoomOut(page)).toHaveAttribute('aria-disabled', 'false')
+      await expectSection(page, null)
+      expect(await pageScale(page)).toBe(1)
+
+      await zoomOut(page).focus()
+      for (let i = 0; i < 3; i++) await page.keyboard.press('Enter')
+      await expect(zoomOut(page)).toHaveAttribute('aria-disabled', 'true')
+      await expect(zoomOut(page)).toBeFocused()
+    })
+
+    test('− at the lowest step closes the section', async ({ page }) => {
+      await openVenue(page)
+      await page.getByRole('button', { name: /^D Blok/ }).press('Enter')
+      await glide(page)
+      await zoomOut(page).tap()
+      await expectSection(page, 'D Blok')
+      await zoomOut(page).tap()
+      await expectSection(page, null)
+      await expect(zoomOut(page)).toHaveAttribute('aria-disabled', 'true')
+    })
+
+    test('the buttons cover no other control', async ({ page }) => {
+      await openVenue(page)
+      const covered = () =>
+        page.evaluate(() => {
+          const zoom = document.querySelector('.zoom')!.getBoundingClientRect()
+          const others = '.header > *, .actions > *, .key, .price, .legend, .toast, .panel'
+          return [...document.querySelectorAll(others)]
+            .filter((element) => {
+              const box = element.getBoundingClientRect()
+              return (
+                box.left < zoom.right &&
+                zoom.left < box.right &&
+                box.top < zoom.bottom &&
+                zoom.top < box.bottom
+              )
+            })
+            .map((element) => element.className)
+        })
+      expect(await covered()).toEqual([])
+      await page.getByRole('button', { name: /^Ayakta alan/ }).press('Enter')
+      await expect(toast(page)).toContainText('dokun')
+      expect(await covered()).toEqual([])
+      await page.getByRole('button', { name: /^D Blok/ }).press('Enter')
+      await expect(page.locator('.legend')).toBeVisible()
+      expect(await covered()).toEqual([])
+      await choose(page, 'Blok', 'G Blok')
+      await expect(panel(page)).toBeVisible()
+      await glide(page)
+      expect(await covered()).toEqual([])
+    })
+
+    test('a tap on a sold seat or between two rows selects a place', async ({ page }) => {
+      await openVenue(page, 2)
+      await page.getByRole('button', { name: /^D Blok/ }).press('Enter')
+      await expect(focused(page)).toHaveRole('gridcell')
+      // The focused cell lies on its seat, so its box says where the seat is.
+      const isSold = async () =>
+        (await focused(page).getAttribute('aria-label'))!.endsWith(', Dolu')
+      for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown')
+      await expect(async () => {
+        await page.keyboard.press('ArrowRight')
+        expect(await isSold()).toBe(true)
+      }).toPass({ intervals: [0] })
+      await glide(page)
+      const middleOf = async () => {
+        const box = (await focused(page).boundingBox())!
+        return [box.x + box.width / 2, box.y + box.height / 2] as const
+      }
+      const sold = await middleOf()
+      await page.keyboard.press('ArrowDown')
+      await glide(page)
+      const behind = await middleOf()
+
+      await page.touchscreen.tap(...sold)
+      await expect(title(page)).toHaveText(/^D Blok, sıra \d+, koltuk \d+–\d+$/)
+      await expect(toast(page)).toBeEmpty()
+
+      await panel(page).getByRole('button', { name: 'Seçimi kapat' }).tap()
+      await expect(panel(page)).toHaveCount(0)
+      await glide(page)
+      await page.touchscreen.tap((sold[0] + behind[0]) / 2, (sold[1] + behind[1]) / 2)
+      await expect(title(page)).toHaveText(/^D Blok, sıra \d+, koltuk \d+–\d+$/)
+      expect(await pageScale(page)).toBe(1)
+    })
+  })
+}
+
 test.describe('quick taps on a phone', () => {
   test.use({
     viewport: { width: 390, height: 844 },

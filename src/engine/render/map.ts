@@ -1,4 +1,4 @@
-import { clamp, formatPrice } from '../math'
+import { clamp, formatPrice, lerp } from '../math'
 import type { createScene } from '../scene'
 import type { Group, LinkedGeometry, Seat, SeatGroup, SeatState, Section } from '../types'
 import { restrictedFrom } from '../venue'
@@ -49,8 +49,10 @@ export interface MapFrame {
   project: Project
   /** Pixels per metre at the aim point. */
   scale: number
-  /** 0 on the overview, 1 in a section: labels and beams fade by it. */
+  /** 0 on the overview, 1 in a section: beams and lamps fade by it. */
   zoom: number
+  /** The opacity of the labels, 0 to 1. */
+  labels: number
   insets: MapInsets
   sectionId: string | null
   hoveredSection: string | null
@@ -804,7 +806,7 @@ export function createMapRenderer({ geometry, scene, art: stageArt }: MapDeps) {
     }
 
     function drawLabels() {
-      const opacity = 1 - zoom
+      const opacity = frame.labels
       if (opacity <= 0) return
       const narrow = width - insets.left - insets.right < 700
       const small = width < 360
@@ -838,7 +840,9 @@ export function createMapRenderer({ geometry, scene, art: stageArt }: MapDeps) {
           extraWidth + (narrow ? 7 : 20),
         )
         // On a phone the venue may be wider than the screen; its labels never are.
-        const x = narrow ? clamp(centre, w / 2 + LABEL_EDGE, width - w / 2 - LABEL_EDGE) : centre
+        // Zoomed in, they leave it with their section.
+        const inside = clamp(centre, w / 2 + LABEL_EDGE, width - w / 2 - LABEL_EDGE)
+        const x = narrow ? lerp(inside, centre, zoom) : centre
         const base = small ? 27 : narrow ? 30 : 46 // name and price
         const h = base + (extra ? extraLine : 0)
         const top = y - h / 2

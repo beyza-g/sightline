@@ -88,6 +88,20 @@ const PHONE_TEXTS = {
   'the standing area': ['Kişi başı 1.650 ₺', 'Tüm mekân'],
 }
 
+// The map passes under the controls when it is zoomed (ADR-19).
+test('text over the zoomed overview of a phone is at least 4.5:1', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/mekan')
+  await page.getByRole('button', { name: '3 kişi', exact: true }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.waitForLoadState('networkidle') // eslint-disable-line playwright/no-networkidle
+  for (let i = 0; i < 3; i++) {
+    await page.getByRole('button', { name: 'Yakınlaştır' }).click()
+    await page.waitForTimeout(500) // eslint-disable-line playwright/no-wait-for-timeout
+    await expectReadable(page, PHONE_TEXTS['the overview'])
+  }
+})
+
 for (const [width, height] of [
   [1440, 900],
   [390, 844],
