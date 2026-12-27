@@ -1,6 +1,7 @@
 import { groupAt } from './groups'
 import type { Groups } from './groups'
 import { formatPrice } from './math'
+import { nearestInRow, relativePlace } from './options'
 import type { Sight } from './sight'
 import type { Camera, Direction, Group, SeatGroup } from './types'
 import type { Venue } from './venue'
@@ -23,21 +24,11 @@ export function stepSideways(group: SeatGroup, direction: -1 | 1): SeatGroup | n
 
 /** Same relative place in the next row that has room, at most 5 seats off. direction: -1 = forward, 1 = back. */
 export function stepRow(group: SeatGroup, direction: -1 | 1): SeatGroup | null {
-  const { rows } = group.section
-  const relative = (group.startIndex + (group.size - 1) / 2) / (group.row.seats.length - 1)
-  for (let r = group.rowIndex + direction; r >= 0 && r < rows.length; r += direction) {
-    const count = rows[r]!.seats.length
-    const target = relative * (count - 1) - (group.size - 1) / 2
-    let best: SeatGroup | null = null
-    let bestOffset = 5.5
-    for (let start = 0; start + group.size <= count; start++) {
-      const next = groupAt(group.section, r, start, group.size, group.accessible)
-      if (next && Math.abs(start - target) < bestOffset) {
-        bestOffset = Math.abs(start - target)
-        best = next
-      }
-    }
-    if (best) return best
+  const { section, size, accessible } = group
+  const relative = relativePlace(group)
+  for (let r = group.rowIndex + direction; r >= 0 && r < section.rows.length; r += direction) {
+    const next = nearestInRow(section, r, size, relative, accessible, 5.5)
+    if (next) return next
   }
   return null
 }

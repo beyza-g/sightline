@@ -3,6 +3,7 @@ import { createImages } from './images'
 import { createMapView } from './MapView'
 import { formatPrice, prefersReducedMotion } from './math'
 import { createMoves, stepRow, stepSideways } from './moves'
+import { createOptions, placeInRow, rowGroups, rowsWithRoom } from './options'
 import { createMapRenderer } from './render/map'
 import { createPlanRenderer } from './render/plan'
 import { createStageArt } from './render/stageArt'
@@ -15,6 +16,7 @@ import { createVenue, restrictedFrom } from './venue'
 
 export type { ImageUrls } from './images'
 export type { MapCamera, MapHandlers, MapInsets, MapPoint, MapState, MapView } from './MapView'
+export type { RowOption, SectionOption } from './options'
 export type { PlanPlace } from './render/plan'
 export type { SeatView, SeatViewOptions, ViewPlace } from './SeatView'
 export type * from './types'
@@ -25,6 +27,7 @@ export function createVenueEngine(source: VenueGeometry) {
   const { lineOfSight, describeView } = createSight(venue.geometry)
   const groups = createGroups(venue, describeView)
   const moves = createMoves(venue, describeView, groups)
+  const options = createOptions(venue, groups)
   const scene = createScene(venue)
   const images = createImages()
   const art = createStageArt(images)
@@ -49,6 +52,10 @@ export function createVenueEngine(source: VenueGeometry) {
     stepRow,
     ...groups,
     ...moves,
+    rowGroups,
+    rowsWithRoom,
+    placeInRow,
+    ...options,
     scene,
     // drawing
     loadImages: images.loadImages,
