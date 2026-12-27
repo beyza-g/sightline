@@ -25,24 +25,35 @@ for (const [name, viewport] of Object.entries(SIZES)) {
     test.use({ viewport })
     const widths = name === 'mobile' ? [viewport.width, 320] : [viewport.width]
 
-    test('the sticky bar shows after 70% of the first screen', async ({ page }) => {
+    test('one "Yerini seç" is on the screen at a time, and the bar fits', async ({ page }) => {
       await openEvent(page)
-      await expect(bar(page)).toBeHidden()
-      await scrollTo(page, viewport.height * 0.68)
-      await expect(bar(page)).toBeHidden()
-      await scrollTo(page, viewport.height * 0.72)
+      const links = page.getByRole('link', { name: 'Yerini seç' })
+      const onScreen = () =>
+        links.evaluateAll(
+          (all) =>
+            all.filter((link) => {
+              const { top, bottom } = link.getBoundingClientRect()
+              return (
+                link.checkVisibility({ visibilityProperty: true }) &&
+                bottom > 32 &&
+                top < innerHeight
+              )
+            }).length,
+        )
+      const end = await page.evaluate(() => document.body.scrollHeight - innerHeight)
+      for (const y of [0, viewport.height * 0.5, viewport.height, viewport.height * 3, end]) {
+        await scrollTo(page, y)
+        await expect.poll(onScreen, `at ${y}`).toBe(1)
+      }
       await expect(bar(page)).toBeInViewport({ ratio: 1 })
       await expect(bar(page)).toContainText("1.450 ₺'den")
       await expect(bar(page)).toContainText("Kısıtlı görüş 1.150 ₺'den")
       // The bar's own box can fit while what is in it runs past the screen's edge.
       for (const width of widths) {
         await page.setViewportSize({ width, height: viewport.height })
-        await expect(bar(page).getByRole('link', { name: 'Yerini seç' })).toBeInViewport({
-          ratio: 1,
-        })
+        await expect(bar(page).getByRole('link')).toBeInViewport({ ratio: 1 })
+        expect(await bar(page).evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0)
       }
-      await scrollTo(page, 0)
-      await expect(bar(page)).toBeHidden()
     })
 
     test('"Yerini seç" on the first screen opens the venue', async ({ page }) => {
@@ -91,6 +102,63 @@ for (const [name, viewport] of Object.entries(SIZES)) {
         document.documentElement.scrollWidth - document.documentElement.clientWidth
       expect(await page.evaluate(extra)).toBe(0)
     })
+  })
+}
+
+test('desktop: the bar shows once the hero is gone', async ({ page }) => {
+  await page.setViewportSize(SIZES.desktop)
+  await openEvent(page)
+  await expect(bar(page)).toBeHidden()
+  await scrollTo(page, 860)
+  await expect(bar(page)).toBeHidden()
+  await scrollTo(page, 875)
+  await expect(bar(page)).toBeInViewport({ ratio: 1 })
+  await scrollTo(page, 0)
+  await expect(bar(page)).toBeHidden()
+})
+
+for (const [width, height] of [
+  [390, 844],
+  [390, 664],
+  [320, 568],
+  [761, 900],
+  [1440, 900],
+] as const) {
+  test(`the first screen has every fact at ${width}×${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    // The end of the entrance.
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await openEvent(page)
+    const hero = page.locator('.hero')
+    const isPhone = width <= 760
+    const priced = isPhone ? bar(page) : hero
+    const parts = [
+      page.getByRole('heading', { level: 1 }),
+      hero.getByText('12 Haziran 2027, Cumartesi').last(),
+      hero.getByText('Yamaç Açıkhava, İstanbul'),
+      hero.getByText("21.15'te sahnede"),
+      priced.getByText("1.450 ₺'den"),
+      priced.getByRole('link', { name: 'Yerini seç' }),
+    ]
+    for (const part of parts) await expect(part).toBeInViewport({ ratio: 1 })
+
+    const boxes = await Promise.all(
+      [page.locator('h1'), hero.locator('.bottom'), page.locator('.scene')].map((part) =>
+        part.boundingBox(),
+      ),
+    )
+    const [name, facts, scene] = boxes.map((box) => ({ ...box!, bottom: box!.y + box!.height }))
+    expect(name!.bottom).toBeLessThanOrEqual(facts!.y)
+    expect(facts!.x + facts!.width).toBeLessThanOrEqual(width)
+    // eslint-disable-next-line playwright/no-conditional-in-test
+    if (isPhone) {
+      // eslint-disable-next-line playwright/no-conditional-expect
+      expect(facts!.bottom).toBeLessThanOrEqual((await bar(page).boundingBox())!.y)
+      // The portrait photo covers its box from the bottom, and its bright screen ends at 53%.
+      const photo = Math.max(scene!.height, (width * 1466) / 1000)
+      // eslint-disable-next-line playwright/no-conditional-expect
+      expect(name!.y).toBeGreaterThanOrEqual(scene!.bottom - photo * 0.47)
+    }
   })
 }
 
