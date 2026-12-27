@@ -128,11 +128,11 @@ Vue 3, TypeScript, Pinia, GSAP, Vitest, Playwright.
 
 Designed with Claude Design, built with Claude Code:
 
-| Model             | Work                                                                                                             |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Claude Opus 5.5   | Build plan and architecture decisions                                                                            |
-| Claude Opus 5.6   | Map rendering and input, venue flow, event page, v1.2 mobile flow                                                |
-| Claude Sonnet 5.6 | Engine logic, seat view rendering, app shell and CI, seat panel and compare, summary and confirmation, hardening |
+| Model             | Work                                                                                                                                                                                                      |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Claude Opus 5.5   | Build plan and architecture decisions                                                                                                                                                                     |
+| Claude Opus 5.6   | Map rendering and input, venue flow, first part of the event page; v1.2: back layers, selectors, mobile map, touch zoom, bottom sheet, swipe, event timeline                                              |
+| Claude Sonnet 5.6 | Engine logic, seat view rendering, app shell and CI, seat panel and compare, summary and confirmation, hardening; v1.2: brand tokens, mobile suggestions and compare, desktop shell and panel, event hero |
 
 ## Run it
 
