@@ -1,6 +1,7 @@
 <script setup lang="ts">
-// The plain-text mark: wordmark, tag, divider and product name. No logo file.
+// Plain-text wordmark and tag, then the product's own mark and name.
 import { PRODUCT, TAG, WORDMARK } from '@/brand'
+import SightlineMark from './SightlineMark.vue'
 </script>
 
 <template>
@@ -8,6 +9,7 @@ import { PRODUCT, TAG, WORDMARK } from '@/brand'
     <span class="wordmark">{{ WORDMARK }}</span>
     <span class="tag">{{ TAG }}</span>
     <span class="divider" aria-hidden="true"></span>
+    <SightlineMark class="mark" />
     <span class="product">{{ PRODUCT }}</span>
   </p>
 </template>
@@ -39,6 +41,9 @@ import { PRODUCT, TAG, WORDMARK } from '@/brand'
   margin: 0 var(--space-4);
   background: currentcolor;
   opacity: 0.35;
+}
+.mark {
+  flex: none;
 }
 .product {
   font-size: 19px;

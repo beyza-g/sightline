@@ -18,9 +18,10 @@ Design critique of the full flow at 1440 and 390 wide, ordered by user impact.
 Brand decision: keep the current palette, header layout and the map view cone.
 
 - **B1 Mark:** replace the current Sightline mark in `BrandMark` with a new one:
-  seat rows spreading out from the stage like a sound wave (wifi-like arcs above
-  a small stage bar). Flat, current palette, must read at 24 px; also use it for
-  the favicon and app icon. Reference: identity canvas round 1, direction
+  seat rows spreading out from the stage like a sound wave (a small stage bar on
+  top, three arcs opening below it, an amber dot for your seat). Flat, current
+  palette, must read at 24 px; also use it for the app icon. The favicon is a
+  simpler drawing for 16 px: the stage bar and two thicker arcs, no dot. Reference: identity canvas round 1, direction
   "Elektrik modern" (mark only, not its colours or type).
 - **B2 Ticket on summary/confirmation:** seat view on top, large seat numbers
   below, a perforated edge between them, "Demo bilet, girişte geçerli değildir"
