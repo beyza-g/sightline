@@ -54,6 +54,18 @@ describe('keepFlow', () => {
     }
   })
 
+  it('keeps the height of the seat sheet, and starts at half without a known one', () => {
+    const flow = load()
+    expect(flow.sheet).toBe('half')
+    flow.setSize(2)
+    flow.sheet = 'small'
+    expect(load().sheet).toBe('small')
+
+    const saved = JSON.parse(sessionStorage.getItem('sightline-flow')!)
+    sessionStorage.setItem('sightline-flow', JSON.stringify({ ...saved, sheet: 'huge' }))
+    expect(load()).toMatchObject({ asked: true, sheet: 'half' })
+  })
+
   it('forgets the choice after "Baştan başla"', () => {
     const flow = load()
     flow.setSize(3)

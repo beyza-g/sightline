@@ -3,7 +3,16 @@ import { expect, test, type Page } from '@playwright/test'
 import pixelmatch from 'pixelmatch'
 import { PNG } from 'pngjs'
 
-import { answerSize, expectSection, glide, openSection, panel, pickSeat, title } from './helpers'
+import {
+  answerSize,
+  expectSection,
+  glide,
+  openSection,
+  panel,
+  pickSeat,
+  proceedButton,
+  title,
+} from './helpers'
 
 /** The part of the map that the seat panel does not cover. */
 const MAP = { x: 0, y: 150, width: 580, height: 600 }
@@ -24,8 +33,7 @@ async function selectD7(page: Page) {
   await expect(title(page)).toHaveText('D Blok, sıra 7, koltuk 3–5')
 }
 
-const proceed = (page: Page) =>
-  panel(page).getByRole('button', { name: 'Bu 3 yerle devam et' }).click()
+const proceed = (page: Page) => proceedButton(page).click()
 
 test.describe('desktop', () => {
   test.use({ viewport: { width: 1440, height: 900 } })

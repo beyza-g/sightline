@@ -97,7 +97,7 @@
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   --time-panel: 380ms;
   --time-suggestions: 340ms;
-  --time-actions: 350ms;
+  --time-sheet: 300ms;
   --time-sticky: 300ms;
   --time-ticket: 700ms;
   --time-button: 150ms;

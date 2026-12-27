@@ -66,9 +66,10 @@ defineExpose({ suggestButton: () => root.value?.querySelector<HTMLElement>('[ari
 @container app (max-width: 760px) {
   .actions {
     right: var(--pad-venue);
-    /* Above the seat sheet, when it is open. */
-    bottom: calc(var(--sheet-height, 0px) + 16px + env(safe-area-inset-bottom));
-    transition: bottom var(--time-actions) ease;
+    bottom: calc(16px + env(safe-area-inset-bottom));
+    /* Above the seat sheet, when it is open, and moving with it. */
+    transform: translateY(calc(-1 * var(--sheet-height, 0px)));
+    transition: transform var(--time-sheet) var(--ease-out);
   }
   .actions .action {
     flex: 1;

@@ -22,6 +22,7 @@ export interface FlowSnapshot {
   asked: boolean
   sectionId: string | null
   lines: boolean
+  sheet: SheetSize
   /** The first seat of the group, or the point in the standing area. */
   place: { seat: string } | { x: number; y: number } | null
 }
@@ -30,6 +31,10 @@ export interface FlowSnapshot {
 export type Layer = `section:${string}` | 'suggestions' | 'compare'
 
 const SECTION = 'section:'
+
+/** The heights of the seat sheet on a phone, from the lowest up (useSheetSnap.ts). */
+export const SHEET_SIZES = ['small', 'half', 'full'] as const
+export type SheetSize = (typeof SHEET_SIZES)[number]
 
 export const MIN_SIZE = 1
 export const MAX_SIZE = 8
@@ -42,6 +47,8 @@ export const useFlowStore = defineStore('flow', () => {
   const selection = shallowRef<Group | null>(null)
   const lines = ref(false)
   const details = ref(false)
+  /** The last height of the seat sheet, which the next selection keeps. */
+  const sheet = ref<SheetSize>('half')
   const suggestions = ref(false)
   const compare = shallowRef<Group[] | null>(null)
   const message = shallowRef<Message | null>(null)
@@ -219,6 +226,7 @@ export const useFlowStore = defineStore('flow', () => {
     sectionId.value = null
     selection.value = null
     details.value = false
+    sheet.value = 'half'
     suggestions.value = false
     compare.value = null
     message.value = null
@@ -232,6 +240,7 @@ export const useFlowStore = defineStore('flow', () => {
       asked: asked.value,
       sectionId: sectionId.value,
       lines: lines.value,
+      sheet: sheet.value,
       place: group && (group.pit ? { x: group.x, y: group.y } : { seat: group.seats[0]!.id }),
     }
   }
@@ -243,6 +252,7 @@ export const useFlowStore = defineStore('flow', () => {
     size.value = Math.round(saved.size)
     asked.value = true
     lines.value = !!saved.lines
+    if (SHEET_SIZES.includes(saved.sheet)) sheet.value = saved.sheet
     const id = saved.sectionId
     sectionId.value = id === 'P' || (id && sectionsById[id]) ? id : null
 
@@ -265,6 +275,7 @@ export const useFlowStore = defineStore('flow', () => {
     selection,
     lines,
     details,
+    sheet,
     suggestions,
     compare,
     message,

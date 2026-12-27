@@ -202,6 +202,14 @@ export const panel = {
       : group.size > 1
         ? `Bu ${group.size} yerle devam et`
         : 'Bu yerle devam et',
+  /** The seat sheet of a phone (docs/v1.2-design.md). */
+  proceedShort: 'Devam et',
+  peopleFee: (size: number) => `${venue.people(size)}, hizmet dahil`,
+  compareOthers: 'Başka yerlerle karşılaştır',
+  /** new, the handle of the sheet for screen readers */
+  grow: 'Paneli büyüt',
+  /** new */
+  shrink: 'Paneli küçült',
   preview: (place: string, labels: string[]) =>
     `${place} konumundan sahne görünümü: ${labels.join(', ')}`,
   /** new */

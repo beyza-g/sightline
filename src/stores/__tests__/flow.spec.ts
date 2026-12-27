@@ -211,7 +211,7 @@ describe('useFlowStore', () => {
     const flow = useFlowStore()
     flow.setSize(5)
     flow.pick(place('D7-4', 3))
-    Object.assign(flow, { lines: true, details: true, suggestions: true })
+    Object.assign(flow, { lines: true, details: true, sheet: 'full', suggestions: true })
     flow.reset()
     expect(flow).toMatchObject({
       size: 2,
@@ -220,6 +220,7 @@ describe('useFlowStore', () => {
       selection: null,
       lines: true,
       details: false,
+      sheet: 'half',
       suggestions: false,
       compare: null,
       message: null,

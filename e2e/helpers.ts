@@ -13,6 +13,16 @@ const isPhone = (page: Page) => page.viewportSize()!.width <= 760
 export const glide = (page: Page) => page.waitForTimeout(1000) // eslint-disable-line playwright/no-wait-for-timeout
 
 export const panel = (page: Page) => page.getByRole('region', { name: 'Seçili yer' })
+/** "Bu 3 yerle devam et" on desktop, "Devam et" on a phone. */
+export const proceedButton = (page: Page) => panel(page).getByRole('button', { name: /devam et$/i })
+/** The handle of the seat sheet on a phone. */
+export const handle = (page: Page) => panel(page).getByRole('button', { name: /^Paneli / })
+/** Shows the parts that only the full sheet of a phone has. From the half one. */
+export async function showDetails(page: Page) {
+  if (!isPhone(page)) return
+  await handle(page).click()
+  await expect(handle(page)).toHaveAccessibleName('Paneli küçült')
+}
 export const title = (page: Page) => panel(page).getByRole('heading', { level: 2 })
 
 /** One of the lists of the top bar on a phone, by the start of its button's name. */
