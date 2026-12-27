@@ -17,7 +17,12 @@ defineProps<{ bar?: boolean }>()
       </RouterLink>
       <p>{{ summary.when }}</p>
     </div>
-    <p v-else class="live dsk" lang="en">{{ event.liveIn }}</p>
+    <p v-else class="event">
+      <span class="name wide">{{ event.header.name }}</span>
+      <span class="date"
+        >{{ event.header.date }}<span class="dsk">{{ event.header.day }}</span></span
+      >
+    </p>
   </header>
 </template>
 
@@ -38,12 +43,16 @@ defineProps<{ bar?: boolean }>()
   padding: 14px 32px;
   border-bottom: 1px solid var(--divider);
 }
-.live {
+.event {
+  display: flex;
+  align-items: center;
+  gap: var(--space-14);
   margin: 0;
+  white-space: nowrap;
 }
-.live {
-  font-weight: 600;
-  line-height: 28px;
+.date {
+  color: var(--on-dark-secondary);
+  font-size: 15px;
 }
 .where,
 .where a {
@@ -75,6 +84,25 @@ a:hover .to {
 @container app (max-width: 760px) {
   .site-header {
     padding-top: 16px;
+  }
+  .event {
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 0;
+    line-height: 1.3;
+  }
+  .event .name {
+    font-size: 12.5px;
+  }
+  .date {
+    font-size: 13px;
+  }
+}
+/* No room beside the mark. The name and date are on the same screen, in the hero. */
+@container app (max-width: 370px) {
+  .event {
+    display: none;
   }
 }
 </style>

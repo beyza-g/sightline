@@ -9,7 +9,11 @@ defineEmits<{ settled: [] }>()
 
 <template>
   <picture class="photo">
-    <source media="(max-width: 760px) and (orientation: portrait)" :srcset="photo.portrait" />
+    <source
+      v-if="photo.portrait"
+      media="(max-width: 760px) and (orientation: portrait)"
+      :srcset="photo.portrait"
+    />
     <img
       :srcset="photo.srcset"
       sizes="100vw"
