@@ -18,7 +18,7 @@ export type { ImageUrls } from './images'
 export type { MapCamera, MapHandlers, MapInsets, MapPoint, MapState, MapView } from './MapView'
 export type { RowOption, SectionOption } from './options'
 export type { PlanPlace } from './render/plan'
-export type { SeatView, SeatViewOptions, ViewPlace } from './SeatView'
+export type { SeatView, SeatViewOptions, ViewPlace, ViewPoint } from './SeatView'
 export type * from './types'
 
 /** Logic works at once, also in Node. Each engine has its own geometry copy and caches. */

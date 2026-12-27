@@ -136,6 +136,69 @@ describe('SeatView frames', () => {
   })
 })
 
+describe('a finger on the view', () => {
+  it('holds the camera between two places, and goes on from there', () => {
+    const { engine, view, place, next } = createView()
+    loadImages(engine)
+    view.go(place)
+    tick(0)
+    view.between(next, 0.5)
+    view.between(next, 0.25)
+    expect(view['cam']!.x).toBeCloseTo(0.35)
+    expect(frames.size).toBe(1)
+    tick(16)
+    expect(frames.size).toBe(0) // a finger that rests needs no frames
+
+    view.go(next, 240)
+    tick(0)
+    expect(view['cam']!.x).toBeCloseTo(0.35)
+    tick(240)
+    expect(view['cam']).toMatchObject({ x: next.x, y: next.y })
+  })
+
+  it('takes the camera where it is in the middle of a settle', () => {
+    const { engine, view, place, next } = createView()
+    const third = engine.standingGroup(2, 2.8, 5)
+    loadImages(engine)
+    view.go(place)
+    tick(0)
+    view.go(next, 240)
+    tick(100)
+    const { x } = view['cam']!
+    view.between(third, 0)
+    expect(view['cam']!.x).toBe(x)
+    view.between(third, 0.5)
+    expect(view['cam']!.x).toBeCloseTo((x + third.x) / 2)
+    tick(116)
+    expect(frames.size).toBe(0) // the settle is over
+  })
+
+  it('does not move the camera with reduced motion', () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    const { view, place, next } = createView()
+    view.go(place)
+    view.between(next, 0.5)
+    expect(view['cam']!.x).toBe(place.x)
+    view.go(next, 240)
+    expect(view['cam']!.x).toBe(next.x)
+  })
+
+  it('leans to the side that a step would go, in every section', () => {
+    const { engine } = createView()
+    const wrong: string[] = []
+    for (const seat of engine.allSeats) {
+      const group = engine.fitGroup(seat, 1)
+      const next = group && engine.moveGroup(group, 'right')
+      if (!next) continue
+      const beside = engine.pointBeside(group, 'right')
+      const [ax, ay] = [beside.x - group.x, beside.y - group.y]
+      const along = ax * (next.x - group.x) + ay * (next.y - group.y)
+      if (along <= 0 || Math.hypot(ax, ay) > 1) wrong.push(seat.id)
+    }
+    expect(wrong).toEqual([])
+  })
+})
+
 describe('the live LED wall', () => {
   const createLive = () => {
     const engine = createVenueEngine(geometry)
