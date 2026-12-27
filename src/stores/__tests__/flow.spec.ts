@@ -113,6 +113,30 @@ describe('useFlowStore', () => {
     expect(flow.message).toBeNull()
   })
 
+  it('chooseSection places the group, and keeps a seat that is already there', () => {
+    const flow = useFlowStore()
+    flow.chooseSection('H')
+    expect(flow).toMatchObject({ sectionId: 'H', selection: { section: { id: 'H' }, size: 2 } })
+    const group = place('D7-4', 2)
+    flow.pick(group)
+    flow.closeLayer()
+    flow.chooseSection('D')
+    expect(flow).toMatchObject({ sectionId: 'D' })
+    expect(flow.selection).toBe(group)
+    flow.chooseSection('P')
+    expect(flow.sectionId).toBe('P')
+    expect(flow.message!.text).toContain('duracağın noktaya')
+  })
+
+  it('chooseSection offers a place elsewhere when the group does not fit', () => {
+    const flow = useFlowStore()
+    flow.setSize(7)
+    flow.chooseSection('D')
+    expect(flow).toMatchObject({ sectionId: 'D', selection: null })
+    expect(flow.message!.text).toContain('Burada 7 koltuk yan yana kalmadı')
+    expect(flow.message!.group!.section.id).not.toBe('D')
+  })
+
   it('setSize never clears a selection', () => {
     const engine = useEngine()
     for (const start of engine.allGroups(2)) {

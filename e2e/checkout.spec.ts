@@ -3,9 +3,8 @@ import { expect, test, type Page } from '@playwright/test'
 import pixelmatch from 'pixelmatch'
 import { PNG } from 'pngjs'
 
-// Points on the page at 1440×900, as in venue.spec.ts.
-const SECTION_D = { x: 899, y: 607 }
-const SEAT_D7_4 = { x: 581, y: 559 }
+import { answerSize, expectSection, glide, openSection, panel, pickSeat, title } from './helpers'
+
 /** The part of the map that the seat panel does not cover. */
 const MAP = { x: 0, y: 150, width: 580, height: 600 }
 
@@ -15,22 +14,14 @@ function differing(a: Buffer, b: Buffer) {
   return pixelmatch(one.data, two.data, undefined, one.width, one.height, { threshold: 0.1 })
 }
 
-const panel = (page: Page) => page.getByRole('region', { name: 'Seçili yer' })
-const crumbs = (page: Page) => page.getByRole('navigation', { name: 'Konum' })
-/** The camera glides for up to 850 ms. */
-const glide = (page: Page) => page.waitForTimeout(1000) // eslint-disable-line playwright/no-wait-for-timeout
-
 /** From the event page to three seats on D7. */
 async function selectD7(page: Page) {
   await page.goto('/')
   await page.getByRole('link', { name: 'Yerini seç' }).first().click()
-  await page.getByRole('button', { name: '3 kişi', exact: true }).click()
-  await page.waitForLoadState('networkidle') // eslint-disable-line playwright/no-networkidle
-  await page.mouse.click(SECTION_D.x, SECTION_D.y)
-  await expect(crumbs(page)).toContainText('D Blok')
-  await glide(page)
-  await page.mouse.click(SEAT_D7_4.x, SEAT_D7_4.y)
-  await expect(panel(page).getByRole('heading')).toHaveText('D Blok, sıra 7, koltuk 3–5')
+  await answerSize(page)
+  await openSection(page, 'D')
+  await pickSeat(page)
+  await expect(title(page)).toHaveText('D Blok, sıra 7, koltuk 3–5')
 }
 
 const proceed = (page: Page) =>
@@ -90,7 +81,7 @@ test.describe('desktop', () => {
 
     await expect(page).toHaveURL('/mekan')
     await expect(page.getByRole('dialog')).toHaveCount(0)
-    await expect(crumbs(page)).toContainText('D Blok')
+    await expectSection(page, 'D Blok')
     await expect(panel(page).getByRole('heading')).toHaveText('D Blok, sıra 7, koltuk 3–5')
     await expect(page.getByRole('button', { name: 'Bir kişi artır' })).toBeVisible()
     // The same picture of the map: same camera, same group.

@@ -51,7 +51,12 @@ const seatsOpen = computed(() => !!flow.sectionId && flow.sectionId !== 'P')
 
 const panel = useTemplateRef('panel')
 const actions = useTemplateRef('actions')
-const place = computed(() => (flow.sectionId ? flow.selection : null))
+/** On a phone only in the open section, so that the map, the title and the selectors agree. */
+const place = computed(() => {
+  const { sectionId, selection } = flow
+  if (!sectionId || (ui.isMobile && selection?.section.id !== sectionId)) return null
+  return selection
+})
 const panelBox = shallowRef<{ width: number; height: number } | null>(null)
 
 /** For screen readers: the selected place after each change, with the chips that differ. */
@@ -142,10 +147,14 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
     >
       <VenueHeader
         :section="sectionName"
+        :section-id="flow.sectionId"
+        :place="place"
         :size="flow.size"
         @overview="flow.openSection(null)"
         @back="back"
         @size="flow.setSize"
+        @section="flow.chooseSection"
+        @pick="flow.pick"
       />
       <SectionList ref="list" :current="flow.sectionId" @open="openFromList" />
       <VenueMap ref="map" :panel="panelBox" />

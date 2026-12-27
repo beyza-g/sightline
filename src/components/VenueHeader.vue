@@ -1,16 +1,33 @@
 <script setup lang="ts">
 import { venue } from '@/copy'
+import type { Group, SeatGroup } from '@/engine'
 import { useUiStore } from '@/stores/ui'
 import GroupSizeStepper from './GroupSizeStepper.vue'
+import PeopleMenu from './PeopleMenu.vue'
+import SeatSelectors from './SeatSelectors.vue'
 
-defineProps<{ section: string | null; size: number }>()
-defineEmits<{ overview: []; back: []; size: [size: number] }>()
+defineProps<{
+  /** The name of the open section. */
+  section: string | null
+  sectionId: string | null
+  /** The selected place in the open section. */
+  place: Group | null
+  size: number
+}>()
+defineEmits<{
+  overview: []
+  back: []
+  size: [size: number]
+  /** From the selectors, on a phone. */
+  section: [id: string]
+  pick: [group: SeatGroup]
+}>()
 
 const ui = useUiStore()
 </script>
 
 <template>
-  <header class="header">
+  <header class="header" :class="{ seated: place && !place.pit }">
     <!-- On a phone ← goes back one layer first, as the Back button does (ADR-19). -->
     <button
       v-if="ui.isMobile && section"
@@ -22,18 +39,35 @@ const ui = useUiStore()
       ←
     </button>
     <RouterLink v-else to="/" class="back" :aria-label="venue.back">
-      ←<span class="dsk">&nbsp;NOVA ECHO</span>
+      ←<span class="event">&nbsp;NOVA ECHO</span>
     </RouterLink>
-    <nav class="crumbs" :class="{ open: section }" :aria-label="venue.breadcrumb">
-      <button type="button" :aria-current="section ? undefined : 'true'" @click="$emit('overview')">
-        {{ venue.title }}
-      </button>
-      <template v-if="section">
-        <span aria-hidden="true">›</span>
-        <span class="section" aria-current="true">{{ section }}</span>
-      </template>
-    </nav>
-    <GroupSizeStepper :size="size" @change="$emit('size', $event)" />
+    <template v-if="ui.isMobile">
+      <SeatSelectors
+        class="plate selectors"
+        :section-id="sectionId"
+        :place="place"
+        :size="size"
+        @section="$emit('section', $event)"
+        @pick="$emit('pick', $event)"
+      />
+      <PeopleMenu class="plate" :size="size" @change="$emit('size', $event)" />
+    </template>
+    <template v-else>
+      <nav class="crumbs" :aria-label="venue.breadcrumb">
+        <button
+          type="button"
+          :aria-current="section ? undefined : 'true'"
+          @click="$emit('overview')"
+        >
+          {{ venue.title }}
+        </button>
+        <template v-if="section">
+          <span aria-hidden="true">›</span>
+          <span class="section" aria-current="true">{{ section }}</span>
+        </template>
+      </nav>
+      <GroupSizeStepper :size="size" @change="$emit('size', $event)" />
+    </template>
   </header>
 </template>
 
@@ -104,28 +138,51 @@ const ui = useUiStore()
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* The top bar of the handoff: one line, and the selectors take the room that is left. */
 @container app (max-width: 760px) {
   .header {
-    justify-content: space-between;
-    gap: var(--space-4);
+    flex-wrap: nowrap;
+    gap: 6px;
     padding-top: 6px;
   }
+  /* Over the seat panel and the toast while a list is open. */
+  .header:has([aria-expanded='true']) {
+    z-index: calc(var(--z-toast) + 1);
+  }
+  .back,
+  .plate {
+    box-shadow: inset 0 0 0 1px var(--glass-line);
+  }
   .back {
-    padding: 0;
+    padding: 0 var(--space-8);
     font-size: 16px;
   }
-  .crumbs {
-    /* Tight: with "Ayakta alan" the three controls just fit in one line at 390 px. */
-    gap: 2px;
-    padding: 0 var(--space-4) 0 0;
-    font-size: 15px;
+  .event {
+    font-size: 14px;
+    font-weight: 750;
+  }
+  .plate {
+    flex: none;
+    border-radius: var(--radius-chip);
+    background: var(--glass);
+  }
+  .selectors {
+    flex: 1;
   }
 }
-/* No room for both: the name stays, and "Tüm mekân" is at the bottom. */
+/* Three selectors and the people just fit at 320 px. */
 @container app (max-width: 370px) {
-  .open button,
-  .open button + span {
-    display: none;
+  .header {
+    gap: var(--space-4);
+    --pad-venue: 8px;
+  }
+  .seated :deep(.trigger) {
+    gap: 3px;
+    padding: 0 5px;
+    font-size: 13px;
+  }
+  .seated :deep(.caret) {
+    width: 7px;
   }
 }
 </style>
