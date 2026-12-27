@@ -4,6 +4,8 @@ v2 changes how the venue is drawn, following [v2-visual-spec.md](v2-visual-spec.
 
 ## Releases
 
+Sessions U1 and U2 and the v1.2.0 row are replaced by [plan-v1.2.md](plan-v1.2.md).
+
 | Release | Contents                          | Tagged after |
 | ------- | --------------------------------- | ------------ |
 | v1.0.1  | View cache fix (§0)               | session 0    |
