@@ -161,6 +161,20 @@ The canvas cameras keep the engine's own tweens (ADR-5), with these curves and t
 **Why 0.05.** The old threshold of 0.1 is lenient on a night scene: with every map terrace 16 levels lighter, it counted no pixel as different on either overview. At 0.05 the same lift is 6.8% of the desktop overview and 1.7% of the mobile one. `visual.spec.ts` draws both and checks that the lift is over the limits.
 **Consequences.** Logic parity with `design/engine.js` is unchanged. The label mask of ADR-10 is gone. On another system, text and images render differently, so `npm run test:visual` can fail there on an unchanged drawing. A drawing change needs new baselines in the same PR.
 
+## ADR-19: v1.2 interaction changes
+
+**Context.** v1.2 changes how the flow behaves in places where the prototype and v1 did something else. This ADR collects those changes; [plan-v1.2.md](plan-v1.2.md) says which session adds what.
+**Decision: Back closes one layer.** (session 2, backlog 2) Browser and Android Back used to leave the venue from an open section.
+
+- The layers are, from the bottom: the section with its seat, the suggestions, Compare. `layers` in `flow.ts` is the only place with this order, for Esc and for Back.
+- Each open layer has its own history entry, with the same address `/mekan`. The entry's state lists the layers open there. `useLayerHistory` writes it through the router (`push` with `state` and `force`).
+- The store leads: a button or Esc closes the layer at once, and the history then goes back by as many entries. On Back, Forward and a reload the entry leads, and the store follows.
+- A layer that is replaced (another section, or a suggestion instead of the sheet) goes back first and then adds the new entry, so Forward never opens something from an abandoned path.
+- The seat alone is no layer. The panel's ✕ still clears the selection and leaves the section open.
+- On a phone the ← of the header closes the open section too. On the overview, and on desktop at any time, it leads to the event page.
+
+**Consequences.** Back returns to the event page only from the overview. Forward and a reload open the suggestions and Compare again; the places in them are calculated, not kept. While "Kaç kişisiniz?" is unanswered no layer is opened from the history. The cross-fade compares paths, so it does not run between layers.
+
 ## ADR-20: The show in the seat view
 
 **Context.** The v2 seat view needs real performers, an LED wall that moves, and light in haze. v1 drew the band by code and used a photo for the wall, with the photo's own stage in it. Its haze photo has a hard grey corner.

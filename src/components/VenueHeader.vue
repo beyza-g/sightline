@@ -1,14 +1,27 @@
 <script setup lang="ts">
 import { venue } from '@/copy'
+import { useUiStore } from '@/stores/ui'
 import GroupSizeStepper from './GroupSizeStepper.vue'
 
 defineProps<{ section: string | null; size: number }>()
-defineEmits<{ overview: []; size: [size: number] }>()
+defineEmits<{ overview: []; back: []; size: [size: number] }>()
+
+const ui = useUiStore()
 </script>
 
 <template>
   <header class="header">
-    <RouterLink to="/" class="back" :aria-label="venue.back">
+    <!-- On a phone ← goes back one layer first, as the Back button does (ADR-19). -->
+    <button
+      v-if="ui.isMobile && section"
+      type="button"
+      class="back"
+      :aria-label="venue.overview"
+      @click="$emit('back')"
+    >
+      ←
+    </button>
+    <RouterLink v-else to="/" class="back" :aria-label="venue.back">
       ←<span class="dsk">&nbsp;NOVA ECHO</span>
     </RouterLink>
     <nav class="crumbs" :class="{ open: section }" :aria-label="venue.breadcrumb">
@@ -50,12 +63,15 @@ defineEmits<{ overview: []; size: [size: number] }>()
   min-width: var(--chip-height);
   height: var(--chip-height);
   padding: 0 var(--space-16);
+  border: 0;
   border-radius: var(--radius-chip);
   background: var(--glass);
   color: var(--white);
+  font-family: inherit;
   font-size: 15px;
   font-weight: 600;
   text-decoration: none;
+  cursor: pointer;
 }
 .back:hover {
   background: var(--glass-hover);

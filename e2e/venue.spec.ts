@@ -472,7 +472,7 @@ for (const width of [390, 320]) {
       const box = (await legend.boundingBox())!
       expect(box.x + box.width).toBeLessThanOrEqual(width)
       expect(await legend.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0)
-      const actions = (await page.getByRole('button', { name: 'Tüm mekân' }).boundingBox())!
+      const actions = (await page.locator('.actions').getByRole('button').first().boundingBox())!
       expect(box.y + box.height).toBeLessThanOrEqual(actions.y)
     })
 
@@ -492,7 +492,7 @@ for (const width of [390, 320]) {
       expect(box.width).toBe(width)
       expect(Math.round(box.y + box.height)).toBe(844)
       // The actions sit above the sheet.
-      const actions = (await page.getByRole('button', { name: 'Tüm mekân' }).boundingBox())!
+      const actions = (await page.locator('.actions').getByRole('button').first().boundingBox())!
       expect(actions.y + actions.height).toBeLessThanOrEqual(box.y)
     })
 
@@ -557,3 +557,140 @@ test.describe('quick taps on a phone', () => {
     expect(await page.evaluate(() => window.visualViewport!.scale)).toBe(1)
   })
 })
+
+// v1.2, session 2 (ADR-19).
+for (const viewport of [DESKTOP, { width: 390, height: 844 }]) {
+  test.describe(`Back closes one layer, ${viewport.width} px`, () => {
+    test.use({ viewport, hasTouch: viewport.width < 760 })
+
+    const suggest = (page: Page) => page.getByRole('button', { name: 'Bana öner' })
+    const section = (page: Page) => page.getByRole('button', { name: /^H Blok/ })
+    const position = (page: Page) => page.evaluate(() => window.history.state.position as number)
+
+    /** The ways to close a layer. On a phone the ← of the header is one more. */
+    const ways = (page: Page) => ({
+      esc: () => page.keyboard.press('Escape'),
+      back: () => page.goBack(),
+      ...(viewport.width < 760 && {
+        arrow: () => page.locator('.header').getByRole('button', { name: 'Tüm mekân' }).click(),
+      }),
+    })
+
+    /** From the event page to "H Blok, sıra 11, koltuk 11–13", with the focus in the panel. */
+    async function openH(page: Page) {
+      await page.goto('/')
+      await page.getByRole('link', { name: 'Yerini seç' }).first().click()
+      await page.getByRole('button', { name: '3 kişi', exact: true }).click()
+      await suggest(page).click()
+      await sheet(page)
+        .getByRole('button', { name: /^Dengeli/ })
+        .click()
+      await expect(title(page)).toHaveText('H Blok, sıra 11, koltuk 11–13')
+      await expect(panel(page)).toBeFocused()
+    }
+
+    /** The suggestions and Compare over the open section, from the keyboard. */
+    async function openCompare(page: Page) {
+      await suggest(page).focus()
+      await page.keyboard.press('Enter')
+      await expect(sheet(page).getByRole('button', { name: 'Karşılaştır' })).toBeFocused()
+      await page.keyboard.press('Enter')
+      await expect(compare(page).getByRole('button', { name: 'Kapat' })).toBeFocused()
+    }
+
+    test('through every layer, and Forward again', async ({ page }) => {
+      await openH(page)
+      await openCompare(page)
+
+      await page.goBack()
+      await expect(compare(page)).toHaveCount(0)
+      await expect(sheet(page).getByRole('button', { name: 'Karşılaştır' })).toBeFocused()
+      await page.goBack()
+      await expect(sheet(page)).toHaveCount(0)
+      await expect(suggest(page)).toBeFocused()
+      await expect(title(page)).toHaveText('H Blok, sıra 11, koltuk 11–13')
+      await page.goBack()
+      await expect(crumbs(page)).toHaveText('Mekân')
+      await expect(panel(page)).toHaveCount(0)
+      await expect(page).toHaveURL('/mekan')
+
+      await page.goForward()
+      await expect(title(page)).toHaveText('H Blok, sıra 11, koltuk 11–13')
+      await page.goForward()
+      await expect(sheet(page)).toBeVisible()
+      await page.goForward()
+      await expect(compare(page)).toBeVisible()
+
+      for (let i = 0; i < 3; i++) await page.goBack()
+      await expect(crumbs(page)).toHaveText('Mekân')
+      await page.goBack()
+      await expect(page).toHaveURL('/')
+    })
+
+    test('a reload keeps the open layers', async ({ page }) => {
+      await openH(page)
+      await openCompare(page)
+      await page.reload()
+      await expect(compare(page).locator('.column')).toHaveCount(3)
+      await page.goBack()
+      await expect(compare(page)).toHaveCount(0)
+      await expect(sheet(page)).toBeVisible()
+      await page.goBack()
+      await expect(sheet(page)).toHaveCount(0)
+      await expect(title(page)).toHaveText('H Blok, sıra 11, koltuk 11–13')
+      await page.goBack()
+      await expect(crumbs(page)).toHaveText('Mekân')
+      await expect(page).toHaveURL('/mekan')
+    })
+
+    test('the summary goes back to the open section', async ({ page }) => {
+      await openH(page)
+      await panel(page).getByRole('button', { name: 'Bu 3 yerle devam et' }).click()
+      await expect(page).toHaveURL('/ozet')
+      await page.goBack()
+      await expect(page).toHaveURL('/mekan')
+      await expect(title(page)).toHaveText('H Blok, sıra 11, koltuk 11–13')
+      await page.goBack()
+      await expect(crumbs(page)).toHaveText('Mekân')
+      await expect(page).toHaveURL('/mekan')
+    })
+
+    test('Esc, the buttons and Back end in the same state', async ({ page }) => {
+      await openH(page)
+      const open = await position(page)
+      const { esc, back } = ways(page)
+      const closeCompare = () => compare(page).getByRole('button', { name: 'Kapat' }).click()
+      const closeSheet = () => sheet(page).getByRole('button', { name: 'Kapat' }).click()
+      for (const [first, second] of [
+        [esc, esc],
+        [back, back],
+        [closeCompare, closeSheet],
+      ] as const) {
+        await openCompare(page)
+        await expect.poll(() => position(page)).toBe(open + 2)
+        await first()
+        await expect(sheet(page).getByRole('button', { name: 'Karşılaştır' })).toBeFocused()
+        await expect.poll(() => position(page)).toBe(open + 1)
+        await second()
+        await expect(suggest(page)).toBeFocused()
+        await expect.poll(() => position(page)).toBe(open)
+      }
+
+      // The section, opened from the list.
+      await page.goBack()
+      await expect(crumbs(page)).toHaveText('Mekân')
+      for (const close of Object.values(ways(page))) {
+        await section(page).focus()
+        await page.keyboard.press('Enter')
+        await expect(focused(page)).toHaveRole('gridcell')
+        await expect.poll(() => position(page)).toBe(open)
+        await panel(page).focus()
+        await close()
+        await expect(crumbs(page)).toHaveText('Mekân')
+        await expect(panel(page)).toHaveCount(0)
+        await expect(section(page)).toBeFocused()
+        await expect.poll(() => position(page)).toBe(open - 1)
+      }
+    })
+  })
+}
