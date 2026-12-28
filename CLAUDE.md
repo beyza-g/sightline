@@ -4,7 +4,6 @@
 
 Vue 3 (<script setup>, Composition API) · Vite · TypeScript strict · Pinia · vue-router ·
 GSAP · Vitest · Playwright · plain CSS with tokens as CSS variables.
-v2 renderer: plain three.js + postprocessing (no TresJS), lazy-loaded.
 
 ## Source of truth
 
@@ -16,7 +15,6 @@ v2 renderer: plain three.js + postprocessing (no TresJS), lazy-loaded.
 ## Architecture
 
 - src/engine/: framework-free TS. No Vue imports, no DOM in logic modules. render/ draws 2D.
-- src/renderer3d/: WebGL adapter behind the MapView/SeatView interface. No Vue imports.
 - The engine stays outside Pinia (markRaw singleton via useEngine()).
 - src/stores/ (flow, ui), src/features/*, src/components/, src/composables/, src/copy.ts.
 - Routes: / · /mekan · /ozet · /onay. /dev/* only in dev.
@@ -31,7 +29,8 @@ v2 renderer: plain three.js + postprocessing (no TresJS), lazy-loaded.
   plain-text wordmark, no official logo. Site stays noindex.
 - Brand layer (ADR-21): colours and font in src/styles/brand.css and render/palette.ts, brand
   words in src/brand.ts. No colour literals in components or views.
-- Budgets: initial JS ≤ 250 KB gzip; three must never enter the initial graph.
+- Budgets: initial JS ≤ 250 KB gzip.
+- The renderer is Canvas 2D only; see ADR-16 before proposing WebGL.
 - One feature per branch and PR; conventional commits; one fix per commit with a test.
 - Wrap commit bodies at 72 characters.
 - No personal names in docs, ADRs, commits or PR text; write decisions neutrally.
