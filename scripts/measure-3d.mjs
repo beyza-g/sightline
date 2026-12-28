@@ -4,7 +4,7 @@
 //
 // Every animation frame callback is timed: CPU with performance.now(), GPU with a timer query on
 // each WebGL context. GPU work of the 2D canvases is not in the queries. The timers count work that
-// overlaps twice, so with two canvases or several passes their sum is an upper limit. The
+// overlaps twice, so with several passes their sum is an upper limit. The
 // throughput is the time that a frame really takes when frames are drawn without a pause.
 // Memory is the JS heap after a collection, and the GPU process as macOS counts it (footprint).
 import { chromium } from '@playwright/test'
@@ -40,6 +40,7 @@ function instrument(draws) {
   }
 
   const request = window.requestAnimationFrame.bind(window)
+  window.__m.request = request
   window.requestAnimationFrame = (callback) =>
     request((now) => {
       if (!window.__m.on) return callback(now)
@@ -53,7 +54,7 @@ function instrument(draws) {
       const start = performance.now()
       callback(now)
       const cpu = performance.now() - start
-      // The map and the panel have a callback each in the same frame.
+      // Several callbacks can share one frame.
       let frame = frames.at(-1)
       if (frame?.now !== now) {
         frame = { now, cpu: 0, view: 0, gpu: 0, calls: 0, drew: 0, pending: 0 }
@@ -117,20 +118,31 @@ const at = (values, share) =>
 const line = (values) =>
   [0.5, 0.95, 1].map((share) => at(values, share).toFixed(2).padStart(6)).join(' ')
 
-/** Records the frames in which every expected 3D canvas was drawn while `act` runs. */
+/**
+ * Records frames while `act` runs. Work is counted in the frames that drew the view, but the
+ * interval between all display frames: a view at rest draws nothing, and that is no slow frame.
+ */
 async function record(page, name, canvases, act) {
   await page.evaluate(() => {
     window.__m.frames.length = 0
+    window.__m.shown = []
+    const tick = (now) => {
+      if (!window.__m.on) return
+      window.__m.shown.push(now)
+      window.__m.request(tick)
+    }
+    window.__m.request(tick)
     window.__m.on = true
   })
   await act()
   await page.waitForFunction(() => window.__m.frames.every((frame) => !frame.pending))
-  const { frames, disjoint } = await page.evaluate(() => {
+  const { frames, shown, disjoint } = await page.evaluate(() => {
     window.__m.on = false
-    return { frames: window.__m.frames, disjoint: window.__m.disjoint }
+    return { frames: window.__m.frames, shown: window.__m.shown, disjoint: window.__m.disjoint }
   })
   const moving = frames.filter((frame) => frame.drew >= canvases)
-  const gaps = moving.slice(1).map((frame, i) => frame.now - moving[i].now)
+  const gaps = shown.slice(1).map((now, i) => now - shown[i])
+  const late = gaps.filter((gap) => gap > 20).length
   console.log(`\n${name}: ${moving.length} frames, ms (median, 95 %, max)`)
   console.log(`  CPU, whole page   ${line(moving.map((frame) => frame.cpu))}`)
   if (canvases) {
@@ -138,7 +150,7 @@ async function record(page, name, canvases, act) {
     console.log(`  GPU timers        ${line(moving.map((frame) => frame.gpu))}`)
     console.log(`  draw calls        ${Math.max(...moving.map((frame) => frame.calls))}`)
   }
-  console.log(`  frame interval    ${line(gaps.filter((gap) => gap < 100))}`)
+  console.log(`  frame interval    ${line(gaps)}, ${late} of ${gaps.length} over 20 ms`)
   if (disjoint) console.log(`  ${disjoint} disjoint GPU results: run it again`)
 }
 
@@ -167,24 +179,50 @@ async function step(page) {
   }
 }
 
-/** Runs in the page. */
-async function measureThroughput() {
-  const { createBackdrop, createMapBackdrop } = await import('/src/renderer3d/index.ts')
-  const { createVenueEngine } = await import('/src/engine/index.ts')
-  const { default: geometry } = await import('/design/venue-geometry.json')
+/** Runs in the page: an engine with its pictures, which the scene is made from. */
+async function prepare() {
+  const [{ createBackdrop }, { createVenueEngine }, { venueImageUrls }, { default: geometry }] =
+    await Promise.all([
+      import('/src/renderer3d/index.ts'),
+      import('/src/engine/index.ts'),
+      import('/src/assets/venue/index.ts'),
+      import('/design/venue-geometry.json'),
+    ])
   const engine = createVenueEngine(geometry)
+  engine.loadImages(venueImageUrls)
+  await new Promise((done) => engine.whenReady(done))
+  Object.assign(window, { __engine: engine, __create: createBackdrop, __live: [] })
+}
+
+/** Runs in the page: one move of the camera, drawn once for each display frame. */
+async function drawPaced(post) {
+  const target = window.__create(window.__engine, post)
+  for (let i = 0; i < 180; i++) {
+    await new Promise((done) =>
+      requestAnimationFrame(() => {
+        target.draw({ x: -8 + i / 30, y: 27.5, eye: 6.35 }, 835, 567)
+        done()
+      }),
+    )
+  }
+  await new Promise((done) => setTimeout(done, 500)) // the timers are read before it goes
+  target.dispose()
+}
+
+/** Runs in the page. */
+function measureThroughput() {
   const seat = { x: -8, y: 27.5, eye: 6.35 } // far away, with everyone in the picture
-  const overview = { x: 0, y: 11.2, z: 3, scale: 16, pitch: 1 }
   const finish = ({ canvas }) => {
     const gl = canvas.getContext('webgl2')
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4))
   }
-  const time = (...parts) => {
+  const time = (post) => {
+    const target = window.__create(window.__engine, post)
     const run = (count) => {
       for (let i = 1; i <= count; i++) {
-        for (const { draw } of parts) draw()
-        if (i % 3 === 0) parts.forEach(({ target }) => finish(target))
+        target.draw(seat, 835, 567)
+        if (i % 3 === 0) finish(target)
       }
     }
     run(12)
@@ -192,18 +230,10 @@ async function measureThroughput() {
     run(120)
     return (performance.now() - start) / 120
   }
-  const viewPart = (post) => {
-    const target = createBackdrop(engine, post)
-    return { target, draw: () => target.draw(seat, 835, 567) }
-  }
-  const map = createMapBackdrop(engine)
-  const panel = viewPart()
-  const mapPart = { target: map, draw: () => map.draw(overview, 1440, 803) }
   return {
-    panel: time(panel),
-    'map and panel': time(panel, mapPart),
-    'panel with bloom': time(viewPart({ bloom: true })),
-    'panel with bloom and blur': time(viewPart({ bloom: true, blur: true })),
+    'without effects': time({}),
+    'with bloom': time({ bloom: true }),
+    'with bloom and blur': time({ bloom: true, blur: true }),
   }
 }
 
@@ -221,18 +251,16 @@ async function timings() {
   })
   await deep.page.close()
 
-  const both = await open(browser, '/dev/3d')
-  await isReady(both.page)
-  await both.page.waitForTimeout(1500)
-  await record(both.page, 'Map and panel, both 3D', 2, async () => {
-    for (let i = 0; i < 6; i++) {
-      await both.page.getByRole('button', { name: 'Uçuş' }).click()
-      await both.page.waitForTimeout(1000)
-    }
-  })
-  await both.page.close()
-
   const { page } = await open(browser, EMPTY)
+  await page.evaluate(prepare)
+  for (const [name, post] of [
+    ['without effects', {}],
+    ['with bloom', { bloom: true }],
+  ]) {
+    await record(page, `Scene alone at 60 frames a second, ${name}`, 1, () =>
+      page.evaluate(drawPaced, post),
+    )
+  }
   console.log('\nThroughput, ms per frame')
   for (const [name, ms] of Object.entries(await page.evaluate(measureThroughput))) {
     console.log(`  ${name.padEnd(26)} ${ms.toFixed(2)}`)
@@ -302,47 +330,43 @@ async function panelMemory() {
 }
 
 /** Runs in the page: builds, keeps and disposes scenes. */
-async function runScenes(steps) {
-  const { createBackdrop, createMapBackdrop } = await import('/src/renderer3d/index.ts')
-  const { createVenueEngine } = await import('/src/engine/index.ts')
-  const { default: geometry } = await import('/design/venue-geometry.json')
-  window.__engine ??= createVenueEngine(geometry)
-  window.__live ??= []
+async function runScenes({ steps, post, scale }) {
+  const [width, height] = [835, 567]
   const dispose = (backdrop) => {
     backdrop.canvas.remove()
     backdrop.dispose()
     window.__m.contexts.length = 0 // or the measurement itself would keep them alive
   }
-  const build = async (isMap) => {
-    const [width, height] = isMap ? [1440, 803] : [835, 567]
-    const camera = isMap ? { x: 0, y: 11.2, z: 3, scale: 16, pitch: 1 } : { x: 6, y: 20, eye: 3.4 }
-    const backdrop = (isMap ? createMapBackdrop : createBackdrop)(window.__engine)
+  const build = async () => {
+    const backdrop = window.__create(window.__engine, post)
     backdrop.canvas.style.cssText = `position:fixed;inset:0;width:${width}px;height:${height}px`
     document.body.append(backdrop.canvas)
     for (let i = 0; i < 30; i++) {
       await new Promise((done) => requestAnimationFrame(done))
-      backdrop.draw(camera, width, height)
+      backdrop.draw({ x: 6, y: 20, eye: 3.4 }, width * scale, height * scale)
     }
     return backdrop
   }
   for (const name of steps) {
     if (name === 'dispose') window.__live.splice(0).forEach(dispose)
-    else if (name === 'cycle') dispose(await build(false))
-    else window.__live.push(await build(name === 'map'))
+    else if (name === 'cycle') dispose(await build())
+    else window.__live.push(await build())
   }
 }
 
-async function sceneMemory() {
+/** The scene draws at 1.6; a larger box shows what it would need at a higher ratio. */
+async function sceneMemory(post, ratio, cycles) {
   const browser = await launch()
   const session = await open(browser, EMPTY)
+  await session.page.evaluate(prepare)
   const results = [['nothing', await memory(session)]]
-  for (const [name, steps] of [
-    ['panel', ['panel']],
-    ['panel and map', ['map']],
-    ['both disposed', ['dispose']],
+  const steps = [
+    ['scene', ['build']],
+    ['disposed', ['dispose']],
     ['10 times built and disposed', Array(10).fill('cycle')],
-  ]) {
-    await session.page.evaluate(runScenes, steps)
+  ]
+  for (const [name, list] of cycles ? steps : steps.slice(0, 1)) {
+    await session.page.evaluate(runScenes, { steps: list, post, scale: ratio / 1.6 })
     results.push([name, await memory(session)])
   }
   await browser.close()
@@ -350,6 +374,11 @@ async function sceneMemory() {
 }
 
 await timings()
-const [panel, scene] = await Promise.all([panelMemory(), sceneMemory()])
-show('Memory of /mekan with the panel open', panel)
-show('Memory of the scene alone', scene)
+show('Memory of /mekan with the panel open', await panelMemory())
+const cases = [
+  ['with bloom, pixel ratio 1.6', { bloom: true }, 1.6, true],
+  ['with bloom, pixel ratio 2', { bloom: true }, 2, false],
+  ['without effects, pixel ratio 1.6', {}, 1.6, false],
+]
+const results = await Promise.all(cases.map(([, ...rest]) => sceneMemory(...rest)))
+cases.forEach(([name], i) => show(`Memory of the scene alone, ${name}`, results[i]))
