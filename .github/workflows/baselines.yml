@@ -4,12 +4,6 @@ name: Baselines
 
 on:
   workflow_dispatch:
-    inputs:
-      renderer:
-        description: Which baselines to regenerate
-        type: choice
-        options: [2d, 3d, both]
-        default: 2d
 
 permissions:
   contents: read
@@ -28,7 +22,7 @@ jobs:
         run: echo "playwright=$(jq -r '.packages["node_modules/@playwright/test"].version' package-lock.json)" >> "$GITHUB_OUTPUT"
 
   baselines:
-    name: Regenerate (${{ inputs.renderer }})
+    name: Regenerate
     needs: image
     runs-on: ubuntu-latest
     container:
@@ -42,12 +36,10 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      # Visual tests are tagged @2d or @3d. A choice with no tests fails the run.
-      - run: npm run test:visual -- --update-snapshots=all --grep "$TAGS"
-        env:
-          TAGS: ${{ inputs.renderer == 'both' && '@2d|@3d' || format('@{0}', inputs.renderer) }}
+      # The tests that compare with a baseline are tagged @2d.
+      - run: npm run test:visual -- --update-snapshots=all --grep @2d
       - uses: actions/upload-artifact@v7
         with:
-          name: baselines-${{ inputs.renderer }}
+          name: baselines-2d
           path: e2e/visual/baselines/
           if-no-files-found: error

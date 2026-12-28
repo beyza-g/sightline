@@ -182,7 +182,7 @@ Each session: `npm run type-check`, `check:lint`, `format:check`, `test:unit -- 
 ## 5. Budgets
 
 - **Speed:** 60 fps on desktop at 1440×900 during a fly-in, on a named test machine; no frames when idle.
-- **Initial JS:** 74 KB gzip today. `check:size` enforces both initial-JS rules of [CLAUDE.md](../CLAUDE.md).
+- **Initial JS:** 74 KB gzip today. `check:size` enforces the initial-JS rule of [CLAUDE.md](../CLAUDE.md).
 - **3D chunk:** at most 180 KB gzip; `check:size` fails above it (ADR-16). A test build of `three` and `postprocessing` alone is 159 KB. Session B1 measures the real size, with bloom and depth of field in the build. Pin `three` to 0.187; `postprocessing` does not support 0.188 yet.
 - **Assets, both renderers:** crowd, band, hills, desk and stage textures, ≤ 380 KB together (now 340; v1 had 426).
 - **Assets, 3D only:** none planned. The LED wall and the concrete are drawn by code.
