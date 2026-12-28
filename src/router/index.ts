@@ -37,6 +37,7 @@ export const routes: RouteRecordRaw[] = [
     ? [
         { path: '/dev/view', component: () => import('@/dev/DevView.vue'), meta: { bare: true } },
         { path: '/dev/map', component: () => import('@/dev/DevMap.vue'), meta: { bare: true } },
+        { path: '/dev/3d', component: () => import('@/dev/DevScene.vue'), meta: { bare: true } },
       ]
     : []),
   { path: '/:unknown(.*)*', redirect: '/' },
