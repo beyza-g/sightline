@@ -139,7 +139,7 @@ Short ADRs for the Sightline build. Status is "Accepted" unless noted. Reference
 
 ## ADR-16: A WebGL backdrop behind the 2D canvas
 
-**Status.** The structure is accepted. The two verdicts are proposed and wait for approval.
+**Status.** Accepted. The map is a no-go. The panel is a go for a look test only; the rest of B2 waits for its result.
 **Context.** Stage B of [plan-v2.md](plan-v2.md) draws the seat view, and perhaps the map, in 3D. Session B1 is a spike that has to show, with numbers, whether that fits the budgets. Amends ADR-1: Canvas 2D stays the default and the fallback.
 **Decision.**
 
@@ -168,10 +168,10 @@ Short ADRs for the Sightline build. Status is "Accepted" unless noted. Reference
 
 **Verdicts.**
 
-- **Panel: go.** Every number is inside its limit. Memory has the least room, and bloom will add buffers. Drawing at 1.6 pixels per CSS pixel, as the 2D canvas does, saves about 35 MB.
+- **Panel: go for a look test**, of the seats D7 and L4, before all of B2 is approved. Every number is inside its limit. Memory has the least room, and bloom will add buffers. Drawing at 1.6 pixels per CSS pixel, as the 2D canvas does, saves about 35 MB.
 - **Map: no-go.** The second, full-size canvas takes the memory to almost three times the limit, and the GPU timers are over 8 ms. At 1.6 pixels and without smooth edges the two canvases still add about 150 MB. The roof also hides the LED wall from the overview camera, where the 2D map draws only its frame. The map stays 2D and session B4 is skipped.
 
-**Consequences.** If the verdicts are approved, B2 follows with the look of the panel. `/dev/3d` shows D7, L4 and the overview in 2D beside 3D. The scene is plain on purpose: no textures, beams or haze yet.
+**Consequences.** The look test decides whether B2 goes on. `/dev/3d` shows D7, L4 and the overview in 2D beside 3D. The scene is plain on purpose: no textures, beams or haze yet.
 
 ## ADR-17: v2 motion values
 
