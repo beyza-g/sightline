@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Backdrop } from '../render/backdrop'
-import type { ViewCamera, ViewRenderer } from '../render/view'
+import type { ViewRenderer } from '../render/view'
 import type { Images } from '../images'
 import { createSeatView, type SeatViewOptions } from '../SeatView'
 
@@ -45,7 +45,7 @@ function setUp(options: SeatViewOptions = {}) {
   const canvas = document.createElement('canvas')
   Object.defineProperties(canvas, { clientWidth: { value: 800 }, clientHeight: { value: 560 } })
   const view = new SeatView(canvas, options)
-  const draw = vi.fn<(cam: ViewCamera, width: number, height: number) => void>()
+  const draw = vi.fn<Backdrop['draw']>()
   const backdrop: Backdrop = {
     canvas: document.createElement('canvas'),
     draw,
@@ -59,14 +59,26 @@ function setUp(options: SeatViewOptions = {}) {
 
 describe('a backdrop', () => {
   it('that is there first draws from the first picture on, without 2D or a fade', () => {
-    const { view, backdrop, draw, renderView, opacities } = setUp({ live: true })
+    const { view, backdrop, draw, renderView, opacities } = setUp()
     view.setBackdrop(backdrop)
     view.go(HERE)
     tick()
-    expect(draw).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(HERE), 800, 560)
+    expect(draw).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(HERE), 800, 560, 0)
     expect(renderView).not.toHaveBeenCalled()
     expect(opacities()).toEqual([0])
-    expect(frames.size).toBe(0) // no LED wall to play
+    expect(frames.size).toBe(0)
+  })
+
+  it('plays the LED wall for 5 s after an arrival, and holds its still picture', () => {
+    const { view, backdrop, draw } = setUp({ live: true })
+    view.setBackdrop(backdrop)
+    view.go(HERE)
+    tick()
+    tick(2000)
+    expect(draw.mock.lastCall![3]).toBeGreaterThan(0)
+    tick(3000)
+    expect(draw.mock.lastCall![3]).toBe(0)
+    expect(frames.size).toBe(0)
   })
 
   it('that comes at rest fades in for 200 ms and then leaves no frame running', () => {
@@ -92,7 +104,7 @@ describe('a backdrop', () => {
     expect(draw).not.toHaveBeenCalled()
     tick(440)
     tick()
-    expect(draw).toHaveBeenCalledWith(expect.objectContaining(THERE), 800, 560)
+    expect(draw).toHaveBeenCalledWith(expect.objectContaining(THERE), 800, 560, 0)
   })
 
   it('waits for the LED wall', () => {

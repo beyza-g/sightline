@@ -43,8 +43,33 @@ export class ViewLayers {
 }
 
 const TOWN_LIGHTS = 34
-const LAMP_NEAR = 16 // metres
-const HILL_SIZE = [1600, 397] as const
+export const LAMP_NEAR = 16 // metres
+export const HILL_SIZE = [1600, 397] as const
+
+const random = createRandom(29)
+/** The lights of the town on the hills: a share of the photo, and a size. */
+export const HILL_LIGHTS = Array.from({ length: TOWN_LIGHTS }, () => ({
+  x: random(),
+  y: 0.62 + random() * 0.3,
+  size: 0.6 + random(),
+}))
+
+/** Lamps on the edges of the terraces: the front corners, and along the top. */
+export function placeViewLamps({ sections }: LinkedGeometry) {
+  return sections.flatMap((section): Vec3[] => {
+    if (section.shape === 'rect') return []
+    const first = section.rows[0]!
+    const last = section.rows[section.rows.length - 1]!
+    const at = (share: number, radius: number, z: number): Vec3 => {
+      const a = lerp(section.angle![0], section.angle![1], share) / DEG
+      return [Math.sin(a) * radius, Math.cos(a) * radius, z]
+    }
+    return [
+      at(0, first.radius! - 0.3, first.z + 0.5),
+      ...[0, 0.25, 0.5, 0.75].map((share) => at(share, last.radius! + 1, last.z + 2.1)),
+    ]
+  })
+}
 
 // Draws one frame, from back to front:
 //    1  sky, hills (photo) with a few lights, spill of the stage
@@ -62,26 +87,7 @@ export function createViewRenderer({ geometry, crowd, images, art }: ViewDeps) {
   const structures = createStructures(geometry, images, art, people.drawHead)
   const finish = createFinish()
 
-  const random = createRandom(29)
-  const townLights = Array.from({ length: TOWN_LIGHTS }, () => ({
-    x: random(),
-    y: 0.62 + random() * 0.3,
-    size: 0.6 + random(),
-  }))
-  /** On the edges of the terraces: the front corners, and along the top. */
-  const lamps = geometry.sections.flatMap((section): Vec3[] => {
-    if (section.shape === 'rect') return []
-    const first = section.rows[0]!
-    const last = section.rows[section.rows.length - 1]!
-    const at = (share: number, radius: number, z: number): Vec3 => {
-      const a = lerp(section.angle![0], section.angle![1], share) / DEG
-      return [Math.sin(a) * radius, Math.cos(a) * radius, z]
-    }
-    return [
-      at(0, first.radius! - 0.3, first.z + 0.5),
-      ...[0, 0.25, 0.5, 0.75].map((share) => at(share, last.radius! + 1, last.z + 2.1)),
-    ]
-  })
+  const lamps = placeViewLamps(geometry)
 
   function drawSky(shot: Shot) {
     const { ctx, width, height, cam, focal, horizonY } = shot
@@ -103,7 +109,7 @@ export function createViewRenderer({ geometry, crowd, images, art }: ViewDeps) {
         ctx.translate(x + (i % 2 ? hillWidth : 0), horizonY - hillHeight * 0.86)
         ctx.scale(i % 2 ? -1 : 1, 1)
         ctx.drawImage(hill, 0, 0, hillWidth + 1, hillHeight)
-        for (const light of townLights) {
+        for (const light of HILL_LIGHTS) {
           const r = (light.size * height) / 190
           ctx.drawImage(
             art.practical(),

@@ -17,7 +17,13 @@ export const STAGE_TEXTURES = {
 } as const
 
 /** Down to the stage: [x of the lamp, x where it lands, half width there, colour, strength]. */
-const STAGE_BEAMS: [from: number, to: number, half: number, color: BeamColor, alpha: number][] = [
+export const STAGE_BEAMS: [
+  from: number,
+  to: number,
+  half: number,
+  color: BeamColor,
+  alpha: number,
+][] = [
   [-10, -4.6, 1.5, 'blue', 1],
   [-7.6, -9.4, 1.2, 'cyan', 0.75],
   [-5.4, -2.2, 1.3, 'amber', 0.95],
@@ -30,7 +36,7 @@ const STAGE_BEAMS: [from: number, to: number, half: number, color: BeamColor, al
   [10, 5.2, 1.5, 'magenta', 1],
 ]
 /** Out over the audience: [x of the lamp, x, y and z of the far end, half width there, colour, strength]. */
-const SKY_BEAMS: [
+export const SKY_BEAMS: [
   from: number,
   x: number,
   y: number,
@@ -48,7 +54,7 @@ const SKY_BEAMS: [
   [9.4, 15, 6, 25, 1.5, 'cyan', 0.6],
   [10.6, 25, 5, 22, 1.7, 'amber', 1],
 ]
-const LED_TOP = 10
+export const LED_TOP = 10
 
 export function createStage(geometry: LinkedGeometry, images: Images, art: StageArt) {
   const [left, right] = geometry.stage.x

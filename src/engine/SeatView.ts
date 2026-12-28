@@ -62,6 +62,8 @@ export function createSeatView(
     private waiting: Backdrop | null = null
     /** The camera of the backdrop's picture. A new camera is always a new object. */
     private behind: ViewCamera | null = null
+    /** The LED picture of the backdrop. */
+    private behindPhase = 0
     /** The last 2D picture, while it fades out over the backdrop. */
     private fading: { picture: HTMLCanvasElement; opacity: number } | null = null
     private dead = false
@@ -106,7 +108,7 @@ export function createSeatView(
       if (!from || !duration || prefersReducedMotion()) {
         this.cam = target
         this.lineOpacity = this.showLines ? 1 : 0
-        if (this.plays() && !prefersReducedMotion()) this.settle(false)
+        if (this.options.live && !prefersReducedMotion()) this.settle(false)
         else {
           this.redraw()
           this.takeOver()
@@ -170,7 +172,7 @@ export function createSeatView(
     private settle(fadeLines: boolean) {
       let startTime = performance.now()
       let last = startTime
-      const live = this.plays()
+      const { live } = this.options
       const from = this.phase
       // A move can interrupt the wall. It goes on from there, and never races to its end.
       const way = (from > 0.6 ? 2 : 1) - from
@@ -197,11 +199,6 @@ export function createSeatView(
         }
       }
       this.raf = requestAnimationFrame(frame)
-    }
-
-    /** The LED wall of the 2D picture plays. A backdrop has a still one. */
-    private plays() {
-      return !!this.options.live && !this.backdrop
     }
 
     /**
@@ -289,10 +286,11 @@ export function createSeatView(
       const { lineOpacity, blockedBy, phase, backdrop } = this
       if (backdrop) {
         // Between two cameras its picture stays on the screen.
-        if (this.behind !== this.cam) {
-          backdrop.draw(this.cam, this.canvas.clientWidth, this.canvas.clientHeight)
+        if (this.behind !== this.cam || this.behindPhase !== phase) {
+          backdrop.draw(this.cam, this.canvas.clientWidth, this.canvas.clientHeight, phase)
         }
         this.behind = this.cam
+        this.behindPhase = phase
         renderOverlay(this.ctx, width, height, this.cam, { lineOpacity, blockedBy }, this.fading)
         return
       }

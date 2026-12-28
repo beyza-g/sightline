@@ -230,6 +230,26 @@ export const VIEW = {
   lineShadow: 'rgba(0,10,50,.8)',
 } as const
 
+/** The solid parts of the 3D seat view. The rest of it uses VIEW, LIGHT and LED. */
+export const SCENE = {
+  // The dark inside of a truss, and its bars: diagonals and corners, away from and near the light.
+  trussCore: '#0c111c',
+  truss: '#636b80',
+  trussEdge: '#a8957c',
+  roofBar: '#8d7d68',
+  roofEdge: '#b9a285',
+  // The steps of the terraces: [floor, front]. Nearly as dark as VIEW.terrace.
+  steps: ['#101828', '#0a0f1a'],
+  stepsAisle: ['#151f33', '#0c1220'],
+  lampBody: '#0a0d15',
+  canopyEdge: '#857d74',
+  deskEdge: '#cbab81',
+  deskLight: '#e6b069',
+  screenGrid: '#39435a',
+  // Light on the edge of a head: [near the stage, far from it].
+  rim: ['#ffd9a8', '#e0a87c'],
+} as const
+
 /** The inset with the sight cone. */
 export const PLAN = {
   section: 'rgba(158,172,199,.3)',

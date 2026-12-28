@@ -69,6 +69,7 @@ export function createVenueEngine(source: VenueGeometry) {
     ...options,
     scene,
     // drawing
+    pictures: { art, loaded: images.loaded },
     loadImages: images.loadImages,
     whenReady: images.whenReady,
     SeatView: createSeatView(images, describeView, viewRenderer),
