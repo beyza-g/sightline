@@ -34,7 +34,7 @@ function createContext() {
 describe('the outline drawing', () => {
   it('draws every edge, with one blurred stroke for several of them', () => {
     const { context, shot } = createContext()
-    drawLines(shot, venue.geometry, 1, null)
+    drawLines(shot, venue.geometry, null)
     const { towers, screens } = venue.geometry
     const boxes = towers.length + 4 // and the stage, the roof, two of the sound desk
     expect(context.lineTo).toHaveBeenCalledTimes(boxes * 12 + 3 + screens.length * 4)

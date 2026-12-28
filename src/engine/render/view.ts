@@ -22,8 +22,8 @@ export interface ViewDeps {
 }
 
 export interface ViewFrame {
-  /** Of the outline drawing. */
-  lineOpacity: number
+  /** The outline drawing. */
+  showLines: boolean
   blockedBy: string | null | undefined
   /** Of the picture on the LED wall, 0 to 1. Default: the still picture. */
   phase?: number
@@ -202,7 +202,7 @@ export function createViewRenderer({ geometry, crowd, images, art }: ViewDeps) {
     width: number,
     height: number,
     cam: ViewCamera,
-    { lineOpacity, blockedBy, phase = 0, layers }: ViewFrame,
+    { showLines, blockedBy, phase = 0, layers }: ViewFrame,
   ) {
     const shot = createShot(ctx, width, height, cam)
     const keep = (draw: (layer: Shot) => void) => {
@@ -225,6 +225,6 @@ export function createViewRenderer({ geometry, crowd, images, art }: ViewDeps) {
       drawPeople(shot, false)
     }
     drawAir(shot)
-    if (lineOpacity > 0) drawLines(shot, geometry, lineOpacity, blockedBy)
+    if (showLines) drawLines(shot, geometry, blockedBy)
   }
 }
