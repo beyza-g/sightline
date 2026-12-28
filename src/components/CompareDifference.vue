@@ -1,5 +1,6 @@
 <script setup lang="ts">
-// The two lines that set a place apart from the first one. They never wrap.
+// The two lines that set a place apart from the first one. They never wrap. Only the bars have the
+// colour of the rating.
 import type { Rating } from '@/engine'
 import RatingChip from './RatingChip.vue'
 
@@ -21,7 +22,6 @@ defineProps<{ rating: Rating; lines: { view: string; price: string } }>()
 .lines {
   margin: 0;
   padding: 0;
-  color: var(--rating);
   font-size: 13px;
   font-weight: 650;
   line-height: 1.4;

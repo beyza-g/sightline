@@ -1547,6 +1547,7 @@ for (const [width, height] of [
         expect(cut).toEqual([])
         for (const line of await cards.locator('.lines li').all()) {
           expect((await line.boundingBox())!.height).toBeLessThan(22)
+          await expect(line).toHaveCSS('color', 'rgb(10, 20, 51)') // only the bars have a colour
         }
 
         await cards.nth(2).getByRole('button').click()
