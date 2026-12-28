@@ -32,28 +32,28 @@ export interface Head {
 }
 
 export function createCrowd({ loaded }: Images, crowd: Crowd) {
-  let sheets: { shades: Sheet[][]; near: Sheet[] } | undefined
+  const shaded: Sheet[][] = []
+  let near: Sheet[] | undefined
   /** The shade of each person by their distance from the stage, which no camera changes. */
   const shades = crowd.map((c) => {
     const fromStage = Math.hypot(c.x, c.y)
     return fromStage < LIT ? 0 : fromStage < HALF_LIT ? 1 : 2
   })
 
-  /** The sheet in the light of each distance, so that a frame needs no blending per head. */
-  function makeSheets() {
-    const { heads, near } = loaded
-    const shades = VIEW.crowdShade.map((color) => {
-      if (!heads) return []
-      const canvas = makeCanvas(heads.width, heads.height)
-      const ctx = canvas.getContext('2d')!
-      ctx.drawImage(heads, 0, 0)
-      ctx.globalCompositeOperation = 'source-atop'
-      ctx.fillStyle = color
-      ctx.fillRect(0, 0, heads.width, heads.height)
-      return makeMips(canvas)
-    })
-    return { shades, near: near ? makeMips(near) : [] }
+  /** The sheet in the light of one distance, so that a frame needs no blending per head. */
+  function makeShaded(shade: number) {
+    const { heads } = loaded
+    if (!heads) return []
+    const canvas = makeCanvas(heads.width, heads.height)
+    const ctx = canvas.getContext('2d')!
+    ctx.drawImage(heads, 0, 0)
+    ctx.globalCompositeOperation = 'source-atop'
+    ctx.fillStyle = VIEW.crowdShade[shade]!
+    ctx.fillRect(0, 0, heads.width, heads.height)
+    return makeMips(canvas)
   }
+  const shadedSheet = (shade: number) => (shaded[shade] ??= makeShaded(shade))
+  const nearSheet = () => (near ??= loaded.near ? makeMips(loaded.near) : [])
 
   /** Everyone in the picture, the furthest first. */
   function visibleHeads(shot: Shot): Head[] {
@@ -90,14 +90,13 @@ export function createCrowd({ loaded }: Images, crowd: Crowd) {
   }
 
   function drawHead({ ctx, horizonY, focal, cam }: Shot, head: Head, phoneGlow: HTMLCanvasElement) {
-    sheets ??= makeSheets()
     const m = CROWD_SPRITES[head.sprite]!
     const s = head.scale / m.ppm
-    let mips = sheets.shades[head.shade]!
+    let mips = shadedSheet(head.shade)
     let level = 0
     let k = 1
-    if (head.depth < SOFT && sheets.near.length) {
-      mips = sheets.near
+    if (head.depth < SOFT && nearSheet().length) {
+      mips = nearSheet()
       level = head.depth < SOFTEST ? 2 : 0
       k = 0.5
     } else {
@@ -146,5 +145,8 @@ export function createCrowd({ loaded }: Images, crowd: Crowd) {
     }
   }
 
-  return { visibleHeads, drawHead }
+  /** Each makes one sheet that the first frame needs. */
+  const prepare = [...VIEW.crowdShade.map((_, shade) => () => shadedSheet(shade)), nearSheet]
+
+  return { visibleHeads, drawHead, prepare }
 }

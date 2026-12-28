@@ -197,7 +197,7 @@ export function createViewRenderer({ geometry, crowd, images, art }: ViewDeps) {
     finish(ctx, width, height)
   }
 
-  return function renderView(
+  function renderView(
     ctx: CanvasRenderingContext2D,
     width: number,
     height: number,
@@ -227,4 +227,7 @@ export function createViewRenderer({ geometry, crowd, images, art }: ViewDeps) {
     drawAir(shot)
     if (showLines) drawLines(shot, geometry, blockedBy)
   }
+  /** What the first frame makes for the later ones, in short steps. Each may run at any time. */
+  const prepare: (() => unknown)[] = [...art.prepare, ...people.prepare, finish.prepare]
+  return Object.assign(renderView, { prepare })
 }
