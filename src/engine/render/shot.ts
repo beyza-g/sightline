@@ -1,5 +1,5 @@
 // One picture of the seat view: a canvas, a camera, and what goes through it.
-import { createProjector, type Vec3 } from './project3d'
+import { createProjector, type Lens, type Vec3 } from './project3d'
 
 export interface ViewCamera {
   x: number
@@ -8,12 +8,12 @@ export interface ViewCamera {
   nearLimit?: number
 }
 
-export function createShot(
-  ctx: CanvasRenderingContext2D,
+/** The lens of a view camera, for a picture of this size. Every renderer looks through it. */
+export function viewLens(
   width: number,
   height: number,
   cam: ViewCamera,
-) {
+): Lens & { aimDistance: number } {
   // It always looks at the singer. It turns left and right but never tilts, so vertical lines stay vertical.
   // The horizon moves instead: a higher eye sees the stage lower in the frame.
   const aimX = 0
@@ -21,23 +21,32 @@ export function createShot(
   const aimDistance = Math.hypot(aimX - cam.x, aimY - cam.y)
   const forwardX = (aimX - cam.x) / aimDistance
   const forwardY = (aimY - cam.y) / aimDistance
-  const rightX = -forwardY
-  const rightY = forwardX
   // Fixed lens: a far seat shows a small stage, as it would in life. Slightly wider on narrow boxes.
   const focal = height * 1.13 * (width / height < 1.25 ? 0.86 : 1)
-  const horizonY = height * 0.41 + (focal * (4.3 - cam.eye)) / aimDistance
-  const projector = createProjector(ctx, {
+  return {
     x: cam.x,
     y: cam.y,
     eye: cam.eye,
     forwardX,
     forwardY,
-    rightX,
-    rightY,
+    rightX: -forwardY,
+    rightY: forwardX,
     focal,
-    horizonY,
+    horizonY: height * 0.41 + (focal * (4.3 - cam.eye)) / aimDistance,
     width,
-  })
+    aimDistance,
+  }
+}
+
+export function createShot(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  cam: ViewCamera,
+) {
+  const lens = viewLens(width, height, cam)
+  const { aimDistance, forwardX, forwardY, rightX, rightY, focal, horizonY } = lens
+  const projector = createProjector(ctx, lens)
   const { toCamera, tracePath } = projector
   return {
     ...projector,

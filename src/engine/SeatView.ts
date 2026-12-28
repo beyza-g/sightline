@@ -1,6 +1,7 @@
-import type { Images } from './images'
+import { makeCanvas, type Images } from './images'
 import { clamp, easeInOutCubic, easeOutPower2, lerp, prefersReducedMotion } from './math'
-import { ViewLayers, type createViewRenderer, type ViewCamera } from './render/view'
+import type { Backdrop } from './render/backdrop'
+import { ViewLayers, type ViewCamera, type ViewRenderer } from './render/view'
 import type { Sight } from './sight'
 import type { Place } from './types'
 
@@ -19,6 +20,7 @@ export type ViewPoint = Pick<Place, 'x' | 'y' | 'eye'>
 
 const LED_PLAY = 5000 // ms; short enough to need no pause button (WCAG 2.2.2)
 const LED_STEADY = 0.7 // the share of that time before it slows down
+const FADE = 200 // ms from the 2D picture to a backdrop that comes later
 const LINES_STAY = 420 // ms after an arrival, and the same again to fade out
 
 /** The way of the LED picture from 0 to 1: steady, then slowing down to a stop. */
@@ -32,7 +34,7 @@ export function ledProgress(u: number) {
 export function createSeatView(
   images: Images,
   describeView: Sight['describeView'],
-  renderView: ReturnType<typeof createViewRenderer>,
+  { renderView, renderOverlay }: ViewRenderer,
 ) {
   // Owns one canvas and one camera. go() moves the camera; every frame is a full redraw of the scene,
   // so the picture between two seats is also a true view, not a cross-fade.
@@ -54,6 +56,14 @@ export function createSeatView(
     private phase = 0
     private readonly layers = new ViewLayers()
     private held = false
+    /** Draws the scene behind this canvas, which then has the outline drawing only. */
+    private backdrop: Backdrop | null = null
+    /** A backdrop that takes over when the view comes to rest. */
+    private waiting: Backdrop | null = null
+    /** The camera of the backdrop's picture. A new camera is always a new object. */
+    private behind: ViewCamera | null = null
+    /** The last 2D picture, while it fades out over the backdrop. */
+    private fading: { picture: HTMLCanvasElement; opacity: number } | null = null
     private dead = false
 
     constructor(canvas: HTMLCanvasElement, options: SeatViewOptions = {}) {
@@ -90,13 +100,17 @@ export function createSeatView(
       const ease = this.gliding ? easeOutPower2 : easeInOutCubic
       this.gliding = false
       this.grabbed = null
+      this.fading = null
       this.layers.clear()
       const from = this.cam && { ...this.cam }
       if (!from || !duration || prefersReducedMotion()) {
         this.cam = target
         this.lineOpacity = this.showLines ? 1 : 0
-        if (this.options.live && !prefersReducedMotion()) this.settle(false)
-        else this.redraw()
+        if (this.plays() && !prefersReducedMotion()) this.settle(false)
+        else {
+          this.redraw()
+          this.takeOver()
+        }
         return
       }
       const startTime = performance.now()
@@ -140,6 +154,7 @@ export function createSeatView(
       }
       // The outline drawing comes in as at the start of go().
       this.lineOpacity = Math.max(this.lineOpacity, Math.min(1, k * 5))
+      this.fading = null
       // Not "moving": no frame follows by itself, so "Çizim" and a new size must be able to draw.
       this.moving = false
       this.gliding = true // go() carries on without starting from a standstill
@@ -155,7 +170,7 @@ export function createSeatView(
     private settle(fadeLines: boolean) {
       let startTime = performance.now()
       let last = startTime
-      const { live } = this.options
+      const live = this.plays()
       const from = this.phase
       // A move can interrupt the wall. It goes on from there, and never races to its end.
       const way = (from > 0.6 ? 2 : 1) - from
@@ -176,7 +191,63 @@ export function createSeatView(
         if (live) this.phase = this.moving ? (from + way * ledProgress(after / LED_PLAY)) % 1 : 0
         this.draw(this.layers)
         if (this.moving) this.raf = requestAnimationFrame(frame)
-        else this.layers.clear()
+        else {
+          this.layers.clear()
+          this.takeOver()
+        }
+      }
+      this.raf = requestAnimationFrame(frame)
+    }
+
+    /** The LED wall of the 2D picture plays. A backdrop has a still one. */
+    private plays() {
+      return !!this.options.live && !this.backdrop
+    }
+
+    /**
+     * What draws the scene from now on; null = this canvas. A backdrop waits until nothing moves,
+     * and then fades in. Back to 2D goes at once, because the backdrop may be gone.
+     */
+    setBackdrop(backdrop: Backdrop | null) {
+      if (this.dead || backdrop === (this.waiting ?? this.backdrop)) return
+      this.waiting = backdrop
+      if (backdrop) return this.takeOver()
+      if (!this.backdrop) return
+      const wasFading = !!this.fading
+      this.backdrop = this.fading = null
+      this.phase = 0
+      if (wasFading) {
+        cancelAnimationFrame(this.raf)
+        this.moving = false
+      }
+      // Now and not in the next frame: until then nothing would be behind the outline drawing.
+      this.draw()
+    }
+
+    /** The waiting backdrop takes over, if the view is at rest. */
+    private takeOver() {
+      if (!this.waiting || this.moving || this.gliding) return
+      const { width, height } = this.canvas
+      const shown = !!this.cam && images.isReady() && this.size() && !prefersReducedMotion()
+      this.backdrop = this.waiting
+      this.waiting = this.behind = null
+      if (!shown) return this.redraw()
+      const picture = makeCanvas(width, height)
+      renderView(picture.getContext('2d')!, width, height, this.cam!, {
+        lineOpacity: 0,
+        blockedBy: null,
+      })
+      this.fading = { picture, opacity: 1 }
+      this.moving = true
+      cancelAnimationFrame(this.raf)
+      const startTime = performance.now()
+      const frame = (now: number) => {
+        if (this.dead) return
+        const opacity = 1 - clamp((now - startTime) / FADE, 0, 1)
+        this.moving = opacity > 0
+        this.fading = this.moving ? { picture, opacity } : null
+        this.draw()
+        if (this.moving) this.raf = requestAnimationFrame(frame)
       }
       this.raf = requestAnimationFrame(frame)
     }
@@ -208,13 +279,23 @@ export function createSeatView(
     /** The box changed. */
     resize() {
       this.layers.clear()
+      this.behind = null
       this.redraw()
     }
 
     private draw(layers?: ViewLayers) {
       if (this.dead || !this.cam || !images.isReady() || !this.size()) return
       const { width, height } = this.canvas
-      const { lineOpacity, blockedBy, phase } = this
+      const { lineOpacity, blockedBy, phase, backdrop } = this
+      if (backdrop) {
+        // Between two cameras its picture stays on the screen.
+        if (this.behind !== this.cam) {
+          backdrop.draw(this.cam, this.canvas.clientWidth, this.canvas.clientHeight)
+        }
+        this.behind = this.cam
+        renderOverlay(this.ctx, width, height, this.cam, { lineOpacity, blockedBy }, this.fading)
+        return
+      }
       renderView(this.ctx, width, height, this.cam, { lineOpacity, blockedBy, phase, layers })
     }
 

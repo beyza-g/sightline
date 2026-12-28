@@ -197,7 +197,7 @@ export function createViewRenderer({ geometry, crowd, images, art }: ViewDeps) {
     finish(ctx, width, height)
   }
 
-  return function renderView(
+  function renderView(
     ctx: CanvasRenderingContext2D,
     width: number,
     height: number,
@@ -227,4 +227,31 @@ export function createViewRenderer({ geometry, crowd, images, art }: ViewDeps) {
     drawAir(shot)
     if (lineOpacity > 0) drawLines(shot, geometry, lineOpacity, blockedBy)
   }
+
+  /**
+   * Only what stays in 2D over a backdrop: the outline drawing. `under` is a 2D picture that is
+   * still fading out below it.
+   */
+  function renderOverlay(
+    ctx: CanvasRenderingContext2D,
+    width: number,
+    height: number,
+    cam: ViewCamera,
+    { lineOpacity, blockedBy }: ViewFrame,
+    under?: { picture: HTMLCanvasElement; opacity: number } | null,
+  ) {
+    ctx.globalCompositeOperation = 'source-over'
+    ctx.clearRect(0, 0, width, height)
+    if (under) {
+      ctx.globalAlpha = under.opacity
+      ctx.drawImage(under.picture, 0, 0)
+      ctx.globalAlpha = 1
+    }
+    if (lineOpacity <= 0) return
+    drawLines(createShot(ctx, width, height, cam), geometry, lineOpacity, blockedBy)
+  }
+
+  return { renderView, renderOverlay }
 }
+
+export type ViewRenderer = ReturnType<typeof createViewRenderer>

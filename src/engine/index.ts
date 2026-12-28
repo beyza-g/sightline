@@ -25,6 +25,7 @@ export type {
   MapView,
 } from './MapView'
 export type { RowOption, SectionOption } from './options'
+export type { Backdrop } from './render/backdrop'
 export type { PlanPlace } from './render/plan'
 export type { SeatView, SeatViewOptions, ViewPlace, ViewPoint } from './SeatView'
 export type * from './types'
@@ -32,14 +33,14 @@ export type * from './types'
 /** Logic works at once, also in Node. Each engine has its own geometry copy and caches. */
 export function createVenueEngine(source: VenueGeometry) {
   const venue = createVenue(source)
-  const { lineOfSight, describeView } = createSight(venue.geometry)
+  const { blockers, lineOfSight, describeView } = createSight(venue.geometry)
   const groups = createGroups(venue, describeView)
   const moves = createMoves(venue, describeView, groups)
   const options = createOptions(venue, groups)
   const scene = createScene(venue)
   const images = createImages()
   const art = createStageArt(images)
-  const renderView = createViewRenderer({
+  const viewRenderer = createViewRenderer({
     geometry: venue.geometry,
     crowd: scene.crowd,
     images,
@@ -52,6 +53,7 @@ export function createVenueEngine(source: VenueGeometry) {
     sectionsById: venue.sectionsById,
     allSeats: venue.allSeats,
     restrictedFrom,
+    blockers,
     lineOfSight,
     describeView,
     fitGroup,
@@ -69,7 +71,7 @@ export function createVenueEngine(source: VenueGeometry) {
     // drawing
     loadImages: images.loadImages,
     whenReady: images.whenReady,
-    SeatView: createSeatView(images, describeView, renderView),
+    SeatView: createSeatView(images, describeView, viewRenderer),
     MapView: createMapView(venue, groups, images, drawMap),
     drawPlan: createPlanRenderer(venue.geometry),
     formatPrice,
