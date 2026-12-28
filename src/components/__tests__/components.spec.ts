@@ -7,7 +7,9 @@ import { useEngine } from '@/composables/useEngine'
 import { useFocusTrap } from '@/composables/useFocusTrap'
 import AppButton from '../AppButton.vue'
 import PlanInset from '../PlanInset.vue'
+import CompareDifference from '../CompareDifference.vue'
 import RatingChip from '../RatingChip.vue'
+import TicketPass from '../TicketPass.vue'
 import SeatViewCanvas from '../SeatViewCanvas.vue'
 import ViewChips from '../ViewChips.vue'
 
@@ -51,6 +53,40 @@ describe('shared components', () => {
     const wrapper = mount(RatingChip, { props: { rating } })
     expect(wrapper.text()).toBe(`${rating} görüş`)
     expect(wrapper.findAll('i.on')).toHaveLength(bars)
+  })
+
+  it('RatingChip can show its bars alone', () => {
+    const wrapper = mount(RatingChip, { props: { rating: 'İyi', bare: true } })
+    expect(wrapper.text()).toBe('')
+    expect(wrapper.findAll('i.on')).toHaveLength(2)
+  })
+
+  it('CompareDifference has two lines, and says the own rating to a screen reader', () => {
+    const wrapper = mount(CompareDifference, {
+      props: { rating: 'Kısıtlı', lines: { view: 'Daha zayıf görüş', price: 'Aynı fiyat' } },
+    })
+    const lines = wrapper.findAll('li')
+    expect(lines).toHaveLength(2)
+    expect(lines[0]!.get('.sr-only').text()).toBe('Kısıtlı görüş,')
+    expect(lines[0]!.text()).toContain('Daha zayıf görüş')
+    expect(lines[0]!.findAll('i.on')).toHaveLength(1)
+    expect(lines[1]!.text()).toBe('Aynı fiyat')
+  })
+
+  it.each([1, 2, 8])('TicketPass has the seats of %i as a range', (size) => {
+    const { group } = useEngine().recommend(size)[0]!
+    const wrapper = mount(TicketPass, { props: { place: group } })
+    const { seats } = group
+    const range = size > 1 ? `${seats[0]!.number}–${seats.at(-1)!.number}` : `${seats[0]!.number}`
+    expect(wrapper.findAll('dt').map((e) => e.text())).toEqual(['Blok', 'Sıra', 'Koltuk'])
+    expect(wrapper.findAll('dd').at(-1)!.text()).toBe(range)
+    expect(wrapper.get('.stub').text()).toBe(`${size} kişi`)
+    expect(wrapper.get('svg').attributes('aria-hidden')).toBe('true')
+  })
+
+  it('TicketPass has no row and no seat for the standing area', () => {
+    const wrapper = mount(TicketPass, { props: { place: useEngine().standingGroup(2, 0, 5) } })
+    expect(wrapper.get('dl').text()).toBe('BlokAyakta')
   })
 
   it('ViewChips marks the warning and the changed chip', () => {
