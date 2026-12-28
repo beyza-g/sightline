@@ -2,7 +2,16 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 
-import { choose, menu, openVenue, PHONE_B, proceedButton, SECTIONS, showDetails } from './helpers'
+import {
+  choose,
+  menu,
+  openVenue,
+  PHONE_B,
+  proceedButton,
+  SECTIONS,
+  showDetails,
+  suggestion,
+} from './helpers'
 
 const SIZES = { desktop: { width: 1440, height: 900 }, mobile: { width: 390, height: 844 } }
 
@@ -75,7 +84,7 @@ for (const [name, viewport] of Object.entries(SIZES)) {
       await settle(page)
       await check(page, 'suggestions')
 
-      await page.getByRole('button', { name: /^En iyi görüş/ }).click()
+      await suggestion(page, 'En iyi görüş').click()
       await settle(page)
       await check(page, 'selected place')
       await showDetails(page)
@@ -87,7 +96,7 @@ for (const [name, viewport] of Object.entries(SIZES)) {
       // Its fade takes longer than settle() on a busy machine.
       const compare = page.getByRole('dialog', { name: 'Karşılaştırma' })
       await expect(compare).toHaveCSS('opacity', '1')
-      const columns = compare.locator(viewport.width < 760 ? '[role=tab]' : '.column')
+      const columns = compare.locator(viewport.width < 760 ? '.card' : '.column')
       await expect(columns).toHaveCount(3)
       for (const column of await columns.all()) await expect(column).toHaveCSS('opacity', '1')
       await check(page, 'compare')

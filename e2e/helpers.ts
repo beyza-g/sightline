@@ -27,6 +27,14 @@ export async function showDetails(page: Page) {
 }
 export const title = (page: Page) => panel(page).getByRole('heading', { level: 2 })
 
+/** The button of a suggestion, by its kind. On desktop it covers the whole card. */
+export const suggestion = (page: Page, kind: 'En iyi görüş' | 'Dengeli' | 'En uygun fiyat') => {
+  const sheet = page.getByRole('dialog', { name: 'Öneriler' })
+  return isPhone(page)
+    ? sheet.getByRole('listitem').filter({ hasText: kind }).getByRole('button')
+    : sheet.getByRole('button', { name: new RegExp(`^${kind}`) })
+}
+
 /** One of the lists of the top bar on a phone, by the start of its button's name. */
 export const menu = (page: Page, name: 'Blok' | 'Sıra' | 'Koltuk' | 'Kişi sayısı') =>
   page.locator('.header').getByRole('button', { name: new RegExp(`^${name}`) })

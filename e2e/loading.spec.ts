@@ -1,6 +1,8 @@
 // The loading state of the canvases, docs/plan.md, session 8 (spec §9, gap 5).
 import { expect, test } from '@playwright/test'
 
+import { suggestion } from './helpers'
+
 const SIZES = { desktop: { width: 1440, height: 900 }, mobile: { width: 390, height: 844 } }
 
 for (const [name, viewport] of Object.entries(SIZES)) {
@@ -23,7 +25,7 @@ for (const [name, viewport] of Object.entries(SIZES)) {
       await expect(note).toBeVisible()
 
       await page.getByRole('button', { name: 'Bana öner' }).click()
-      await page.getByRole('button', { name: /^En iyi görüş/ }).click()
+      await suggestion(page, 'En iyi görüş').click()
       const panel = page.getByRole('region', { name: 'Seçili yer' })
       await expect(panel.getByText('Yükleniyor…')).toBeVisible()
 
