@@ -256,8 +256,8 @@ export const suggestions = {
   /** The title on a phone (docs/v1.2-design.md). */
   count: (n: number) => `Sana ${n} öneri`,
   choose: 'Bu yeri seç',
-  /** new, a numbered button on the map for screen readers */
-  marker: (n: number) => `Öneri ${n}`,
+  /** new, a numbered label on the map for screen readers */
+  marker: (n: number, section: string) => `Öneri ${n}: ${section}`,
 }
 
 /** "to it" and "it" for each section, written out: the endings follow the name. */

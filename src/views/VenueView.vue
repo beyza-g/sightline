@@ -21,7 +21,7 @@ import SectionPrice from '@/components/SectionPrice.vue'
 import SeatPanel from '@/components/SeatPanel.vue'
 import SeatSheet from '@/components/SeatSheet.vue'
 import SiteHeader from '@/components/SiteHeader.vue'
-import type { Spot } from '@/components/SuggestionMarkers.vue'
+import type { Mark } from '@/components/SuggestionMarkers.vue'
 import SuggestionsSheet from '@/components/SuggestionsSheet.vue'
 import VenueHeader from '@/components/VenueHeader.vue'
 import VenueMap from '@/components/VenueMap.vue'
@@ -71,11 +71,17 @@ const panelBox = shallowRef<{ width: number; height: number } | null>(null)
 
 /** On a phone the map shows the suggested places above their sheet. */
 const sheetHeight = shallowRef<number | null>(null)
-const marks = shallowRef<Spot[]>([])
+const marks = shallowRef<Mark[]>([])
+/** The suggestion in view, which is amber on the map. */
+const active = shallowRef(0)
 const suggesting = computed(() => ui.isMobile && flow.suggestions)
 const suggested = computed(() =>
   suggesting.value && sheetHeight.value !== null
-    ? { groups: recommend(flow.size).map((card) => card.group), height: sheetHeight.value }
+    ? {
+        groups: recommend(flow.size).map((card) => card.group),
+        active: active.value,
+        height: sheetHeight.value,
+      }
     : null,
 )
 
@@ -163,6 +169,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
         }"
       >
         <VenueHeader
+          v-show="!suggesting"
           ref="header"
           :section="sectionName"
           :section-id="flow.sectionId"
@@ -224,7 +231,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
         <SuggestionsSheet
           v-if="flow.suggestions"
           :return-focus="() => card?.suggestButton() ?? actions?.suggestButton()"
-          :spots="suggested ? marks : undefined"
+          v-model:active="active"
+          :marks="suggested ? marks : undefined"
           @box="sheetHeight = $event"
           @choose="choose"
         />

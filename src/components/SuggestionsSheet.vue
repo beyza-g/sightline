@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // "Bana öner": best view, balanced, best price (spec §5).
-import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
+import { computed, onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
 
 import { useEngine } from '@/composables/useEngine'
 import { useFocusTrap } from '@/composables/useFocusTrap'
@@ -11,12 +11,12 @@ import { useFlowStore } from '@/stores/flow'
 import { useUiStore } from '@/stores/ui'
 import AppButton from './AppButton.vue'
 import SuggestionCard from './SuggestionCard.vue'
-import SuggestionMarkers, { type Spot } from './SuggestionMarkers.vue'
+import SuggestionMarkers, { type Mark } from './SuggestionMarkers.vue'
 
 const props = defineProps<{
   returnFocus: () => HTMLElement | null | undefined
-  /** Where the places are on the map of a phone, in the order of the cards. */
-  spots?: Spot[]
+  /** The places and their labels on the map of a phone, in the order of the cards. */
+  marks?: Mark[]
 }>()
 const emit = defineEmits<{
   choose: [group: Group]
@@ -33,7 +33,8 @@ const list = useTemplateRef('list')
 const cards = computed(() => recommend(flow.size))
 
 /** The card in view in the carousel of a phone. */
-const active = ref(0)
+const active = defineModel<number>('active', { default: 0 })
+active.value = 0
 const items = () => [...list.value!.children] as HTMLElement[]
 /** From the start of the list to the start of a card. */
 const offset = (card: HTMLElement) => card.offsetLeft - items()[0]!.offsetLeft
@@ -76,9 +77,25 @@ useSlideIn(sheet, () => ({ yPercent: 24 }), 0.34)
     :aria-label="copy.sheet"
     tabindex="-1"
   >
+    <!-- A phone: over the map, in the place of the selectors. -->
+    <template v-if="ui.isMobile">
+      <header class="top">
+        <h2>{{ copy.count(cards.length) }}</h2>
+        <AppButton variant="glass" @click="flow.openCompare()">{{ panel.compare }}</AppButton>
+        <button
+          type="button"
+          class="close"
+          :aria-label="copy.close"
+          @click="flow.suggestions = false"
+        >
+          <span aria-hidden="true">✕</span>
+        </button>
+      </header>
+      <SuggestionMarkers v-if="marks" :marks="marks" :active="active" @show="show" />
+    </template>
     <div ref="sheet" class="sheet">
-      <header>
-        <h2>{{ ui.isMobile ? copy.count(cards.length) : copy.title(flow.size) }}</h2>
+      <header v-if="!ui.isMobile">
+        <h2>{{ copy.title(flow.size) }}</h2>
         <AppButton variant="outline" @click="flow.openCompare()">{{ panel.compare }}</AppButton>
         <AppButton variant="outline" :aria-label="copy.close" @click="flow.suggestions = false">
           <span aria-hidden="true">✕</span>
@@ -93,11 +110,7 @@ useSlideIn(sheet, () => ({ yPercent: 24 }), 0.34)
           @choose="$emit('choose', card.group)"
         />
       </ul>
-      <div v-if="ui.isMobile" class="dots" aria-hidden="true">
-        <i v-for="(card, i) in cards" :key="card.group.key" :class="{ on: i === active }"></i>
-      </div>
     </div>
-    <SuggestionMarkers v-if="ui.isMobile && spots" :spots="spots" :active="active" @show="show" />
   </div>
 </template>
 
@@ -148,48 +161,54 @@ ul {
   list-style: none;
 }
 @container app (max-width: 760px) {
-  .sheet {
-    max-height: 85%;
-    padding: var(--space-16) 0 calc(var(--space-8) + env(safe-area-inset-bottom));
+  .top {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 56px;
+    padding: 0 var(--space-4) 0 var(--space-16);
+    color: var(--white);
+    pointer-events: auto;
   }
-  header {
+  .top h2 {
+    font-size: 20px;
+  }
+  .top .button {
     padding: 0 var(--space-16);
-  }
-  h2 {
-    font-size: 19px;
-  }
-  header .button {
-    min-height: var(--chip-height);
-    padding: 0 var(--space-14);
     font-size: 15px;
+    font-weight: 600;
+  }
+  .close {
+    width: var(--chip-height);
+    height: var(--chip-height);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: 400 19px / 1 var(--font);
+    cursor: pointer;
+  }
+  /* The top row and the map keep their height, so only the seat views grow with the screen. */
+  .sheet {
+    display: flex;
+    height: calc(100% - 254px);
+    max-height: none;
+    padding: var(--space-14) 0 calc(var(--space-14) + env(safe-area-inset-bottom));
+    overflow: clip;
   }
   /* One card in view and the edge of the next one. */
   ul {
     display: flex;
+    flex: 1;
+    min-width: 0;
     gap: var(--space-12);
-    margin-top: var(--space-12);
-    padding: 3px var(--space-18);
-    overflow-x: auto;
+    /* Room for the focus ring of the buttons. */
+    margin: calc(-1 * var(--space-8)) 0;
+    padding: var(--space-8) var(--space-16);
+    overflow: auto hidden;
     overscroll-behavior-x: contain;
-    scroll-padding-inline: var(--space-18);
+    scroll-padding-inline: var(--space-16);
     scroll-snap-type: x mandatory;
     scrollbar-width: none;
-  }
-  .dots {
-    display: flex;
-    justify-content: center;
-    gap: var(--space-18);
-    padding: var(--space-12) 0 var(--space-4);
-  }
-  .dots i {
-    width: 7px;
-    height: 7px;
-    border-radius: 4px;
-    background: var(--line-button);
-  }
-  .dots i.on {
-    width: 20px;
-    background: var(--blue);
   }
 }
 </style>
