@@ -164,7 +164,7 @@ The canvas cameras keep the engine's own tweens (ADR-5), with these curves and t
 ## ADR-18: Pixel parity with the prototype is retired
 
 **Context.** Stage A of [plan-v2.md](plan-v2.md) redraws the venue, so a comparison with the prototype's drawing (ADR-3) would fail on purpose. Before it was retired, the colours moved into `render/palette.ts`, and 41 renders of the port were byte-identical before and after. The old check was looser than its report: it printed 0.000% for `map-section-D-selection` and `map-section-P-standing`, whose raw pixels differed from the prototype's in 186 and 642 places, because pixelmatch counted none of them (threshold 0.1, anti-aliasing left out).
-**Decision.** The 13 cameras are now visual regression tests of the app's own drawing: at most 0.1% of pixels may differ from a committed baseline, at pixelmatch threshold 0.05. 3D, from session 8, allows 1%. Baselines are made only by `.github/workflows/baselines.yml`, in the Playwright container that CI uses, with the version in `package-lock.json`. They are looked at and committed by hand. CI never writes one.
+**Decision.** The 13 cameras are now visual regression tests of the app's own drawing: at most 0.1% of pixels may differ from a committed baseline, at pixelmatch threshold 0.05. 3D, from session B6, allows 1%. Baselines are made only by `.github/workflows/baselines.yml`, in the Playwright container that CI uses, with the version in `package-lock.json`. They are looked at and committed by hand. CI never writes one.
 **Why 0.05.** The old threshold of 0.1 is lenient on a night scene: with every map terrace 16 levels lighter, it counted no pixel as different on either overview. At 0.05 the same lift is 6.8% of the desktop overview and 1.7% of the mobile one. `visual.spec.ts` draws both and checks that the lift is over the limits.
 **Consequences.** Logic parity with `design/engine.js` is unchanged. The label mask of ADR-10 is gone. On another system, text and images render differently, so `npm run test:visual` can fail there on an unchanged drawing. A drawing change needs new baselines in the same PR.
 
@@ -252,7 +252,7 @@ The canvas cameras keep the engine's own tweens (ADR-5), with these curves and t
 - The venue and Compare have the header of the site, with "← Etkinlik", the event, date and venue. The breadcrumb is gone.
 - "Blok ▾ · Sıra ▾ · Koltuk ▾" are always there. Blok ▾ selects a place, as on a phone. Sıra is on in an open section, also without a seat, and then takes the middle of the row. Koltuk is on with a seat.
 - The list of sections for the keyboard (`SectionList.vue`) is gone on both layouts. Blok ▾ is the way in, and gets the focus when a section or panel closes. A sold-out section cannot be opened from it.
-- - and − are 1, 1.4 and 1.9 times the overview, or the open section's own view. They never pass 74 px per metre, so a section, which is close already, has one or two steps. A button with no step left is dimmed and `aria-disabled`; in a section − is on, because it leads back to the overview. They come after the toast in the page, so that Tab reaches "Oraya yerleştir" first.
+- \+ and − are 1, 1.4 and 1.9 times the overview, or the open section's own view. They never pass 74 px per metre, so a section, which is close already, has one or two steps. A button with no step left is dimmed and `aria-disabled`; in a section − is on, because it leads back to the overview. They come after the toast in the page, so that Tab reaches "Oraya yerleştir" first.
 - The legend is one line at the bottom left, with the open section's price and the two actions above it. The overview has the "Nereden izlemek istersin?" card instead of the actions.
 - From 761 to 1180 px there is no handoff screen: the legend is shorter, and the overview leaves 180 px at the bottom, so that the card covers no price.
 
@@ -288,7 +288,7 @@ The canvas cameras keep the engine's own tweens (ADR-5), with these curves and t
 
 ## ADR-21: The brand is a layer
 
-**Context.** The v1.2 handoff ([v1.2-design.md](v1.2-design.md)) draws option A, plain text "biletix · Konsept · Sightline", with its own palette. Option B, an original Sightline identity, is still open.
+**Context.** The v1.2 handoff ([v1.2-design.md](v1.2-design.md)) draws option A, plain text "biletix · Konsept · Sightline", with its own palette. Option B was an original Sightline identity. Option A was kept: its palette and header layout stay, with a new mark for the product (v1.3.0).
 **Decision.**
 
 - Every colour and the font family are in `src/styles/brand.css`, which `tokens.css` imports. Sizes, spacing and motion stay in `tokens.css`.
