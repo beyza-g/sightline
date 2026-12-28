@@ -4,6 +4,7 @@ import { RISER, placeBand } from './band'
 import { LED_HEIGHT, LED_WIDTH, drawLed } from './led'
 import { VIEW } from './palette'
 import { makeCanvas, type Images } from '../images'
+import { clamp, lerp } from '../math'
 import { NEAR, type Vec2, type Vec3 } from './project3d'
 import type { Shot } from './shot'
 import { drawBeam, type BeamColor, type StageArt } from './stageArt'
@@ -49,6 +50,15 @@ const SKY_BEAMS: [
   [10.6, 25, 5, 22, 1.7, 'amber', 1],
 ]
 const LED_TOP = 10
+
+/**
+ * The ten stage beams stand in one row. From the side they are behind each other and their light
+ * would add up to a white bar, so each gets weaker as the row closes up. `rightX` is the share of
+ * the row's width that the camera sees: 1 from the front, 0 edge-on. Only the two side sections
+ * (up to 0.22) lie below the range; every other seat (from 0.38) sees the full light.
+ */
+export const rowStrength = (rightX: number) =>
+  lerp(0.26, 1, clamp((Math.abs(rightX) - 0.22) / 0.15, 0, 1))
 
 export function createStage(geometry: LinkedGeometry, images: Images, art: StageArt) {
   const [left, right] = geometry.stage.x
@@ -176,8 +186,9 @@ export function createStage(geometry: LinkedGeometry, images: Images, art: Stage
     for (const [from, x, y, z, half, color, alpha] of SKY_BEAMS) {
       cast([from, -0.8, 11], [x, y, z], half, color, alpha)
     }
+    const strength = rowStrength(shot.rightX)
     for (const [from, to, half, color, alpha] of STAGE_BEAMS) {
-      cast([from, -1, 10.7], [to, -6, floorZ - 0.6], half, color, alpha)
+      cast([from, -1, 10.7], [to, -6, floorZ - 0.6], half, color, alpha * strength)
     }
     ctx.globalAlpha = 1
     for (const [from] of STAGE_BEAMS) shot.drawGlow(art.lamp(), [from, -1, 10.7], 0.75)
