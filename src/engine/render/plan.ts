@@ -88,12 +88,6 @@ export function createPlanRenderer(geometry: LinkedGeometry) {
     ctx.closePath()
     ctx.fill()
     ctx.stroke()
-    ctx.setLineDash([3, 3])
-    ctx.beginPath()
-    ctx.moveTo(toX(place.x), toY(place.y))
-    ctx.lineTo(toX(0), toY(-2.5))
-    ctx.stroke()
-    ctx.setLineDash([])
     ctx.fillStyle = AMBER
     ctx.strokeStyle = PLAN.dotEdge
     ctx.lineWidth = 1.5
