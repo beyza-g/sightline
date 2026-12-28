@@ -137,6 +137,46 @@ Short ADRs for the Sightline build. Status is "Accepted" unless noted. Reference
 **Intended difference from the prototype.** Every view equals the prototype's view with a cold cache. The oracle tests get this by giving the prototype the same complete key (`oracle.ts`). After the suggestions for 1 person, the pick for 3 is no longer changed by the cache.
 **Consequences.** `viewCache.spec.ts` covers this. The standing area and the scroll story add one entry per distinct point, so the cache is an LRU of 4,000 views.
 
+## ADR-16: No 3D renderer; the venue stays in Canvas 2D
+
+**Status.** Decided: no-go. Stage B of [plan-v2.md](plan-v2.md) is stopped after session B1 and a look test. ADR-1 stands unchanged.
+**Context.** Stage B would have drawn the seat view, and perhaps the map, in WebGL. Session B1 measured a plain scene against fixed limits. The look test then gave the seats D7 and L4 the look of the 2D picture in 3D: the same cut-outs, LED wall, beams and haze, with trusses around the boxes of `lineOfSight`.
+**Decision.** The seat view and the map stay in Canvas 2D. No renderer code and no `three` or `postprocessing` go into `main`. Sessions B2 to B6 are dropped.
+**Reasons.**
+
+- **Too little gain.** In motion the 3D seat view looks almost the same as the 2D one, and Stage B asked for a clearly better picture.
+- **Too much cost.** It would add a chunk of 155.9 KB gzip, about twice the initial JavaScript, and several more sessions. A second renderer would also have to be tested and kept equal to the first, because 2D stays as the fallback.
+- **The map had already failed.** With the map in 3D as well, memory was almost three times the limit, and the roof hid the LED wall from the overview camera.
+
+**Measured** on an Apple M4 at 1440×900 and device pixel ratio 2. Frame times are 95th percentiles, and bold values are over the limit.
+
+Session B1, plain scene without effects, drawn at pixel ratio 2:
+
+| Measure                                   | Limit    | Panel in 3D, map in 2D | Map and panel in 3D |
+| ----------------------------------------- | -------- | ---------------------- | ------------------- |
+| CPU per frame                             | ≤ 8 ms   | 1.8 to 1.9 ms          | 2.7 to 2.9 ms       |
+| GPU timers per frame                      | ≤ 8 ms   | 3.3 to 3.4 ms          | **9.1 to 11.1 ms**  |
+| 3D chunk with bloom and depth of field    | ≤ 180 KB | 149.9 KB               | the same chunk      |
+| Added memory, scene alone                 | ≤ 150 MB | 128 to 138 MB          | **414 to 418 MB**   |
+| Added memory after 10 more open and close | none     | 1 MB                   | not measured        |
+| Projection error                          | ≤ 0.5 px | 0.23 px                | < 0.01 px           |
+
+Look test, panel only, with bloom:
+
+| Measure                                   | Limit    | Pixel ratio 1.6 | Pixel ratio 2 |
+| ----------------------------------------- | -------- | --------------- | ------------- |
+| CPU per frame, venue page                 | ≤ 8 ms   | 2.9 ms          | not measured  |
+| GPU timers per frame, venue page          | ≤ 8 ms   | **10.5 ms**     | not measured  |
+| GPU timers per frame, scene alone         | ≤ 8 ms   | 6.2 ms          | not measured  |
+| 3D chunk with bloom and depth of field    | ≤ 180 KB | 155.9 KB        | the same      |
+| Added memory, scene alone                 | ≤ 150 MB | 139 MB          | **182 MB**    |
+| Added memory after 10 more open and close | none     | 5 MB            | not measured  |
+
+- **Speed was not the reason.** The GPU timers count overlapping work twice. Drawn without a pause, a frame of the look test took about 3 ms, and none of 680 display frames took more than 20 ms. Slower computers were not tested.
+- **An error in B1.** Frames of 50 to 67 ms in the first measurement came from the script, which counted the rest between two moves as a frame.
+
+**Consequences.** The code stays on the branches `feat/3d-spike` (PR #40, closed without merging) and `feat/3d-look`, for reference only. The open backlog items for v2.0.0 move to v1.4.0. A new attempt needs a clear visual gain over 2D first, and a new ADR.
+
 ## ADR-17: v2 motion values
 
 **Context.** The v2 visual spec (§8) gives durations and easings that differ from v1's. Amends ADR-5.

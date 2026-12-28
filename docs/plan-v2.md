@@ -1,6 +1,6 @@
 # Sightline v2 plan: the cinematic renderer
 
-v2 changes how the venue is drawn, following [v2-visual-spec.md](v2-visual-spec.md) (its Overrides win). Logic, flows and copy stay as in v1.0.0, apart from the cache fix (§0) and the backlog items (§6). For the renderer, only `render/`, the wiring in `index.ts` and the camera timing in `MapView.ts` change in `src/engine`. Stage A ships on its own, then the backlog; Stage B follows behind a flag. The stack and architecture rules are in [CLAUDE.md](../CLAUDE.md) and are not repeated here.
+v2 changes how the venue is drawn, following [v2-visual-spec.md](v2-visual-spec.md) (its Overrides win). Logic, flows and copy stay as in v1.0.0, apart from the cache fix (§0) and the backlog items (§6). For the renderer, only `render/`, the wiring in `index.ts` and the camera timing in `MapView.ts` change in `src/engine`. Stage A ships on its own, then the backlog. Stage B is stopped (ADR-16): the renderer stays Canvas 2D. The stack and architecture rules are in [CLAUDE.md](../CLAUDE.md) and are not repeated here.
 
 ## Releases
 
@@ -12,9 +12,10 @@ Sessions U1 and U2 and the v1.2.0 row are replaced by [plan-v1.2.md](plan-v1.2.m
 | v1.1.0  | Stage A (§1)                                          | session 3    |
 | v1.2.0  | Backlog sessions U1 and U2 (§6)                       | session U2   |
 | v1.3.0  | New mark and demo ticket (Brand items of the backlog) | PR #38       |
-| v2.0.0  | Stage B, WebGL behind `auto` (§2)                     | session B6   |
+| v1.4.0  | Open items of the [backlog](v2-backlog.md)            | open         |
+| v2.0.0  | Stage B, WebGL behind `auto` (§2)                     | stopped      |
 
-Stage B merges into `main` with the flag on `2d`, so `main` can be released at any time.
+Stage B was stopped after session B1 and a look test, and none of its code is in `main` (ADR-16).
 
 ## 0. v1.0.1: view cache fix
 
@@ -33,7 +34,9 @@ First, in its own PR. The `describeView` cache key in `sight.ts` ignores `visibl
 - **`render/post.ts` (new):** bloom on stage and LED only, by scaling down and up. Grain is one static tile with its own random seed (ADR-6 fixes the scene's).
 - **Side screens, LED wall and `stage-textures`:** regraded to LED blue and warm white; the band is photo cut-outs (ADR-20).
 
-## 2. Stage B: 3D seat view and map
+## 2. Stage B: 3D seat view and map (stopped)
+
+> **Stopped: no-go for 3D.** Session B1 and a look test of two seats were done. Sessions B2 to B6 are dropped, and the seat view and the map stay in Canvas 2D. [ADR-16](decisions.md) has the measurements and the reasons. The two backlog items planned here, the cone line (B2) and the README GIF (B6), move to v1.4.0. The rest of this section, and the 3D parts of §4 and §5, are kept as a record and are no longer planned.
 
 Revised after v1.3.0 to fit the code of that release.
 
@@ -212,7 +215,7 @@ These change how the flow behaves. All four are decided and shipped in v1.2.0; A
 | C        | 4    | On mobile, compare uses shorter previews, so two fit on one screen and the third is a scroll away              | Decided, changed (ADR-19): tabs with one card at a time                                                       |
 | D        | 9    | Timeline text switches from one hour to the next at the midpoint instead of fading out and in                  | Decided, changed (ADR-19): it changes at the midpoint, but the old text fades out before the new one comes in |
 
-After v2.0.0: breadcrumb segments as dropdown selectors (Overrides, 7), because they change a flow.
+Later, with no release set: breadcrumb segments as dropdown selectors (Overrides, 7), because they change a flow.
 
 ## 7. Sessions (one PR each, CI green)
 
@@ -226,4 +229,4 @@ After v2.0.0: breadcrumb segments as dropdown selectors (Overrides, 7), because 
 | U1  | Opus   | Backlog 1, 2, 5, 6; ADR-19                        | Proposals A and B decided before the start; §6 rows met; e2e at 390 for what was approved; new overview baseline approved                                         |
 | U2  | Sonnet | Backlog 3, 4, 7, 9, 10                            | Proposals C and D decided before the start; §6 rows met; screenshots at 390 and 1440. **Release v1.2.0**                                                          |
 
-Stage B has its own sessions, B1 to B6 (§2).
+Stage B had its own sessions, B1 to B6 (§2). It stopped after B1 and a look test.
