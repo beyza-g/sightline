@@ -42,7 +42,11 @@ export const routes: RouteRecordRaw[] = [
   { path: '/:unknown(.*)*', redirect: '/' },
 ]
 
-export function createAppRouter(history: RouterHistory) {
+/** `load` opens a path as a new page. */
+export function createAppRouter(
+  history: RouterHistory,
+  load = (path: string) => window.location.assign(path),
+) {
   const router = createRouter({
     history,
     routes,
@@ -60,6 +64,13 @@ export function createAppRouter(history: RouterHistory) {
   router.afterEach((to, _from, failure) => {
     if (failure) return
     document.title = to.meta.title ? `${to.meta.title} · ${PRODUCT}` : PRODUCT
+  })
+
+  // The code of a screen can be gone after a new version, and Safari keeps a failed import until the
+  // page is loaded again: the button would stay dead. A page load gets the new code, and the choice
+  // is kept (keepFlow.ts). Not for the first screen, or it would load forever, and not offline.
+  router.onError((_error, to, from) => {
+    if (from.matched.length && navigator.onLine) load(router.resolve(to).href)
   })
 
   addCrossFade(router)
