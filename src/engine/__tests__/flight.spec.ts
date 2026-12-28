@@ -39,25 +39,25 @@ function terraceAt({ x, y }: Point) {
   return top
 }
 
-describe('the flight to a seat', () => {
+describe.each(['desktop', 'phone'] as const)('the flight to a seat on a %s', (start) => {
   it('ends exactly at the place', () => {
-    expect(places.map((place) => flightCamera(place, 1))).toEqual(places)
+    expect(places.map((place) => flightCamera(place, start, 1))).toEqual(places)
   })
 
   it('starts high and far back', () => {
-    const starts = places.map((place) => flightCamera(place, 0))
-    expect(Math.min(...starts.map((at) => at.eye))).toBeGreaterThan(20)
-    expect(Math.min(...starts.map(distance))).toBeGreaterThan(50)
+    const starts = places.map((place) => flightCamera(place, start, 0))
+    expect(Math.min(...starts.map((at) => at.eye))).toBeGreaterThan(15)
+    expect(Math.min(...starts.map(distance))).toBeGreaterThan(40)
   })
 
   it('never looks steeply down on the stage', () => {
-    const all = places.flatMap((place) => steps.map((k) => lookDown(flightCamera(place, k))))
+    const all = places.flatMap((place) => steps.map((k) => lookDown(flightCamera(place, start, k))))
     expect(all.reduce((a, b) => Math.max(a, b))).toBeLessThan(22)
   })
 
   it('only comes closer and lower', () => {
     const wrong = places.filter((place) => {
-      const way = steps.map((k) => flightCamera(place, k))
+      const way = steps.map((k) => flightCamera(place, start, k))
       return way.some(
         (at, i) => i && (at.eye > way[i - 1]!.eye || distance(at) > distance(way[i - 1]!)),
       )
@@ -69,7 +69,7 @@ describe('the flight to a seat', () => {
     const { x: deskX, y: deskY } = geometry.desk
     const low = places.filter((place) =>
       steps.some((k) => {
-        const at = flightCamera(place, k)
+        const at = flightCamera(place, start, k)
         if (Math.hypot(at.x - place.x, at.y - place.y) < 1) return false // at the place itself
         const overDesk = at.x > deskX[0] && at.x < deskX[1] && at.y > deskY[0] && at.y < deskY[1]
         return at.eye < terraceAt(at) + 1 || (overDesk && at.eye < 3.2)

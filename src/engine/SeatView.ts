@@ -1,4 +1,4 @@
-import { FLIGHT_TIME, flightCamera } from './flight'
+import { FLIGHT_TIME, flightCamera, type FlightStart } from './flight'
 import type { Images } from './images'
 import { clamp, easeInOutCubic, easeOutPower2, lerp, prefersReducedMotion } from './math'
 import { ViewLayers, type createViewRenderer, type ViewCamera } from './render/view'
@@ -129,7 +129,7 @@ export function createSeatView(
      * Flies to a place from high and far back. It starts with the first picture, so it waits for the
      * images. skip(), go() and between() end it at the place. Reduced motion jumps.
      */
-    fly(place: ViewPlace) {
+    fly(place: ViewPlace, start: FlightStart) {
       this.go(place)
       if (this.dead || prefersReducedMotion()) return
       cancelAnimationFrame(this.raf)
@@ -141,7 +141,7 @@ export function createSeatView(
         // The first picture is slow: it makes everything that later ones copy. So it stands still,
         // and the time starts with the second one.
         let startTime: number | null = null
-        this.cam = flightCamera(landing, 0)
+        this.cam = flightCamera(landing, start, 0)
         const frame = (now: number) => {
           if (this.dead) return
           if (startTime === null) {
@@ -152,7 +152,7 @@ export function createSeatView(
           }
           const u = clamp((now - startTime) / FLIGHT_TIME, 0, 1)
           if (u === 1) return this.skip()
-          this.cam = flightCamera(landing, easeInOutCubic(u))
+          this.cam = flightCamera(landing, start, easeInOutCubic(u))
           this.draw()
           this.raf = requestAnimationFrame(frame)
         }

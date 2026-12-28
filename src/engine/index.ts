@@ -26,6 +26,7 @@ export type {
 } from './MapView'
 export type { RowOption, SectionOption } from './options'
 export type { PlanPlace } from './render/plan'
+export type { FlightStart } from './flight'
 export type { SeatView, SeatViewOptions, ViewPlace, ViewPoint } from './SeatView'
 export type * from './types'
 

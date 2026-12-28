@@ -25,7 +25,7 @@ const emit = defineEmits<{
 
 const flow = useFlowStore()
 // The small sheet hides the view, so nobody would see it.
-const flight = flow.takeFlight() && flow.sheet !== 'small'
+const flight = flow.takeFlight() && flow.sheet !== 'small' ? 'phone' : undefined
 const ui = useUiStore()
 const engine = useEngine()
 const sheet = useTemplateRef('sheet')

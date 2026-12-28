@@ -77,7 +77,7 @@ describe('shared components', () => {
     const fly = vi.spyOn(engine.SeatView.prototype, 'fly')
     const skip = vi.spyOn(engine.SeatView.prototype, 'skip')
     const place = engine.standingGroup(2, 0, 5)
-    const view = mount(SeatViewCanvas, { props: { place, flight: true } })
+    const view = mount(SeatViewCanvas, { props: { place, flight: 'desktop' } })
     expect(fly).toHaveBeenCalledTimes(1)
 
     // The rest of the input that chose the seat.

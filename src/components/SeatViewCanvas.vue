@@ -4,7 +4,7 @@ import { onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue'
 
 import { useEngine } from '@/composables/useEngine'
 import { useImagesReady } from '@/composables/useImagesReady'
-import type { SeatView, ViewPlace, ViewPoint } from '@/engine'
+import type { FlightStart, SeatView, ViewPlace, ViewPoint } from '@/engine'
 import LoadingNote from './LoadingNote.vue'
 
 type SectionPlace = ViewPlace & { section?: { id: string } }
@@ -18,7 +18,7 @@ const props = defineProps<{
   /** The LED wall plays for a moment after each arrival. */
   live?: boolean
   /** The camera flies to the first place. Any click, key or touch skips that. */
-  flight?: boolean
+  flight?: FlightStart
   /** The wall waits, while a drag needs the frames. */
   held?: boolean
   /** The alt text, "{yer} konumundan sahne görünümü: {etiketler}". */
@@ -68,7 +68,7 @@ onMounted(() => {
   view = new (useEngine().SeatView)(canvas.value!, { thumb: props.thumb, live: props.live })
   view.setShowLines(!!props.showLines)
   if (props.flight) {
-    view.fly(props.place)
+    view.fly(props.place, props.flight)
     skipOnInput()
   } else view.go(props.place)
   observer = new ResizeObserver(() => view?.resize())

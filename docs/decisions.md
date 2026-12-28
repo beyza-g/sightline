@@ -344,11 +344,11 @@ The canvas cameras keep the engine's own tweens (ADR-5), with these curves and t
 **Context.** The first seat view opens at once, so nothing shows where in the venue the seat is. Stage B planned a camera flight for the 3D renderer, which was stopped (ADR-16).
 **Decision.**
 
-- On the first seat selection of a page load, the view starts 62 m from the stage and 22 m up, and lands at the seat in 1,150 ms. It is drawn by the 2D renderer, with the camera of every other view.
+- On the first seat selection of a page load, the view starts high and far back, and lands at the seat in 1,150 ms: from 48 m away and 18 m up on desktop, and from 42 m and 16 m in the small picture of a phone. The picture starts 7% lower in its frame, so that the crowd and not dark ground fills the bottom. It is drawn by the 2D renderer, with the camera of every other view.
 - The camera never looks down at the singer by more than 22°. From above, the flat cut-outs of the band and the crowd would show. It comes down late, over the rows behind the seat. For the side sections it starts further round to the front.
 - Any press, key or touch, or a new seat, ends it at the seat and still does its own job. The price and the buttons work from the first frame, because only the canvas flies.
 - There is none with reduced motion, after a reload with a saved seat, or when the sheet of a phone is small and hides the view.
-- The first picture makes the images that later ones copy, so it stands still and the time starts after it.
+- The first picture makes the images that later ones copy. While a section is open and nothing moves, they are made in advance, one in each idle moment. What is missing at the selection is made by the first picture, which stands still; the time starts after it. With the CPU slowed 4x, the longest frame at the first seat went from about 270 to 70 ms, and the fly-in of the map did not change.
 - The outline drawing shows only while "Çizim" is on. It no longer fades in when the seat changes.
 
 **Consequences.** Seat to seat keeps its times (ADR-17). The flow store remembers that the flight was used, but it is not saved for the tab: a new page load without a saved seat has one again.

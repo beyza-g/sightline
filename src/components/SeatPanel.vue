@@ -23,7 +23,7 @@ const emit = defineEmits<{
 }>()
 
 const flow = useFlowStore()
-const flight = flow.takeFlight()
+const flight = flow.takeFlight() ? 'desktop' : undefined
 const engine = useEngine()
 const root = useTemplateRef('root')
 

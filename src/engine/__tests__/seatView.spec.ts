@@ -142,9 +142,9 @@ describe('the first flight', () => {
   it('starts far away, lands within 1.2 s, and leaves no frames', () => {
     const { engine, view, place } = createView()
     loadImages(engine)
-    view.fly(place)
+    view.fly(place, 'desktop')
     tick(0) // the first picture; the clock stands at 0
-    expect(view['cam']!.eye).toBeGreaterThan(20)
+    expect(view['cam']!.eye).toBeGreaterThan(15)
     tick(600)
     expect(view['cam']!.eye).toBeGreaterThan(place.eye + 1)
     tick(1184)
@@ -155,7 +155,7 @@ describe('the first flight', () => {
 
   it('waits for the pictures, and is over when it is skipped before them', () => {
     const { engine, view, place } = createView()
-    view.fly(place)
+    view.fly(place, 'desktop')
     expect(frames.size).toBe(0)
     view.skip()
     loadImages(engine)
@@ -167,7 +167,7 @@ describe('the first flight', () => {
   it('is at the seat at once when it is skipped, and only then', () => {
     const { engine, view, place } = createView()
     loadImages(engine)
-    view.fly(place)
+    view.fly(place, 'desktop')
     tick(0)
     tick(300)
     view.skip()
@@ -180,7 +180,7 @@ describe('the first flight', () => {
   it('gives way to a new seat, which is reached from the first one', () => {
     const { engine, view, place, next } = createView()
     loadImages(engine)
-    view.fly(place)
+    view.fly(place, 'desktop')
     tick(0)
     tick(300)
     view.go(next, 480)
@@ -194,7 +194,7 @@ describe('the first flight', () => {
     vi.stubGlobal('matchMedia', () => ({ matches: true }))
     const { engine, view, place } = createView()
     loadImages(engine)
-    view.fly(place)
+    view.fly(place, 'desktop')
     expect(view['cam']).toMatchObject(seatOf(place))
     tick(0)
     expect(frames.size).toBe(0)
