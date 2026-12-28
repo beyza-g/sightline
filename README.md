@@ -42,7 +42,7 @@ The interface is in Turkish.
 - **Group seating:** the group is placed as one block. If it does not fit, the nearest place that does is offered.
 - **View preview with plan inset:** the stage as seen from the seat, with a small plan showing where you sit and which way you look. Three short labels describe distance, angle and obstructions or side screens.
 - **Suggestions:** best view, balanced, and lowest price.
-- **Compare:** up to three places, side by side or in tabs on a phone, with the differences in words.
+- **Compare:** up to three places at once, with the differences in words.
 - **Made for a phone:** the seat view is a sheet over the map with three heights; a swipe on it goes to the next seat, and Back closes one layer at a time.
 - **Keyboard-only:** sections, seats and the standing area can all be chosen without a pointer.
 
