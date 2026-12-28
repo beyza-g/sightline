@@ -209,6 +209,13 @@ h4 {
   padding: 0;
 }
 @container app (max-width: 345px) {
+  /* The longest warning takes two lines. */
+  .pair .bottom-right {
+    max-width: calc(100% - 2 * var(--space-8));
+    border-radius: 12px;
+    text-align: center;
+    white-space: normal;
+  }
   .title {
     font-size: 14px;
   }

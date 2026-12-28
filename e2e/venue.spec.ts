@@ -1535,6 +1535,16 @@ for (const [width, height] of [
           await expect(button).toBeInViewport({ ratio: 1 })
         }
         expect(await overflowing(page, '.compare, .cards, .title, .lines')).toEqual([])
+        // A label on a view is never cut off by its card.
+        const cut = await cards.locator('.top-left, .bottom-right').evaluateAll((all) =>
+          all
+            .filter((e) => {
+              const [tag, view] = [e, e.parentElement!].map((x) => x.getBoundingClientRect())
+              return tag!.left < view!.left || tag!.right > view!.right
+            })
+            .map((e) => e.textContent),
+        )
+        expect(cut).toEqual([])
         for (const line of await cards.locator('.lines li').all()) {
           expect((await line.boundingBox())!.height).toBeLessThan(22)
         }
