@@ -34,10 +34,15 @@
   --amber: #ffb224;
   --amber-text: #241600;
   --amber-number: #1a1200;
+  /* Text and edges on the cards of the suggestions, Compare and the ticket. */
+  --card-ink: #0a1433;
+  --tag-dark: rgb(var(--night-rgb) / 0.86);
+  --number-bg: #dfe8fd;
   --warn-bg: #fdebdd;
   --warn-text: #7a2f04;
-  --low: #b4470b;
-  --low-text: #8f3705;
+  --rating: #0b3fae;
+  --low: #8f3a0b;
+  --low-text: #8f3a0b;
   --rating-empty: #cbd3e3;
   --focus: #7fb2ff;
   --glass: rgb(var(--control-rgb) / 0.92);

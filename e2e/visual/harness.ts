@@ -46,7 +46,16 @@ async function renderMap(engine: Engine, camera: MapCamera, canvas: HTMLCanvasEl
     sectionId: camera.sectionId ?? null,
     selection: camera.place ? resolvePlace(engine, camera.place) : null,
     groupSize: camera.hover?.size ?? 2,
-    insets: { left: 0, right: camera.insetRight ?? 0, top: 0, bottom: 0 },
+    insets: {
+      left: 0,
+      right: camera.insetRight ?? 0,
+      top: camera.suggestions?.insetTop ?? 0,
+      bottom: camera.suggestions?.insetBottom ?? 0,
+    },
+    suggested: camera.suggestions && {
+      groups: engine.recommend(camera.suggestions.size).map(({ group }) => group),
+      active: 0,
+    },
     duration: 0,
   })
   await nextFrame()
@@ -64,7 +73,7 @@ async function renderMap(engine: Engine, camera: MapCamera, canvas: HTMLCanvasEl
 }
 
 async function render(engine: Engine, camera: Camera) {
-  const [width, height] = camera.kind === 'map' ? camera.size : SIZES[camera.kind]
+  const [width, height] = camera.kind === 'map' ? camera.size : (camera.whole ?? SIZES[camera.kind])
   const canvas = document.createElement('canvas')
   canvas.style.cssText = `display:block;width:${width}px;height:${height}px`
   document.body.replaceChildren(canvas)
@@ -76,7 +85,8 @@ async function render(engine: Engine, camera: Camera) {
     engine.drawPlan(canvas, place)
     return canvas.toDataURL()
   }
-  const view = new engine.SeatView(canvas)
+  const view = new engine.SeatView(canvas, { wholeStage: !!camera.whole })
+  view.setCovered({ bottom: camera.coveredBottom })
   view.setShowLines(!!camera.lines)
   view.go(place)
   await nextFrame()

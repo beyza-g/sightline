@@ -57,7 +57,8 @@ export function createCrowd({ loaded }: Images, crowd: Crowd) {
 
   /** Everyone in the picture, the furthest first. */
   function visibleHeads(shot: Shot): Head[] {
-    const { cam, width, height, focal, horizonY, forwardX, forwardY, rightX, rightY } = shot
+    const { cam, width, height, focal, horizonY, centreX, forwardX, forwardY, rightX, rightY } =
+      shot
     const heads: Head[] = []
     crowd.forEach((c, i) => {
       const a = c.x - cam.x
@@ -66,7 +67,7 @@ export function createCrowd({ loaded }: Images, crowd: Crowd) {
       if (depth < (cam.nearLimit || 0.62)) return
       const r = a * rightX + b * rightY
       const scale = focal / depth
-      const x = width / 2 + r * scale
+      const x = centreX + r * scale
       if (x < -scale * 0.6 || x > width + scale * 0.6) return
       const y = horizonY - (c.z - cam.eye) * scale
       if (y > height + 4) return

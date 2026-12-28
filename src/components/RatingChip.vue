@@ -1,12 +1,15 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import type { Rating } from '@/engine'
+import { RATING_LEVEL, type Rating } from '@/engine'
 
-const props = defineProps<{ rating: Rating }>()
+const props = defineProps<{
+  rating: Rating
+  /** Only the bars; the caller says the rating in words. */
+  bare?: boolean
+}>()
 
-const BARS: Record<Rating, number> = { Mükemmel: 3, İyi: 2, Kısıtlı: 1 }
-const filled = computed(() => BARS[props.rating])
+const filled = computed(() => RATING_LEVEL[props.rating])
 </script>
 
 <template>
@@ -14,7 +17,7 @@ const filled = computed(() => BARS[props.rating])
     <span class="bars" aria-hidden="true">
       <i v-for="n in 3" :key="n" :class="{ on: n <= filled }"></i>
     </span>
-    {{ rating }} görüş
+    <template v-if="!bare">{{ rating }} görüş</template>
   </span>
 </template>
 
@@ -23,7 +26,7 @@ const filled = computed(() => BARS[props.rating])
   display: inline-flex;
   align-items: center;
   gap: var(--space-8);
-  color: var(--ink);
+  color: var(--rating);
   font-size: var(--size-chip);
   font-weight: 700;
 }
@@ -38,7 +41,7 @@ i {
   background: var(--rating-empty);
 }
 i.on {
-  background: var(--blue);
+  background: var(--rating);
 }
 .low {
   color: var(--low-text);

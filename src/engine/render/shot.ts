@@ -10,6 +10,13 @@ export interface ViewCamera {
   drop?: number
   /** 0 to 1: how far the foot of the hills fades into the ground. Only for a camera in the air. */
   softHorizon?: number
+  /**
+   * Half the width that must be in the picture, at one metre in front of the eye (stageReach). The
+   * lens gets wider for it, never narrower.
+   */
+  reach?: number
+  /** The part of the canvas that the stage has to be in, in its pixels. Default: all of it. */
+  frame?: { left: number; width: number; height: number }
 }
 
 export function createShot(
@@ -28,8 +35,14 @@ export function createShot(
   const rightX = -forwardY
   const rightY = forwardX
   // Fixed lens: a far seat shows a small stage, as it would in life. Slightly wider on narrow boxes.
-  const focal = height * 1.13 * (width / height < 1.25 ? 0.86 : 1)
-  const horizonY = height * (0.41 + (cam.drop ?? 0)) + (focal * (4.3 - cam.eye)) / aimDistance
+  const frame = cam.frame ?? { left: 0, width, height }
+  const lens = 1.13 * (frame.width / frame.height < 1.25 ? 0.86 : 1)
+  const widest = cam.reach ? frame.width / 2 / cam.reach : Infinity
+  /** The height that the lens is made for: things of a fixed size in the picture go by it. */
+  const lensHeight = Math.min(frame.height, widest / lens)
+  const focal = lensHeight * lens
+  const centreX = frame.left + frame.width / 2
+  const horizonY = frame.height * (0.41 + (cam.drop ?? 0)) + (focal * (4.3 - cam.eye)) / aimDistance
   const projector = createProjector(ctx, {
     x: cam.x,
     y: cam.y,
@@ -40,7 +53,7 @@ export function createShot(
     rightY,
     focal,
     horizonY,
-    width,
+    centreX,
   })
   const { toCamera, tracePath } = projector
   return {
@@ -56,6 +69,8 @@ export function createShot(
     rightY,
     focal,
     horizonY,
+    centreX,
+    lensHeight,
     /** Canvas pixels per metre at a given depth. */
     pixelsAt: (d: number) => focal / d,
     /** Depth of a floor point, used for sorting. */

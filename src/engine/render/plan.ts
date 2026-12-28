@@ -9,6 +9,27 @@ export interface PlanPlace {
   section?: { id: string } | null
 }
 
+/** The stage corners that a person really faces, which differ in the side sections. */
+export function coneEnds({ x, y }: { x: number; y: number }): [[number, number], [number, number]] {
+  const side = Math.sign(x) * 11
+  if (y < 0) {
+    return [
+      [side, 0],
+      [side, -10],
+    ]
+  }
+  if (y < 4 && Math.abs(x) > 18) {
+    return [
+      [side, -10],
+      [-side, 0],
+    ]
+  }
+  return [
+    [-11, 0],
+    [11, 0],
+  ]
+}
+
 // The inset with the sight cone: top view, stage at the top.
 // The caller animates the point between two seats (480 ms, ease-out cubic).
 export function createPlanRenderer(geometry: LinkedGeometry) {
@@ -62,29 +83,14 @@ export function createPlanRenderer(geometry: LinkedGeometry) {
     ctx.fillRect(toX(-11), toY(-10), 22 * scale, 10 * scale)
     ctx.fillStyle = PLAN.screens
     geometry.screens.forEach((q) => ctx.fillRect(toX(q.x[0]), toY(-2) - 1.2, 6.2 * scale, 2.4))
-    // The cone opens to the stage corners that the person really faces, which differ in the side sections.
-    const coneEnds: [number, number][] =
-      place.y < 0
-        ? [
-            [Math.sign(place.x) * 11, 0],
-            [Math.sign(place.x) * 11, -10],
-          ]
-        : place.y < 4 && Math.abs(place.x) > 18
-          ? [
-              [Math.sign(place.x) * 11, -10],
-              [-Math.sign(place.x) * 11, 0],
-            ]
-          : [
-              [-11, 0],
-              [11, 0],
-            ]
+    const ends = coneEnds(place)
     ctx.fillStyle = PLAN.cone
     ctx.strokeStyle = AMBER
     ctx.lineWidth = 1.4
     ctx.beginPath()
     ctx.moveTo(toX(place.x), toY(place.y))
-    ctx.lineTo(toX(coneEnds[0]![0]), toY(coneEnds[0]![1]))
-    ctx.lineTo(toX(coneEnds[1]![0]), toY(coneEnds[1]![1]))
+    ctx.lineTo(toX(ends[0][0]), toY(ends[0][1]))
+    ctx.lineTo(toX(ends[1][0]), toY(ends[1][1]))
     ctx.closePath()
     ctx.fill()
     ctx.stroke()
