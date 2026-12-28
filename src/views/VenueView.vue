@@ -26,6 +26,7 @@ import SuggestionsSheet from '@/components/SuggestionsSheet.vue'
 import VenueHeader from '@/components/VenueHeader.vue'
 import VenueMap from '@/components/VenueMap.vue'
 import ZoomControls from '@/components/ZoomControls.vue'
+import { prepareBackdrop } from '@/composables/useBackdrop'
 import { useEngine } from '@/composables/useEngine'
 import { useLayerHistory } from '@/composables/useLayerHistory'
 import { panel as panelCopy, placeTitle, venue } from '@/copy'
@@ -44,7 +45,8 @@ const flow = useFlowStore()
 const ui = useUiStore()
 const router = useRouter()
 useLayerHistory()
-const { geometry, sectionsById, describeView, formatPrice, placeLabel, recommend } = useEngine()
+const engine = useEngine()
+const { geometry, sectionsById, describeView, formatPrice, placeLabel, recommend } = engine
 const map = useTemplateRef('map')
 const header = useTemplateRef('header')
 
@@ -143,6 +145,7 @@ function onKeydown(e: KeyboardEvent) {
   flow.move(direction)
 }
 onMounted(() => window.addEventListener('keydown', onKeydown))
+onMounted(() => prepareBackdrop(engine))
 onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 </script>
 

@@ -2,6 +2,7 @@
 // The preview of one place: an engine SeatView on a canvas that fills its box.
 import { onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue'
 
+import { backdrop } from '@/composables/useBackdrop'
 import { useEngine } from '@/composables/useEngine'
 import { useImagesReady } from '@/composables/useImagesReady'
 import type { SeatView, ViewPlace, ViewPoint } from '@/engine'
@@ -27,6 +28,7 @@ defineOptions({ inheritAttrs: false })
 
 const ready = useImagesReady()
 const canvas = useTemplateRef('canvas')
+const behind = useTemplateRef('behind')
 let view: SeatView | null = null
 let observer: ResizeObserver | null = null
 
@@ -47,8 +49,16 @@ function back() {
 }
 defineExpose({ between, back })
 
+/** Only the live view is drawn in 3D. There is one 3D canvas, and it moves to the view on the page. */
+function setBackdrop() {
+  const scene = backdrop.value
+  if (scene) behind.value!.replaceChildren(scene.canvas)
+  view?.setBackdrop(scene)
+}
+
 onMounted(() => {
   view = new (useEngine().SeatView)(canvas.value!, { thumb: props.thumb, live: props.live })
+  if (props.live) setBackdrop()
   view.setShowLines(!!props.showLines)
   view.go(props.place)
   observer = new ResizeObserver(() => view?.resize())
@@ -72,6 +82,15 @@ watch(
   (value) => view?.hold(!!value),
 )
 
+// After the box for the 3D canvas is there, or gone.
+watch(
+  backdrop,
+  () => {
+    if (props.live) setBackdrop()
+  },
+  { flush: 'post' },
+)
+
 onBeforeUnmount(() => {
   observer?.disconnect()
   view?.destroy()
@@ -79,7 +98,14 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <canvas ref="canvas" v-bind="$attrs" role="img" :aria-label="label"></canvas>
+  <div v-if="live && backdrop" ref="behind" class="behind" aria-hidden="true"></div>
+  <canvas
+    ref="canvas"
+    :class="{ clear: live && backdrop }"
+    v-bind="$attrs"
+    role="img"
+    :aria-label="label"
+  ></canvas>
   <!-- Not on the small cards: several would be announced at once. -->
   <LoadingNote v-if="!ready && !thumb" />
 </template>
@@ -90,5 +116,20 @@ canvas {
   width: 100%;
   height: 100%;
   background: var(--night);
+}
+/* Over the 3D canvas. */
+.clear {
+  position: relative;
+  background: none;
+}
+.behind {
+  position: absolute;
+  inset: 0;
+  background: var(--night);
+}
+.behind :deep(canvas) {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 </style>
