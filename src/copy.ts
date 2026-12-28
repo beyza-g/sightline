@@ -260,6 +260,23 @@ export const suggestions = {
   marker: (n: number) => `Öneri ${n}`,
 }
 
+/** "to it" and "it" for each section, written out: the endings follow the name. */
+export const BLOCK_ENDINGS: Record<string, [to: string, it: string]> = {
+  A: ["A Blok'a", "A Blok'u"],
+  B: ["B Blok'a", "B Blok'u"],
+  C: ["C Blok'a", "C Blok'u"],
+  D: ["D Blok'a", "D Blok'u"],
+  E: ["E Blok'a", "E Blok'u"],
+  F: ["F Blok'a", "F Blok'u"],
+  G: ["G Blok'a", "G Blok'u"],
+  H: ["H Blok'a", "H Blok'u"],
+  I: ["I Blok'a", "I Blok'u"],
+  J: ["J Blok'a", "J Blok'u"],
+  K: ["K Blok'a", "K Blok'u"],
+  L: ["Sol Yan'a", "Sol Yan'ı"],
+  R: ["Sağ Yan'a", "Sağ Yan'ı"],
+}
+
 export const compare = {
   title: 'Aynı an, farklı yerlerden',
   screen: 'Karşılaştırma',
@@ -268,17 +285,24 @@ export const compare = {
   base: 'Karşılaştırma buna göre',
   keep: 'Bununla kal',
   choose: 'Bunu seç',
-  /** On a phone (docs/v1.2-design.md), when there is a selection to leave. */
-  move: 'Bu yere geç',
-  against: 'Diğer yerler buna göre karşılaştırılır.',
-  /** new, the name of the tab list for screen readers */
-  places: 'Karşılaştırılan yerler',
-  /** A short name for a tab: "C · 9", "Sağ Yan", "Ayakta". */
-  tab: (group: Group) => {
-    if (group.pit) return 'Ayakta'
-    const { id, name, shape } = group.section
-    return shape === 'rect' ? name : `${id} · ${group.row.row}`
-  },
+  /** Over the two other places: with a selection, and without one. */
+  others: (hasSelection: boolean) =>
+    hasSelection ? 'Ya da bunlardan birine geç' : 'Diğer iki öneri',
+  /** The button of another place. */
+  moveTo: (section: string) => `${BLOCK_ENDINGS[section]![0]} geç`,
+  pick: (section: string) => `${BLOCK_ENDINGS[section]![1]} seç`,
+  standing: 'Ayakta',
+  /** "Sıra 8, koltuk 11–12" */
+  seats: (group: Group) =>
+    group.pit ? null : `${venue.row(group.row.row)}, koltuk ${seatNumbers(group)}`,
+  /** The first difference line: by ratingStep. */
+  view: { 1: 'Daha iyi görüş', 0: 'Aynı görüş', [-1]: 'Daha zayıf görüş' } as Record<
+    1 | 0 | -1,
+    string
+  >,
+  /** The second one. A positive difference costs more than the reference. */
+  price: (difference: number, amount: string) =>
+    difference ? `${amount} daha ${difference > 0 ? 'pahalı' : 'uygun'}` : 'Aynı fiyat',
 }
 
 export const summary = {
@@ -314,4 +338,7 @@ export const confirmation = {
     ['Tarih', '12 Haziran 2027'],
     ['Sahnede', '21.15'],
   ],
+  /** The line under the name, and the names of the places' fields (the ticket of a phone). */
+  when: '12 Haziran 2027 · Sahnede 21.15',
+  place: { section: 'Blok', row: 'Sıra', seats: 'Koltuk' },
 }
