@@ -45,6 +45,7 @@ export class ViewLayers {
 const TOWN_LIGHTS = 34
 const LAMP_NEAR = 16 // metres
 const HILL_SIZE = [1600, 397] as const
+const HILL_FADE = 0.13 // of the height of the picture
 
 // Draws one frame, from back to front:
 //    1  sky, hills (photo) with a few lights, spill of the stage
@@ -120,6 +121,17 @@ export function createViewRenderer({ geometry, crowd, images, art }: ViewDeps) {
     VIEW.ground.forEach((color, i) => ground.addColorStop(i, color))
     ctx.fillStyle = ground
     ctx.fillRect(0, horizonY, width, height)
+    // From the air no terrace hides the line where the hills meet the ground.
+    if (cam.softHorizon) {
+      const top = horizonY - height * HILL_FADE
+      const fade = ctx.createLinearGradient(0, top, 0, horizonY)
+      fade.addColorStop(0, `${VIEW.ground[0]}00`)
+      fade.addColorStop(1, VIEW.ground[0])
+      ctx.globalAlpha = cam.softHorizon
+      ctx.fillStyle = fade
+      ctx.fillRect(0, top, width, horizonY - top)
+      ctx.globalAlpha = 1
+    }
     stage.drawSpill(shot)
   }
 

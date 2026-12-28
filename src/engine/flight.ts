@@ -35,5 +35,7 @@ export function flightCamera(
     // It stays high at first and comes down at the end, over the rows behind the seat.
     eye: lerp(eye, AIM.z + SLOPE * FAR[start], 1 - Math.pow(share, 2.3)),
     drop: DROP * left,
+    // Gone at the seat, whose picture has no fade.
+    softHorizon: Math.min(1, left * 4),
   }
 }

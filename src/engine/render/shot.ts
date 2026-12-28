@@ -8,6 +8,8 @@ export interface ViewCamera {
   nearLimit?: number
   /** The picture sits lower by this share of its height. */
   drop?: number
+  /** 0 to 1: how far the foot of the hills fades into the ground. Only for a camera in the air. */
+  softHorizon?: number
 }
 
 export function createShot(

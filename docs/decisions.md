@@ -344,7 +344,7 @@ The canvas cameras keep the engine's own tweens (ADR-5), with these curves and t
 **Context.** The first seat view opens at once, so nothing shows where in the venue the seat is. Stage B planned a camera flight for the 3D renderer, which was stopped (ADR-16).
 **Decision.**
 
-- On the first seat selection of a page load, the view starts high and far back, and lands at the seat in 1,150 ms: from 48 m away and 18 m up on desktop, and from 42 m and 16 m in the small picture of a phone. The picture starts 7% lower in its frame, so that the crowd and not dark ground fills the bottom. It is drawn by the 2D renderer, with the camera of every other view.
+- On the first seat selection of a page load, the view starts high and far back, and lands at the seat in 1,150 ms: from 48 m away and 18 m up on desktop, and from 42 m and 16 m in the small picture of a phone. The picture starts 7% lower in its frame, so that the crowd and not dark ground fills the bottom. In the air the foot of the hills fades into the ground. The fade is gone at the seat, so the views from seats are unchanged. It is drawn by the 2D renderer, with the camera of every other view.
 - The camera never looks down at the singer by more than 22°. From above, the flat cut-outs of the band and the crowd would show. It comes down late, over the rows behind the seat. For the side sections it starts further round to the front.
 - Any press, key or touch, or a new seat, ends it at the seat and still does its own job. The price and the buttons work from the first frame, because only the canvas flies.
 - There is none with reduced motion, after a reload with a saved seat, or when the sheet of a phone is small and hides the view.
