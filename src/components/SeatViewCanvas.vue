@@ -17,6 +17,8 @@ const props = defineProps<{
   thumb?: boolean
   /** The LED wall plays for a moment after each arrival. */
   live?: boolean
+  /** The camera flies to the first place. Any click, key or touch skips that. */
+  flight?: boolean
   /** The wall waits, while a drag needs the frames. */
   held?: boolean
   /** The alt text, "{yer} konumundan sahne görünümü: {etiketler}". */
@@ -29,6 +31,7 @@ const ready = useImagesReady()
 const canvas = useTemplateRef('canvas')
 let view: SeatView | null = null
 let observer: ResizeObserver | null = null
+const input = new AbortController()
 
 /** ms from the release of a finger to the place. */
 const SWIPE = 240
@@ -47,10 +50,27 @@ function back() {
 }
 defineExpose({ between, back })
 
+/** The input still reaches its own target: nothing is stopped here. */
+function skipOnInput() {
+  const skip = (e: Event) => {
+    // A key held down since the selection, or the click that ends its press.
+    if ((e as KeyboardEvent).repeat || (e.type === 'click' && (e as MouseEvent).detail)) return
+    view?.skip()
+    input.abort()
+  }
+  // "click" is for assistive tech, which sends it without a press.
+  for (const type of ['pointerdown', 'keydown', 'click']) {
+    window.addEventListener(type, skip, { capture: true, passive: true, signal: input.signal })
+  }
+}
+
 onMounted(() => {
   view = new (useEngine().SeatView)(canvas.value!, { thumb: props.thumb, live: props.live })
   view.setShowLines(!!props.showLines)
-  view.go(props.place)
+  if (props.flight) {
+    view.fly(props.place)
+    skipOnInput()
+  } else view.go(props.place)
   observer = new ResizeObserver(() => view?.resize())
   observer.observe(canvas.value!)
 })
@@ -73,6 +93,7 @@ watch(
 )
 
 onBeforeUnmount(() => {
+  input.abort()
   observer?.disconnect()
   view?.destroy()
 })

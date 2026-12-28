@@ -23,6 +23,27 @@ describe('useFlowStore', () => {
     expect(flow).toMatchObject({ size: 2, asked: false, sectionId: null, selection: null })
   })
 
+  it('has one flight for each page load, and none after a reload with a seat', () => {
+    const flow = useFlowStore()
+    flow.setSize(3)
+    flow.pick(place('D7-4', 3))
+    const saved = flow.snapshot()
+    expect(flow.takeFlight()).toBe(true)
+    expect(flow.takeFlight()).toBe(false)
+    flow.reset()
+    expect(flow.takeFlight()).toBe(false)
+
+    setActivePinia(createPinia())
+    const reloaded = useFlowStore()
+    reloaded.restore(saved)
+    expect(reloaded.takeFlight()).toBe(false)
+
+    setActivePinia(createPinia())
+    const withoutSeat = useFlowStore()
+    withoutSeat.restore({ ...saved, place: null })
+    expect(withoutSeat.takeFlight()).toBe(true)
+  })
+
   it('keeps engine objects raw', () => {
     const flow = useFlowStore()
     const group = place('D7-4', 3)

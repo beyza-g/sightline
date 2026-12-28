@@ -118,6 +118,18 @@ test.describe('desktop', () => {
     await expect(place(page)).toContainText('7.350 ₺')
   })
 
+  test('the first flight holds up neither a step nor "devam et"', async ({ page }) => {
+    await openVenue(page)
+    await openSection(page, 'D')
+    await pickSeat(page)
+    // Both within the 1.2 s of the flight.
+    await expect(title(page)).toHaveText('D Blok, sıra 7, koltuk 3–5')
+    await page.keyboard.press('ArrowUp')
+    await expect(title(page)).toContainText('sıra 6')
+    await proceedButton(page).click()
+    await expect(page).toHaveURL(/\/ozet$/)
+  })
+
   test('raising the size refits the group, then moves it, each with a toast', async ({ page }) => {
     await openVenue(page)
     await openSection(page, 'D')

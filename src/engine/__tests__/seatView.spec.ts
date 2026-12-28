@@ -136,6 +136,71 @@ describe('SeatView frames', () => {
   })
 })
 
+describe('the first flight', () => {
+  const seatOf = ({ x, y, eye }: { x: number; y: number; eye: number }) => ({ x, y, eye })
+
+  it('starts far away, lands within 1.2 s, and leaves no frames', () => {
+    const { engine, view, place } = createView()
+    loadImages(engine)
+    view.fly(place)
+    tick(0) // the first picture; the clock stands at 0
+    expect(view['cam']!.eye).toBeGreaterThan(20)
+    tick(600)
+    expect(view['cam']!.eye).toBeGreaterThan(place.eye + 1)
+    tick(1184)
+    expect(view['cam']).toMatchObject(seatOf(place))
+    tick(1200)
+    expect(frames.size).toBe(0)
+  })
+
+  it('waits for the pictures, and is over when it is skipped before them', () => {
+    const { engine, view, place } = createView()
+    view.fly(place)
+    expect(frames.size).toBe(0)
+    view.skip()
+    loadImages(engine)
+    tick(0)
+    expect(view['cam']).toMatchObject(seatOf(place))
+    expect(frames.size).toBe(0)
+  })
+
+  it('is at the seat at once when it is skipped, and only then', () => {
+    const { engine, view, place } = createView()
+    loadImages(engine)
+    view.fly(place)
+    tick(0)
+    tick(300)
+    view.skip()
+    expect(view['cam']).toMatchObject(seatOf(place))
+    tick(316)
+    view.skip()
+    expect(frames.size).toBe(0)
+  })
+
+  it('gives way to a new seat, which is reached from the first one', () => {
+    const { engine, view, place, next } = createView()
+    loadImages(engine)
+    view.fly(place)
+    tick(0)
+    tick(300)
+    view.go(next, 480)
+    tick(0)
+    expect(view['cam']).toMatchObject(seatOf(place))
+    for (let now = 16; now <= 2000 && frames.size; now += 16) tick(now)
+    expect(view['cam']).toMatchObject(seatOf(next))
+  })
+
+  it('does not fly with reduced motion', () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    const { engine, view, place } = createView()
+    loadImages(engine)
+    view.fly(place)
+    expect(view['cam']).toMatchObject(seatOf(place))
+    tick(0)
+    expect(frames.size).toBe(0)
+  })
+})
+
 describe('a finger on the view', () => {
   it('holds the camera between two places, and goes on from there', () => {
     const { engine, view, place, next } = createView()

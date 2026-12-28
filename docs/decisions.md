@@ -188,6 +188,7 @@ Look test, panel only, with bloom:
 | Return to full venue                | 700 ms       | 650 ms, `power3.inOut`                           |
 | Group selected (camera settle)      | 700 ms       | 450 ms, `power2.out`; not added after the fly-in |
 | Seat to seat, same / other section  | 480 / 700 ms | Unchanged                                        |
+| First seat of a page load (ADR-22)  | none         | 1,150 ms, `easeInOutCubic`                       |
 | Compare reveal / card               | none         | 550 / 350 ms, `power2.out`, starting together    |
 | Seat selection                      | none         | 180 ms, `power2.out`                             |
 | Confirmation ticket                 | 950 ms       | 700 ms, `power3.out`                             |
@@ -337,3 +338,17 @@ The canvas cameras keep the engine's own tweens (ADR-5), with these curves and t
 - One ribbon text at every width: "Bağımsız konsept · Biletix ile bağlantılı değildir · Demo veriler". It may wrap below 390 px.
 
 **Consequences.** `brand.spec.ts` rejects a colour literal in components and views, and a brand word outside `brand.ts`. Outside the layer, and to be changed by hand for another brand: the static title and description in `index.html`, the favicon, the share image, and the font name in the engine's canvas text and `fonts.css`. Amber on Category 2 is now 1.1:1 instead of 1:1; the dark outline of the selection still carries it.
+
+## ADR-22: A flight to the first seat
+
+**Context.** The first seat view opens at once, so nothing shows where in the venue the seat is. Stage B planned a camera flight for the 3D renderer, which was stopped (ADR-16).
+**Decision.**
+
+- On the first seat selection of a page load, the view starts 62 m from the stage and 22 m up, and lands at the seat in 1,150 ms. It is drawn by the 2D renderer, with the camera of every other view.
+- The camera never looks down at the singer by more than 22°. From above, the flat cut-outs of the band and the crowd would show. It comes down late, over the rows behind the seat. For the side sections it starts further round to the front.
+- Any press, key or touch, or a new seat, ends it at the seat and still does its own job. The price and the buttons work from the first frame, because only the canvas flies.
+- There is none with reduced motion, after a reload with a saved seat, or when the sheet of a phone is small and hides the view.
+- The first picture makes the images that later ones copy, so it stands still and the time starts after it.
+- The outline drawing shows only while "Çizim" is on. It no longer fades in when the seat changes.
+
+**Consequences.** Seat to seat keeps its times (ADR-17). The flow store remembers that the flight was used, but it is not saved for the tab: a new page load without a saved seat has one again.

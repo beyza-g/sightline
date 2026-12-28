@@ -55,6 +55,16 @@ export const useFlowStore = defineStore('flow', () => {
   /** The chips that differ from the last seat. */
   const changed = ref<Chip['key'][]>([])
 
+  /** The first selection of a page load has not opened its view yet. Not reactive. */
+  let flightWaits = true
+
+  /** True once: the first seat chosen on this page load is reached by a flight (ADR-22). */
+  function takeFlight() {
+    const waits = flightWaits
+    flightWaits = false
+    return waits
+  }
+
   function changedChips(from: Group | null, to: Group) {
     if (!from) return []
     const { describeView } = useEngine()
@@ -266,6 +276,7 @@ export const useFlowStore = defineStore('flow', () => {
     } else if (Number.isFinite(place.x) && Number.isFinite(place.y)) {
       selection.value = markRaw(standingGroup(size.value, place.x, place.y))
     }
+    if (selection.value) flightWaits = false
   }
 
   return {
@@ -293,6 +304,7 @@ export const useFlowStore = defineStore('flow', () => {
     showLayers,
     closeLayer,
     reset,
+    takeFlight,
     snapshot,
     restore,
   }
