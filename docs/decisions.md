@@ -137,6 +137,42 @@ Short ADRs for the Sightline build. Status is "Accepted" unless noted. Reference
 **Intended difference from the prototype.** Every view equals the prototype's view with a cold cache. The oracle tests get this by giving the prototype the same complete key (`oracle.ts`). After the suggestions for 1 person, the pick for 3 is no longer changed by the cache.
 **Consequences.** `viewCache.spec.ts` covers this. The standing area and the scroll story add one entry per distinct point, so the cache is an LRU of 4,000 views.
 
+## ADR-16: A WebGL backdrop behind the 2D canvas
+
+**Status.** The structure is accepted. The two verdicts are proposed and wait for approval.
+**Context.** Stage B of [plan-v2.md](plan-v2.md) draws the seat view, and perhaps the map, in 3D. Session B1 is a spike that has to show, with numbers, whether that fits the budgets. Amends ADR-1: Canvas 2D stays the default and the fallback.
+**Decision.**
+
+- **Two layers.** A `Backdrop` (`src/engine/render/backdrop.ts`) draws the scene on its own canvas behind the 2D canvas. The 2D canvas keeps input, labels and "Çizim". `src/renderer3d/` implements it with `three` 0.187 and `postprocessing` 6.39.6, both pinned.
+- **One lens.** `viewLens` gives both renderers the same camera. The WebGL projection matrix is written from it, with a shifted centre and no tilt.
+- **The boxes are the blockers.** Each box of `createBlockers()` is one solid mesh, so the picture and the chips agree. The crew area is solid too, so the desk is taller than in 2D.
+- **Loading.** Off by default (`VITE_RENDERER`, or `?render=3d` in the address). The chunk loads after the venue's pictures are there and the browser is idle, and the scene is built in the next idle moment. It replaces 2D only while the view rests, with a 200 ms fade.
+- **Back to 2D** at once when the context is lost, and from the start when the import fails, WebGL2 is missing or drawn in software, or the visitor is in the "always 2D" list.
+- **Budget.** The 3D chunk is at most 180 KB gzip. `check:size` enforces it, and fails when `three` is in any file that loads without 3D.
+
+**Measured** on an Apple M4 at 1440×900, device pixel ratio 2, with `scripts/measure-3d.mjs`. Ranges are over the runs of the session.
+
+| Measure                                   | Go       | Panel in 3D, map in 2D    | Map and panel in 3D |
+| ----------------------------------------- | -------- | ------------------------- | ------------------- |
+| CPU per frame, 95th percentile            | ≤ 8 ms   | 1.9 ms (2D today: 2.7 ms) | 2.7 to 2.9 ms       |
+| GPU per frame, 95th percentile            | ≤ 8 ms   | 3.3 to 3.4 ms             | 9.1 to 11.1 ms      |
+| 3D chunk with bloom and depth of field    | ≤ 180 KB | 149.9 KB                  | the same chunk      |
+| Added memory, scene alone                 | ≤ 150 MB | 128 to 138 MB             | 414 to 418 MB       |
+| Added memory after 10 more open and close | none     | 1 MB                      | not measured        |
+| Projection error                          | ≤ 0.5 px | 0.23 px                   | < 0.01 px           |
+
+- The GPU timers count overlapping work twice. When frames are drawn without a pause, map and panel together take 5.5 to 6.6 ms, and the panel 1.9 to 2.8 ms.
+- On the venue page the 3D panel uses 59 to 91 MB less than the 2D one, probably because 2D keeps large layer canvases for the LED wall.
+- A disposed scene leaves about 85 MB in the GPU process. It does not grow over 10 more scenes, so it is a one-time cost and not a leak.
+- With bloom the panel takes about 5.6 ms per frame, with bloom and blur 8.5 ms (drawn without a pause; the limit from B2 on is 16.7 ms).
+
+**Verdicts.**
+
+- **Panel: go.** Every number is inside its limit. Memory has the least room, and bloom will add buffers. Drawing at 1.6 pixels per CSS pixel, as the 2D canvas does, saves about 35 MB.
+- **Map: no-go.** The second, full-size canvas takes the memory to almost three times the limit, and the GPU timers are over 8 ms. At 1.6 pixels and without smooth edges the two canvases still add about 150 MB. The roof also hides the LED wall from the overview camera, where the 2D map draws only its frame. The map stays 2D and session B4 is skipped.
+
+**Consequences.** If the verdicts are approved, B2 follows with the look of the panel. `/dev/3d` shows D7, L4 and the overview in 2D beside 3D. The scene is plain on purpose: no textures, beams or haze yet.
+
 ## ADR-17: v2 motion values
 
 **Context.** The v2 visual spec (§8) gives durations and easings that differ from v1's. Amends ADR-5.
