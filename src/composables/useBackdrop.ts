@@ -67,7 +67,7 @@ export async function prepareBackdrop(engine: VenueEngine) {
     if (!hasHardwareWebGL2()) return
     const { createBackdrop } = await import('@/renderer3d')
     await idle()
-    const scene = markRaw(createBackdrop(engine))
+    const scene = markRaw(createBackdrop(engine, { bloom: true }))
     scene.onLost(() => (built.value = null))
     built.value = scene
   } catch (error) {

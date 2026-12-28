@@ -1,9 +1,8 @@
-// The cameras of the 2D renderers, for WebGL. Both are pinhole cameras with a shifted lens: the
+// The camera of the 2D seat view, for WebGL. It is a pinhole camera with a shifted lens: the
 // picture is never tilted to fit, its centre moves instead. So the projection is written out here
 // and not derived from a field of view.
 import { Matrix4, Vector3, type PerspectiveCamera } from 'three'
 
-import type { MapCamera } from '@/engine'
 import { NEAR, type Vec3 } from '@/engine/render/project3d'
 import { viewLens, type ViewCamera } from '@/engine/render/shot'
 
@@ -45,36 +44,6 @@ export function viewPinhole(cam: ViewCamera, width: number, height: number): Pin
     back: [-lens.forwardX, -lens.forwardY, 0],
     near: NEAR,
     far: VIEW_FAR,
-  }
-}
-
-/** Half the size of the venue, in metres. */
-const VENUE_REACH = 60
-
-/** The camera of MapView.projection(). The centre is the middle of what no UI covers. */
-export function mapPinhole(
-  cam: MapCamera,
-  width: number,
-  height: number,
-  centreX = width / 2,
-  centreY = height / 2,
-): Pinhole {
-  const focal = Math.max(height, width) * 2.1
-  const distance = focal / cam.scale
-  const sin = Math.sin(cam.pitch)
-  const cos = Math.cos(cam.pitch)
-  return {
-    width,
-    height,
-    centreX,
-    centreY,
-    focal,
-    position: [cam.x, cam.y + distance * cos, cam.z + distance * sin],
-    right: [1, 0, 0],
-    up: [0, -sin, cos],
-    back: [0, cos, sin],
-    near: Math.max(1, distance - VENUE_REACH),
-    far: distance + VENUE_REACH,
   }
 }
 

@@ -1,77 +1,99 @@
-// The WebGL renderer, a chunk of its own: only import() may reach it (docs/plan-v2.md §2).
+// The WebGL renderer, a chunk of its own: only import() may reach it (docs/plan-v2.md §2). It draws
+// the seat view as the 2D renderer does, with the same pictures and colours, but in real depth.
 import {
-  AmbientLight,
-  Color,
-  DirectionalLight,
+  ColorManagement,
+  LinearSRGBColorSpace,
   Mesh,
   PerspectiveCamera,
-  PointLight,
   Scene,
-  SRGBColorSpace,
   WebGLRenderer,
   type Material,
   type Object3D,
+  type Texture,
 } from 'three'
 
-import type { Backdrop, MapCamera, VenueEngine } from '@/engine'
-import { NIGHT } from '@/engine/render/palette'
-import { applyPinhole, mapPinhole, toWorld, viewPinhole, type Pinhole } from './camera'
-import { createPeople, createSeats } from './people'
+import type { Backdrop, VenueEngine } from '@/engine'
+import { viewLens, type ViewCamera } from '@/engine/render/shot'
+import { createAir } from './air'
+import { applyPinhole, viewPinhole } from './camera'
+import { createCrowd } from './crowd'
+import { createSolid } from './materials'
+import { ORDER } from './order'
 import { createPost, type PostOptions } from './post'
-import { blockerMeshes, createSolid, groundGeometry, stageGeometry, terraceGeometry } from './venue'
+import { createPeopleSprites } from './sprites'
+import { createStage } from './stage'
+import { createStructures } from './structures'
+import { createTerraces } from './terraces'
 
 /** What the scene is built from. */
-export type SceneSource = Pick<VenueEngine, 'geometry' | 'allSeats' | 'blockers' | 'scene'>
+export type SceneSource = Pick<
+  VenueEngine,
+  'geometry' | 'allSeats' | 'blockers' | 'scene' | 'pictures'
+>
 
-const MAX_PIXEL_RATIO = 2
+/** As the 2D canvas, so that both are equally sharp, and the memory stays within its limit. */
+const MAX_PIXEL_RATIO = 1.6
 /** A camera with everything in front of it. */
 const WHOLE_VENUE = { x: 0, y: 60, eye: 20 }
+const LIGHTS = 80 // room for lamps, phones and the crew beside the crowd
 
-/** The scene without a canvas, so that tests can build it. */
-export function createVenueScene({ geometry, allSeats, blockers, scene: { crowd } }: SceneSource) {
-  const scene = new Scene()
-  scene.background = new Color(NIGHT.background)
-  // Plain light for now: the stage shines on the audience, and a little from above. B2 lights it.
-  scene.add(new AmbientLight(NIGHT.haze, 1.6))
-  const above = new DirectionalLight(NIGHT.haze, 1.2)
-  above.position.set(...toWorld([-20, 30, 60]))
-  const stage = new PointLight(NIGHT.keyLight, 2.2, 0, 0)
-  stage.position.set(...toWorld([0, 3, 9]))
-  scene.add(above, stage)
-
+/** The scene without a canvas of its own, so that tests can build it. */
+export function createVenueScene(source: SceneSource) {
+  // Colours are used as they are written, and light adds up as on a 2D canvas.
+  ColorManagement.enabled = false
+  const { geometry, scene: people, pictures } = source
   const solid = createSolid()
-  const people = createPeople(crowd, geometry)
+  const scene = new Scene()
+  const air = createAir(pictures)
+  const stage = createStage(source, solid)
+  const visibleSprites = createCrowd(people.crowd, geometry)
+  const sprites = createPeopleSprites(pictures, people.crowd.length + LIGHTS, [
+    ORDER.farPeople,
+    ORDER.people,
+  ])
   scene.add(
-    new Mesh(groundGeometry(geometry), solid),
-    new Mesh(terraceGeometry(geometry), solid),
-    new Mesh(stageGeometry(geometry), solid),
-    ...blockerMeshes(blockers, solid),
-    createSeats(allSeats, solid),
-    ...people.meshes,
+    ...air.meshes,
+    createTerraces(geometry, solid),
+    ...stage.meshes,
+    ...createStructures(source, solid),
+    ...sprites.meshes,
   )
-  return { scene, people }
+  return {
+    scene,
+    /** Turns everything to a camera. */
+    look(cam: ViewCamera, width: number, height: number, phase: number) {
+      air.look(cam, width, height)
+      stage.look(cam, width, height, phase)
+      const { aimDistance } = viewLens(width, height, cam)
+      sprites.write(visibleSprites(cam, width, height), aimDistance + 2)
+    },
+  }
 }
 
 const isMesh = (object: Object3D): object is Mesh => 'isMesh' in object
 
-function createRenderer3d(source: SceneSource, postOptions: PostOptions) {
+/** The scene of the seat view. Throws without WebGL2. */
+export function createBackdrop(source: SceneSource, options: PostOptions = {}): Backdrop {
   const canvas = document.createElement('canvas')
+  const hasPost = !!(options.bloom || options.blur)
   const renderer = new WebGLRenderer({
     canvas,
-    antialias: true,
+    alpha: false,
+    // The effects smooth the edges on their own buffers, so the canvas needs no samples then.
+    antialias: !hasPost,
+    depth: !hasPost,
     powerPreference: 'high-performance',
   })
-  renderer.outputColorSpace = SRGBColorSpace
-  const { scene, people } = createVenueScene(source)
+  renderer.outputColorSpace = LinearSRGBColorSpace
+  const { scene, look } = createVenueScene(source)
   const camera = new PerspectiveCamera()
-  const post = createPost(renderer, scene, camera, postOptions)
+  const post = createPost(renderer, scene, camera, options)
 
   let disposed = false
-  canvas.addEventListener('webglcontextlost', () => {
-    if (disposed) return
-    lost.splice(0).forEach((callback) => callback())
-  })
   const lost: (() => void)[] = []
+  canvas.addEventListener('webglcontextlost', () => {
+    if (!disposed) lost.splice(0).forEach((callback) => callback())
+  })
 
   let [boxWidth, boxHeight, ratio] = [0, 0, 0]
   function resize(width: number, height: number) {
@@ -84,61 +106,47 @@ function createRenderer3d(source: SceneSource, postOptions: PostOptions) {
     post?.setSize(width, height, false)
   }
 
-  return {
+  const backdrop: Backdrop = {
     canvas,
-    people,
-    draw(lens: Pinhole) {
+    draw(cam, width, height, phase = 0) {
       if (disposed) return
-      resize(lens.width, lens.height)
-      applyPinhole(camera, lens)
+      resize(width, height)
+      applyPinhole(camera, viewPinhole(cam, width, height))
+      look(cam, width, height, phase)
       if (post) post.render()
       else renderer.render(scene, camera)
     },
-    onLost: (callback: () => void) => void lost.push(callback),
+    onLost: (callback) => void lost.push(callback),
     dispose() {
       disposed = true
       post?.dispose()
       const materials = new Set<Material>()
+      const textures = new Set<Texture>()
       scene.traverse((object) => {
         if (!isMesh(object)) return
         object.geometry.dispose()
-        materials.add(object.material as Material)
-        if ('dispose' in object) (object as { dispose(): void }).dispose()
+        const material = object.material as Material & {
+          map?: Texture | null
+          uniforms?: Record<string, { value: unknown }>
+        }
+        materials.add(material)
+        for (const value of [
+          material.map,
+          ...Object.values(material.uniforms ?? {}).map((uniform) => uniform.value),
+        ]) {
+          if (value && typeof value === 'object' && 'isTexture' in value) {
+            textures.add(value as Texture)
+          }
+        }
       })
       materials.forEach((material) => material.dispose())
+      textures.forEach((texture) => texture.dispose())
       renderer.dispose()
       // Browsers keep a context until it is collected, and allow only a few of them.
       renderer.forceContextLoss()
     },
   }
-}
-
-/** The scene of the seat view. Throws without WebGL2. */
-export function createBackdrop(source: SceneSource, post: PostOptions = {}): Backdrop {
-  const { canvas, people, draw, onLost, dispose } = createRenderer3d(source, post)
-  const backdrop: Backdrop = {
-    canvas,
-    draw(cam, width, height) {
-      people.clearAround(cam)
-      draw(viewPinhole(cam, width, height))
-    },
-    onLost,
-    dispose,
-  }
   // Compiles the shaders and fills the buffers now, so that the first real picture is not late.
   backdrop.draw(WHOLE_VENUE, 16, 16)
   return backdrop
-}
-
-/** The same scene from the camera of the map. Only the dev page and the measurements use it. */
-export function createMapBackdrop(source: SceneSource, post: PostOptions = {}) {
-  const { canvas, draw, onLost, dispose } = createRenderer3d(source, post)
-  return {
-    canvas,
-    draw(cam: MapCamera, width: number, height: number, centreX?: number, centreY?: number) {
-      draw(mapPinhole(cam, width, height, centreX, centreY))
-    },
-    onLost,
-    dispose,
-  }
 }

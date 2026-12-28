@@ -1,5 +1,5 @@
-// Bloom and depth of field. Both are off for now: B2 turns the bloom on and B5 the blur. They are
-// here so that the size of the 3D chunk is measured with them.
+// Bloom and depth of field. The blur is off until B5; it is here so that the size of the 3D chunk
+// is measured with it.
 import {
   BloomEffect,
   DepthOfFieldEffect,
@@ -7,7 +7,7 @@ import {
   EffectPass,
   RenderPass,
 } from 'postprocessing'
-import { HalfFloatType, type PerspectiveCamera, type Scene, type WebGLRenderer } from 'three'
+import { UnsignedByteType, type PerspectiveCamera, type Scene, type WebGLRenderer } from 'three'
 
 export interface PostOptions {
   bloom?: boolean
@@ -25,7 +25,8 @@ export function createPost(
 ) {
   if (!bloom && !blur) return null
   const composer = new EffectComposer(renderer, {
-    frameBufferType: HalfFloatType,
+    // Colours are finished, as on a 2D canvas, so 8 bits are enough, and half the memory.
+    frameBufferType: UnsignedByteType,
     multisampling: SAMPLES,
   })
   composer.addPass(new RenderPass(scene, camera))
@@ -39,7 +40,12 @@ export function createPost(
     composer.addPass(new EffectPass(camera, effect))
   }
   if (bloom) {
-    const effect = new BloomEffect({ luminanceThreshold: 0.85, intensity: 0.22, radius: 0.35 })
+    const effect = new BloomEffect({
+      luminanceThreshold: 0.85,
+      intensity: 0.22,
+      radius: 0.35,
+      levels: 5,
+    })
     composer.addPass(new EffectPass(camera, effect))
   }
   return composer
