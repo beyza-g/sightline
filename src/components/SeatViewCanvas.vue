@@ -17,6 +17,8 @@ const props = defineProps<{
   thumb?: boolean
   /** Never closer than the whole stage (ADR-19), beside what covers the canvas. */
   wholeStage?: boolean
+  /** With wholeStage: the stage is halfway up. */
+  centred?: boolean
   covered?: Covered
   /** The LED wall plays for a moment after each arrival. */
   live?: boolean
@@ -72,6 +74,7 @@ onMounted(() => {
     thumb: props.thumb,
     live: props.live,
     wholeStage: props.wholeStage,
+    centred: props.centred,
   })
   if (props.covered) view.setCovered(props.covered)
   view.setShowLines(!!props.showLines)

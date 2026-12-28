@@ -6,6 +6,8 @@ export interface ViewCamera {
   y: number
   eye: number
   nearLimit?: number
+  /** The height at the singer, in metres, that is at this share of the picture's height. */
+  level?: { z: number; at: number }
   /** The picture sits lower by this share of its height. */
   drop?: number
   /** 0 to 1: how far the foot of the hills fades into the ground. Only for a camera in the air. */
@@ -42,7 +44,8 @@ export function createShot(
   const lensHeight = Math.min(frame.height, widest / lens)
   const focal = lensHeight * lens
   const centreX = frame.left + frame.width / 2
-  const horizonY = frame.height * (0.41 + (cam.drop ?? 0)) + (focal * (4.3 - cam.eye)) / aimDistance
+  const { z, at } = cam.level ?? { z: 4.3, at: 0.41 }
+  const horizonY = frame.height * (at + (cam.drop ?? 0)) + (focal * (z - cam.eye)) / aimDistance
   const projector = createProjector(ctx, {
     x: cam.x,
     y: cam.y,

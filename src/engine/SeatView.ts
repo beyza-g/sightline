@@ -2,7 +2,7 @@ import { FLIGHT_TIME, flightCamera, type FlightStart } from './flight'
 import type { Images } from './images'
 import { clamp, easeInOutCubic, easeOutPower2, lerp, prefersReducedMotion } from './math'
 import { ViewLayers, type createViewRenderer, type ViewCamera } from './render/view'
-import { stageReach, type SeenScreens } from './lens'
+import { STAGE_CENTRED, stageReach, type SeenScreens } from './lens'
 import type { Sight } from './sight'
 import type { LinkedGeometry, Place } from './types'
 
@@ -16,6 +16,8 @@ export interface SeatViewOptions {
    * (ADR-19). A taller box shows more sky and crowd, and not a closer stage.
    */
   wholeStage?: boolean
+  /** With wholeStage: the stage is halfway up the picture, with less of the dark ground below it. */
+  centred?: boolean
 }
 
 /** What other things cover of the canvas, in CSS pixels. The stage stays beside them. */
@@ -277,6 +279,7 @@ export function createSeatView(
       return {
         ...cam,
         reach: stageReach(geometry, cam, this.screens),
+        level: this.options.centred ? STAGE_CENTRED : undefined,
         frame: {
           left: left * k,
           width: Math.max(1, width - left * k),

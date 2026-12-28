@@ -9,6 +9,8 @@ export interface PlaceCamera {
   lines?: boolean
   /** The lens for the whole stage, in a box of this size (ADR-19). CSS pixels. */
   whole?: [width: number, height: number]
+  /** The stage halfway up, as in Compare. */
+  centred?: boolean
   /** Pixels at the bottom that the ticket covers. */
   coveredBottom?: number
 }
@@ -72,7 +74,7 @@ export const CAMERAS: Camera[] = [
     hover: { seat: 'D7-4', size: 3 },
   },
   // The phone screens of ADR-19: Compare, the ticket, and the map of the suggestions.
-  { name: 'view-whole-C8-small', kind: 'view', place: C8, whole: [171, 169] },
+  { name: 'view-whole-C8-small', kind: 'view', place: C8, whole: [171, 169], centred: true },
   { name: 'view-whole-C8-ticket', kind: 'view', place: C8, whole: [390, 643], coveredBottom: 318 },
   { name: 'view-whole-L1-ticket', kind: 'view', place: L1, whole: [390, 643], coveredBottom: 318 },
   {

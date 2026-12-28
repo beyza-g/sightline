@@ -85,7 +85,10 @@ async function render(engine: Engine, camera: Camera) {
     engine.drawPlan(canvas, place)
     return canvas.toDataURL()
   }
-  const view = new engine.SeatView(canvas, { wholeStage: !!camera.whole })
+  const view = new engine.SeatView(canvas, {
+    wholeStage: !!camera.whole,
+    centred: camera.centred,
+  })
   view.setCovered({ bottom: camera.coveredBottom })
   view.setShowLines(!!camera.lines)
   view.go(place)

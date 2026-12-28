@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 import geometryJson from '../../../design/venue-geometry.json'
 import { createVenueEngine, type VenueGeometry } from '..'
-import { stageReach, WIDEST } from '../lens'
+import { STAGE_CENTRED, stageReach, WIDEST } from '../lens'
 import { createShot, type ViewCamera } from '../render/shot'
 
 const engine = createVenueEngine(geometryJson as unknown as VenueGeometry)
@@ -63,6 +63,22 @@ describe('the lens for the whole stage', () => {
   it('stops at 110 degrees close to the stage', () => {
     expect(reachOf(engine.standingGroup(2, 0, 1.6))).toBeCloseTo(LIMIT)
     expect(reachOf(engine.standingGroup(2, 10, 2))).toBeCloseTo(LIMIT)
+  })
+
+  it('puts the stage halfway up in Compare, without a change of the lens', () => {
+    const off: string[] = []
+    for (const { width, height } of BOXES.slice(0, 2)) {
+      for (const seat of engine.allSeats) {
+        const cam = { ...seat, reach: reachOf(seat) }
+        const usual = shot(width, height, cam)
+        const centred = shot(width, height, { ...cam, level: STAGE_CENTRED })
+        const [top, bottom] = [11.8, 0].map((z) => centred.project([0, -2.5, z])[1])
+        if (Math.abs((top! + bottom!) / 2 - height / 2) > 0.01)
+          off.push(`${seat.id}: ${top}, ${bottom}`)
+        if (centred.focal !== usual.focal) off.push(`${seat.id}: ${centred.focal}`)
+      }
+    }
+    expect(off).toEqual([])
   })
 
   it('is never closer than the lens of the other views', () => {

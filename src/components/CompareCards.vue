@@ -26,7 +26,7 @@ const others = computed(() => places.value.slice(1))
   <div class="cards">
     <article class="card first" :class="{ current: first.isCurrent }" :aria-label="first.fullName">
       <div class="view">
-        <SeatViewCanvas :place="first.group" :label="first.alt" thumb whole-stage />
+        <SeatViewCanvas :place="first.group" :label="first.alt" thumb whole-stage centred />
         <PlaceTag v-if="first.tag" class="top-left" :tone="first.isCurrent ? 'you' : 'suggestion'">
           {{ first.tag }}
         </PlaceTag>
@@ -60,7 +60,7 @@ const others = computed(() => places.value.slice(1))
         :aria-label="place.fullName"
       >
         <div class="view">
-          <SeatViewCanvas :place="place.group" :label="place.alt" thumb whole-stage />
+          <SeatViewCanvas :place="place.group" :label="place.alt" thumb whole-stage centred />
           <PlaceTag v-if="place.tag" class="top-left" tone="suggestion">{{ place.tag }}</PlaceTag>
           <PlaceTag v-if="place.warning" class="bottom-right" tone="warning">
             {{ place.warning }}

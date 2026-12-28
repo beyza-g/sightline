@@ -8,6 +8,9 @@ const SCREEN_SEEN = 8
 /** Air beside the outermost thing. */
 const MARGIN = 1.04
 
+/** The middle of the stage with its roof, 0 to 11.8 m, in the middle of the picture. */
+export const STAGE_CENTRED = { z: 5.9, at: 0.5 }
+
 const LIMIT = Math.tan((WIDEST / 2) * (Math.PI / 180))
 
 export type SeenScreens = Record<Screen['id'], number>
