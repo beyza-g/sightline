@@ -90,11 +90,12 @@ export function createFinish() {
   }
 
   /** In device pixels. */
-  return (ctx: CanvasRenderingContext2D, width: number, height: number) => {
+  const finish = (ctx: CanvasRenderingContext2D, width: number, height: number) => {
     if (overlay?.width !== width || overlay.height !== height) overlay = makeOverlay(width, height)
     ctx.save()
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     ctx.drawImage(overlay, 0, 0)
     ctx.restore()
   }
+  return Object.assign(finish, { prepare: () => (grain ??= makeGrain()) })
 }

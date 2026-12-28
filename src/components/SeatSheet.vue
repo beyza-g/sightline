@@ -24,6 +24,8 @@ const emit = defineEmits<{
 }>()
 
 const flow = useFlowStore()
+// The small sheet hides the view, so nobody would see it.
+const flight = flow.takeFlight() && flow.sheet !== 'small' ? 'phone' : undefined
 const ui = useUiStore()
 const engine = useEngine()
 const sheet = useTemplateRef('sheet')
@@ -68,6 +70,7 @@ const category = computed(() => props.place.section.categoryInfo)
           :show-lines="flow.lines"
           :label="previewLabel"
           live
+          :flight="flight"
           :held="dragging"
           v-on="swipe"
         />

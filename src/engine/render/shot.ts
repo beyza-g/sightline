@@ -6,6 +6,10 @@ export interface ViewCamera {
   y: number
   eye: number
   nearLimit?: number
+  /** The picture sits lower by this share of its height. */
+  drop?: number
+  /** 0 to 1: how far the foot of the hills fades into the ground. Only for a camera in the air. */
+  softHorizon?: number
 }
 
 export function createShot(
@@ -25,7 +29,7 @@ export function createShot(
   const rightY = forwardX
   // Fixed lens: a far seat shows a small stage, as it would in life. Slightly wider on narrow boxes.
   const focal = height * 1.13 * (width / height < 1.25 ? 0.86 : 1)
-  const horizonY = height * 0.41 + (focal * (4.3 - cam.eye)) / aimDistance
+  const horizonY = height * (0.41 + (cam.drop ?? 0)) + (focal * (4.3 - cam.eye)) / aimDistance
   const projector = createProjector(ctx, {
     x: cam.x,
     y: cam.y,

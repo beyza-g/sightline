@@ -1,3 +1,4 @@
+import { FLIGHT_TIME, flightCamera, type FlightStart } from './flight'
 import type { Images } from './images'
 import { clamp, easeInOutCubic, easeOutPower2, lerp, prefersReducedMotion } from './math'
 import { ViewLayers, type createViewRenderer, type ViewCamera } from './render/view'
@@ -19,7 +20,6 @@ export type ViewPoint = Pick<Place, 'x' | 'y' | 'eye'>
 
 const LED_PLAY = 5000 // ms; short enough to need no pause button (WCAG 2.2.2)
 const LED_STEADY = 0.7 // the share of that time before it slows down
-const LINES_STAY = 420 // ms after an arrival, and the same again to fade out
 
 /** The way of the LED picture from 0 to 1: steady, then slowing down to a stop. */
 export function ledProgress(u: number) {
@@ -42,12 +42,13 @@ export function createSeatView(
     private readonly options: SeatViewOptions
     private cam: ViewCamera | null = null
     private blockedBy: string | null = null
-    private lineOpacity = 0
     private showLines = false
     private raf = 0
     private moving = false
     /** The camera is between two places. Not true while it only settles. */
     private gliding = false
+    /** The place at the end of a flight, while it runs or waits for the pictures. */
+    private landing: ViewCamera | null = null
     /** Where the camera was when a finger took it, until the next go(). */
     private grabbed: ViewCamera | null = null
     /** The LED picture, 0 to 1. It stops at a whole number, which is the still picture. */
@@ -86,6 +87,9 @@ export function createSeatView(
       this.blockedBy = describeView(place).blockedBy
       cancelAnimationFrame(this.raf)
       this.moving = false
+      // A new place during a flight: from the seat it flew to, not from the air.
+      if (this.landing) this.cam = this.landing
+      this.landing = null
       // A new place during a glide: the camera goes on from where it is, without stopping first.
       const ease = this.gliding ? easeOutPower2 : easeInOutCubic
       this.gliding = false
@@ -94,13 +98,11 @@ export function createSeatView(
       const from = this.cam && { ...this.cam }
       if (!from || !duration || prefersReducedMotion()) {
         this.cam = target
-        this.lineOpacity = this.showLines ? 1 : 0
-        if (this.options.live && !prefersReducedMotion()) this.settle(false)
+        if (this.options.live && !prefersReducedMotion()) this.settle()
         else this.redraw()
         return
       }
       const startTime = performance.now()
-      const lines = this.lineOpacity
       const frame = (now: number) => {
         if (this.dead) return
         const u = clamp((now - startTime) / duration, 0, 1)
@@ -110,13 +112,12 @@ export function createSeatView(
           y: lerp(from.y, target.y, k),
           eye: lerp(from.eye, target.eye, k),
         }
-        // The outline drawing fades in while moving. This helps the eye follow what moved.
-        this.lineOpacity = this.showLines ? 1 : Math.max(lines, Math.min(1, u * 5))
         this.draw()
         if (u < 1) this.raf = requestAnimationFrame(frame)
         else {
           this.gliding = false
-          this.settle(true)
+          this.moving = false
+          if (this.options.live) this.settle()
         }
       }
       this.moving = true
@@ -125,11 +126,58 @@ export function createSeatView(
     }
 
     /**
+     * Flies to a place from high and far back. It starts with the first picture, so it waits for the
+     * images. skip(), go() and between() end it at the place. Reduced motion jumps.
+     */
+    fly(place: ViewPlace, start: FlightStart) {
+      this.go(place)
+      if (this.dead || prefersReducedMotion()) return
+      cancelAnimationFrame(this.raf)
+      const landing = this.cam!
+      this.landing = landing
+      this.moving = true
+      images.whenReady(() => {
+        if (this.dead || this.landing !== landing) return
+        // The first picture is slow: it makes everything that later ones copy. So it stands still,
+        // and the time starts with the second one.
+        let startTime: number | null = null
+        this.cam = flightCamera(landing, start, 0)
+        const frame = (now: number) => {
+          if (this.dead) return
+          if (startTime === null) {
+            this.draw()
+            startTime = performance.now()
+            this.raf = requestAnimationFrame(frame)
+            return
+          }
+          const u = clamp((now - startTime) / FLIGHT_TIME, 0, 1)
+          if (u === 1) return this.skip()
+          this.cam = flightCamera(landing, start, easeInOutCubic(u))
+          this.draw()
+          this.raf = requestAnimationFrame(frame)
+        }
+        this.raf = requestAnimationFrame(frame)
+      })
+    }
+
+    /** Ends a flight at its place. Does nothing without one. */
+    skip() {
+      if (this.dead || !this.landing) return
+      cancelAnimationFrame(this.raf)
+      this.cam = this.landing
+      this.landing = null
+      this.moving = false
+      if (this.options.live) this.settle()
+      else this.redraw()
+    }
+
+    /**
      * A finger holds the camera at a share of the way to another place, from where it was when the
      * finger took it, also in the middle of a move. go() lets it go. Nothing moves with reduced motion.
      */
     between(to: ViewPoint, share: number) {
       if (this.dead || !this.cam || prefersReducedMotion()) return
+      this.skip()
       this.grabbed ??= { ...this.cam }
       const from = this.grabbed
       const k = clamp(share, 0, 1)
@@ -138,8 +186,6 @@ export function createSeatView(
         y: lerp(from.y, to.y, k),
         eye: lerp(from.eye, to.eye, k),
       }
-      // The outline drawing comes in as at the start of go().
-      this.lineOpacity = Math.max(this.lineOpacity, Math.min(1, k * 5))
       // Not "moving": no frame follows by itself, so "Çizim" and a new size must be able to draw.
       this.moving = false
       this.gliding = true // go() carries on without starting from a standstill
@@ -148,18 +194,15 @@ export function createSeatView(
     }
 
     /**
-     * After the camera stops: the outline drawing stays for a moment and fades out (with "Çizim" on
-     * it stays), and a live LED wall plays on to its still picture. The camera is still, so these
-     * frames only redraw the stage.
+     * After the camera stops, a live LED wall plays on to its still picture. These frames only redraw
+     * the stage.
      */
-    private settle(fadeLines: boolean) {
+    private settle() {
       let startTime = performance.now()
       let last = startTime
-      const { live } = this.options
       const from = this.phase
       // A move can interrupt the wall. It goes on from there, and never races to its end.
       const way = (from > 0.6 ? 2 : 1) - from
-      const total = Math.max(live ? LED_PLAY : 0, fadeLines ? LINES_STAY * 2 : 0)
       this.moving = true
       const frame = (now: number) => {
         if (this.dead) return
@@ -170,10 +213,8 @@ export function createSeatView(
           return
         }
         const after = Math.max(0, now - startTime)
-        if (this.showLines) this.lineOpacity = 1
-        else this.lineOpacity = fadeLines ? clamp(2 - after / LINES_STAY, 0, 1) : 0
-        this.moving = after < total
-        if (live) this.phase = this.moving ? (from + way * ledProgress(after / LED_PLAY)) % 1 : 0
+        this.moving = after < LED_PLAY
+        this.phase = this.moving ? (from + way * ledProgress(after / LED_PLAY)) % 1 : 0
         this.draw(this.layers)
         if (this.moving) this.raf = requestAnimationFrame(frame)
         else this.layers.clear()
@@ -181,16 +222,15 @@ export function createSeatView(
       this.raf = requestAnimationFrame(frame)
     }
 
-    /** The "Çizim" switch. */
+    /** The "Çizim" switch, the only thing that shows the outline drawing. */
     setShowLines(value: boolean) {
       this.showLines = value
-      this.lineOpacity = value ? 1 : 0
       this.redraw()
     }
 
     /**
-     * Stops the wall and the fading lines where they are, and lets them go on later: a finger that
-     * drags the sheet needs the frames (ADR-19). A camera move is not stopped.
+     * Stops the wall where it is, and lets it go on later: a finger that drags the sheet needs the
+     * frames (ADR-19). A camera move is not stopped.
      */
     hold(value: boolean) {
       this.held = value
@@ -214,8 +254,8 @@ export function createSeatView(
     private draw(layers?: ViewLayers) {
       if (this.dead || !this.cam || !images.isReady() || !this.size()) return
       const { width, height } = this.canvas
-      const { lineOpacity, blockedBy, phase } = this
-      renderView(this.ctx, width, height, this.cam, { lineOpacity, blockedBy, phase, layers })
+      const { showLines, blockedBy, phase } = this
+      renderView(this.ctx, width, height, this.cam, { showLines, blockedBy, phase, layers })
     }
 
     destroy() {

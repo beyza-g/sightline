@@ -68,6 +68,35 @@ describe('shared components', () => {
     expect(sight!.classes()).toEqual(['warn'])
   })
 
+  it.each([
+    ['a press', () => new Event('pointerdown', { bubbles: true, cancelable: true })],
+    ['a key', () => new KeyboardEvent('keydown', { key: 'a', bubbles: true, cancelable: true })],
+    ['a click without a press', () => new MouseEvent('click', { bubbles: true, cancelable: true })],
+  ])('SeatViewCanvas ends its flight on %s, which still does its own job', (_name, create) => {
+    const engine = useEngine()
+    const fly = vi.spyOn(engine.SeatView.prototype, 'fly')
+    const skip = vi.spyOn(engine.SeatView.prototype, 'skip')
+    const place = engine.standingGroup(2, 0, 5)
+    const view = mount(SeatViewCanvas, { props: { place, flight: 'desktop' } })
+    expect(fly).toHaveBeenCalledTimes(1)
+
+    // The rest of the input that chose the seat.
+    window.dispatchEvent(new MouseEvent('click', { detail: 1 }))
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', repeat: true }))
+    expect(skip).not.toHaveBeenCalled()
+
+    const button = document.body.appendChild(document.createElement('button'))
+    const job = vi.fn<() => void>()
+    const event = create()
+    button.addEventListener(event.type, job)
+    button.dispatchEvent(event)
+    expect(skip).toHaveBeenCalledTimes(1)
+    expect(job).toHaveBeenCalledTimes(1)
+    expect(event.defaultPrevented).toBe(false)
+    button.remove()
+    view.unmount()
+  })
+
   it('SeatViewCanvas and PlanInset leave no frame behind', async () => {
     const engine = useEngine()
     frames.clear() // the one that waits for the first paint to load the pictures

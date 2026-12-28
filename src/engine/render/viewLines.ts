@@ -8,13 +8,12 @@ import type { Shot } from './shot'
 export function drawLines(
   { ctx, height, traceSegment }: Shot,
   geometry: LinkedGeometry,
-  lineOpacity: number,
   blockedBy: string | null | undefined,
 ) {
   const { desk, roof, stage: stageBox } = geometry
   const [stageLeftX, stageRightX] = stageBox.x
   const floorZ = stageBox.z as number
-  ctx.globalAlpha = lineOpacity
+  ctx.globalAlpha = 1
   ctx.lineCap = 'round'
   const lw = Math.max(1, height / 480)
   const W1 = VIEW.line

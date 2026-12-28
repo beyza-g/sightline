@@ -22,8 +22,8 @@ export interface ViewDeps {
 }
 
 export interface ViewFrame {
-  /** Of the outline drawing. */
-  lineOpacity: number
+  /** The outline drawing. */
+  showLines: boolean
   blockedBy: string | null | undefined
   /** Of the picture on the LED wall, 0 to 1. Default: the still picture. */
   phase?: number
@@ -45,6 +45,7 @@ export class ViewLayers {
 const TOWN_LIGHTS = 34
 const LAMP_NEAR = 16 // metres
 const HILL_SIZE = [1600, 397] as const
+const HILL_FADE = 0.13 // of the height of the picture
 
 // Draws one frame, from back to front:
 //    1  sky, hills (photo) with a few lights, spill of the stage
@@ -120,6 +121,17 @@ export function createViewRenderer({ geometry, crowd, images, art }: ViewDeps) {
     VIEW.ground.forEach((color, i) => ground.addColorStop(i, color))
     ctx.fillStyle = ground
     ctx.fillRect(0, horizonY, width, height)
+    // From the air no terrace hides the line where the hills meet the ground.
+    if (cam.softHorizon) {
+      const top = horizonY - height * HILL_FADE
+      const fade = ctx.createLinearGradient(0, top, 0, horizonY)
+      fade.addColorStop(0, `${VIEW.ground[0]}00`)
+      fade.addColorStop(1, VIEW.ground[0])
+      ctx.globalAlpha = cam.softHorizon
+      ctx.fillStyle = fade
+      ctx.fillRect(0, top, width, horizonY - top)
+      ctx.globalAlpha = 1
+    }
     stage.drawSpill(shot)
   }
 
@@ -197,12 +209,12 @@ export function createViewRenderer({ geometry, crowd, images, art }: ViewDeps) {
     finish(ctx, width, height)
   }
 
-  return function renderView(
+  function renderView(
     ctx: CanvasRenderingContext2D,
     width: number,
     height: number,
     cam: ViewCamera,
-    { lineOpacity, blockedBy, phase = 0, layers }: ViewFrame,
+    { showLines, blockedBy, phase = 0, layers }: ViewFrame,
   ) {
     const shot = createShot(ctx, width, height, cam)
     const keep = (draw: (layer: Shot) => void) => {
@@ -225,6 +237,9 @@ export function createViewRenderer({ geometry, crowd, images, art }: ViewDeps) {
       drawPeople(shot, false)
     }
     drawAir(shot)
-    if (lineOpacity > 0) drawLines(shot, geometry, lineOpacity, blockedBy)
+    if (showLines) drawLines(shot, geometry, blockedBy)
   }
+  /** What the first frame makes for the later ones, in short steps. Each may run at any time. */
+  const prepare: (() => unknown)[] = [...art.prepare, ...people.prepare, finish.prepare]
+  return Object.assign(renderView, { prepare })
 }

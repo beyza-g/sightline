@@ -28,6 +28,7 @@ import VenueMap from '@/components/VenueMap.vue'
 import ZoomControls from '@/components/ZoomControls.vue'
 import { useEngine } from '@/composables/useEngine'
 import { useLayerHistory } from '@/composables/useLayerHistory'
+import { usePreparedView } from '@/composables/usePreparedView'
 import { panel as panelCopy, placeTitle, venue } from '@/copy'
 import type { Direction, Group } from '@/engine'
 import { useFlowStore } from '@/stores/flow'
@@ -44,6 +45,7 @@ const flow = useFlowStore()
 const ui = useUiStore()
 const router = useRouter()
 useLayerHistory()
+usePreparedView(() => !!flow.sectionId)
 const { geometry, sectionsById, describeView, formatPrice, placeLabel, recommend } = useEngine()
 const map = useTemplateRef('map')
 const header = useTemplateRef('header')

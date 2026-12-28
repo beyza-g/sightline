@@ -80,11 +80,11 @@ function once<T>(make: () => T) {
 /** Shared by the seat view and the map, so that both show the same stage. */
 export function createStageArt({ loaded }: Images) {
   const beams = {} as Record<BeamColor, HTMLCanvasElement>
-  return {
+  const beam = (color: BeamColor) => (beams[color] ??= makeBeam(LIGHT.beams[color], 3))
+  const art = {
     band: once(() => loaded.band && createBand(loaded.band)),
     led: once(makeLedStill),
     feed: once(() => drawScreenFeed(loaded.band)),
-    beam: (color: BeamColor) => (beams[color] ??= makeBeam(LIGHT.beams[color], 3)),
     coolHaze: once(() => makeHaze(LIGHT.coolHaze, 5)),
     warmHaze: once(() => makeHaze(LIGHT.warmHaze, 17)),
     lamp: once(() => makeGlow(LIGHT.lamp, 64)),
@@ -94,6 +94,12 @@ export function createStageArt({ loaded }: Images) {
     spill: once(() => makeGlow(LIGHT.spill, 256)),
     screenSpill: once(() => makeGlow(LIGHT.screenSpill, 128)),
   }
+  /** Each makes one of the pictures. */
+  const prepare = [
+    ...(Object.keys(LIGHT.beams) as BeamColor[]).map((color) => () => beam(color)),
+    ...Object.values(art),
+  ]
+  return { ...art, beam, prepare }
 }
 
 export type StageArt = ReturnType<typeof createStageArt>

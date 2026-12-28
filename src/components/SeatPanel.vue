@@ -23,6 +23,7 @@ const emit = defineEmits<{
 }>()
 
 const flow = useFlowStore()
+const flight = flow.takeFlight() ? 'desktop' : undefined
 const engine = useEngine()
 const root = useTemplateRef('root')
 
@@ -63,7 +64,13 @@ onBeforeUnmount(() => {
     tabindex="-1"
   >
     <div class="preview">
-      <SeatViewCanvas :place="place" :show-lines="flow.lines" :label="previewLabel" live />
+      <SeatViewCanvas
+        :place="place"
+        :show-lines="flow.lines"
+        :label="previewLabel"
+        live
+        :flight="flight"
+      />
       <PlanInset class="inset" :place="place" />
       <div class="tools">
         <button

@@ -26,6 +26,7 @@ export type {
 } from './MapView'
 export type { RowOption, SectionOption } from './options'
 export type { PlanPlace } from './render/plan'
+export type { FlightStart } from './flight'
 export type { SeatView, SeatViewOptions, ViewPlace, ViewPoint } from './SeatView'
 export type * from './types'
 
@@ -69,6 +70,8 @@ export function createVenueEngine(source: VenueGeometry) {
     // drawing
     loadImages: images.loadImages,
     whenReady: images.whenReady,
+    /** Short steps that make the first picture of a SeatView quick. After whenReady. */
+    prepareView: renderView.prepare,
     SeatView: createSeatView(images, describeView, renderView),
     MapView: createMapView(venue, groups, images, drawMap),
     drawPlan: createPlanRenderer(venue.geometry),
