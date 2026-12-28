@@ -171,7 +171,29 @@ Short ADRs for the Sightline build. Status is "Accepted" unless noted. Reference
 - **Panel: go for a look test**, of the seats D7 and L4, before all of B2 is approved. Every number is inside its limit. Memory has the least room, and bloom will add buffers. Drawing at 1.6 pixels per CSS pixel, as the 2D canvas does, saves about 35 MB.
 - **Map: no-go.** The second, full-size canvas takes the memory to almost three times the limit, and the GPU timers are over 8 ms. At 1.6 pixels and without smooth edges the two canvases still add about 150 MB. The roof also hides the LED wall from the overview camera, where the 2D map draws only its frame. The map stays 2D and session B4 is skipped.
 
-**Consequences.** The look test decides whether B2 goes on. `/dev/3d` shows D7, L4 and the overview in 2D beside 3D. The scene is plain on purpose: no textures, beams or haze yet.
+**Look test** (D7 and L4, branch `feat/3d-look`).
+
+- **Same pictures, real places.** The scene uses the cut-outs, light pictures and LED wall of the 2D view. Colours are used as written and light adds up as on a 2D canvas, so nothing is lit or tone mapped. `ORDER` gives the draw order of the 2D view.
+- **The crowd** is one instanced face per person that turns to the camera, sorted for every camera. A head goes down where it would cover one of the 36 stage points of `lineOfSight`. A test checks all seats and the standing area.
+- **Towers and screens** are solid boxes, equal to the blockers, with trusses around them. The crew area above the console is a dark veil and not solid, as in 2D. The monitors on the stage, which `lineOfSight` does not know, can cover its lowest points, as in 2D.
+- **The white bar at L4** was ten beams in one row, seen from the side, that added up. In 3D each beam gets weaker as the row closes up. The 2D picture is unchanged.
+- **From above** the crowd holds at the heights tried (24 m and 42 m, looking down at a slant). At 45 m, close to the stage, the band looks like stickers standing on the floor, in 2D as well.
+
+| Measure, panel with bloom                        | Limit     | Pixel ratio 1.6 | Pixel ratio 2 |
+| ------------------------------------------------ | --------- | --------------- | ------------- |
+| Added memory, scene alone                        | ≤ 150 MB  | 139 MB          | 182 MB        |
+| Added memory after 10 more open and close        | none      | 5 MB            | not measured  |
+| CPU per frame on the venue page, 95th percentile | ≤ 8 ms    | 2.9 ms          | not measured  |
+| GPU timers on the venue page, 95th percentile    | ≤ 8 ms    | **10.5 ms**     | not measured  |
+| GPU timers, scene alone, 95th percentile         | ≤ 8 ms    | 6.2 ms          | not measured  |
+| Frames drawn without a pause                     | ≤ 16.7 ms | 3.0 ms          | not measured  |
+| 3D chunk                                         | ≤ 180 KB  | 155.9 KB        | the same      |
+
+- The scene therefore draws at 1.6 pixels per CSS pixel at most.
+- The GPU timer on the venue page is over the limit of the spike, but no display frame is late: 0 of 680 took more than 20 ms.
+- The 50 to 67 ms frames of the spike were an error of the script. It measured from one drawn frame to the next, so the rest between two moves counted as one slow frame. It now times every display frame.
+
+**Consequences.** The look test decides whether B2 goes on. `/dev/3d` shows D7 and L4 in 2D beside 3D, and any other point with `?cam=x,y,eye`.
 
 ## ADR-17: v2 motion values
 
