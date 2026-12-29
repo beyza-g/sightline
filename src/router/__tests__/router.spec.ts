@@ -1,8 +1,9 @@
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory } from 'vue-router'
 
 import { useEngine } from '@/composables/useEngine'
+import { missing, page } from '@/missingCode'
 import { useFlowStore } from '@/stores/flow'
 import { createAppRouter } from '..'
 
@@ -42,4 +43,21 @@ describe('router', () => {
   it('sends an unknown path to the event page', async () => {
     expect((await open('/yok/boyle')).path).toBe('/')
   })
+})
+
+it('opens a screen whose code does not load as a new page', async () => {
+  sessionStorage.clear()
+  const openPage = vi.spyOn(page, 'open').mockReturnValue()
+  const router = createAppRouter(createMemoryHistory())
+  router.addRoute({ path: '/gone', component: () => Promise.reject(new Error('gone')) })
+  await router.push('/mekan')
+  await expect(router.push('/gone?a=1')).rejects.toThrow('gone')
+  expect(openPage).toHaveBeenCalledExactlyOnceWith('/gone?a=1')
+
+  await expect(router.push('/gone?a=1')).rejects.toThrow('gone')
+  expect(openPage).toHaveBeenCalledOnce()
+  expect(missing.value).toBe('/gone?a=1')
+
+  await router.push('/')
+  expect(missing.value).toBeNull()
 })

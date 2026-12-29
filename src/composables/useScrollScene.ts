@@ -4,6 +4,8 @@ import { onBeforeUnmount, onMounted, type Ref } from 'vue'
 import { gsap } from 'gsap'
 import type { ScrollTrigger as Trigger } from 'gsap/ScrollTrigger'
 
+import { loadPart } from '@/missingCode'
+
 export function useScrollScene(
   section: Ref<HTMLElement | null>,
   onProgress: (progress: number) => void,
@@ -13,8 +15,9 @@ export function useScrollScene(
   onMounted(async () => {
     if (!window.matchMedia) return // jsdom
     // Not needed for the first screen, so it does not delay it.
-    const { ScrollTrigger } = await import('gsap/ScrollTrigger')
-    if (left) return
+    const part = await loadPart('scroll', () => import('gsap/ScrollTrigger')).catch(() => null)
+    if (left || !part) return
+    const { ScrollTrigger } = part
     gsap.registerPlugin(ScrollTrigger)
     media = gsap.matchMedia()
     media.add('(prefers-reduced-motion: no-preference)', () => {

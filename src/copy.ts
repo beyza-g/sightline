@@ -4,6 +4,12 @@ import type { Direction, Group, Seat, SeatState } from '@/engine'
 /** new: while the pictures of the venue are on their way (spec §9, gap 5). */
 export const LOADING = 'Yükleniyor…'
 
+/** new: a file of the app is missing (missingCode.ts) */
+export const missingCode = {
+  text: 'Sayfanın bir parçası yüklenemedi.',
+  retry: 'Tekrar dene',
+}
+
 export const event = {
   /** The right side of the header (docs/v1.2-design.md). A phone has no room for the day. */
   header: { name: 'NOVA ECHO', date: '12 Haziran 2027', day: ', Cumartesi' },
