@@ -1,4 +1,5 @@
 import { PRODUCT } from '@/brand'
+import { loadCode, missing, onLoaded, onMissing } from '@/missingCode'
 import { createRouter, createWebHistory, type RouteRecordRaw, type RouterHistory } from 'vue-router'
 
 import { addCrossFade } from './crossFade'
@@ -17,20 +18,24 @@ declare module 'vue-router' {
 }
 
 export const routes: RouteRecordRaw[] = [
-  { path: '/', component: () => import('@/views/EventView.vue'), meta: { step: 'event' } },
+  {
+    path: '/',
+    component: () => loadCode(() => import('@/views/EventView.vue')),
+    meta: { step: 'event' },
+  },
   {
     path: '/mekan',
-    component: () => import('@/views/VenueView.vue'),
+    component: () => loadCode(() => import('@/views/VenueView.vue')),
     meta: { step: 'venue', title: 'Venue' },
   },
   {
     path: '/ozet',
-    component: () => import('@/views/SummaryView.vue'),
+    component: () => loadCode(() => import('@/views/SummaryView.vue')),
     meta: { step: 'sum', title: 'Summary', needsSelection: true },
   },
   {
     path: '/onay',
-    component: () => import('@/views/ConfirmationView.vue'),
+    component: () => loadCode(() => import('@/views/ConfirmationView.vue')),
     meta: { step: 'done', title: 'Confirmation', needsSelection: true },
   },
   ...(import.meta.env.DEV
@@ -53,14 +58,19 @@ export function createAppRouter(history: RouterHistory) {
   // The store brings the engine with it, so it is imported only when a route needs it.
   router.beforeEach(async (to) => {
     if (!to.meta.needsSelection) return true
-    const { useFlowStore } = await import('@/stores/flow')
+    const { useFlowStore } = await loadCode(() => import('@/stores/flow'))
     return useFlowStore().selection ? true : '/mekan'
   })
 
   router.afterEach((to, _from, failure) => {
     if (failure) return
+    onLoaded(to.path)
+    missing.value = null
     document.title = to.meta.title ? `${to.meta.title} · ${PRODUCT}` : PRODUCT
   })
+
+  // The code of a screen, or what it imports, did not load.
+  router.onError((_error, to) => onMissing(to.path, router.resolve(to).href))
 
   addCrossFade(router)
   return router

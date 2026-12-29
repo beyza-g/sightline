@@ -3,6 +3,7 @@ import { onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
 import { useRoute } from 'vue-router'
 
 import AppRibbon from '@/components/AppRibbon.vue'
+import MissingCode from '@/components/MissingCode.vue'
 import { useUiStore } from '@/stores/ui'
 
 const route = useRoute()
@@ -23,6 +24,7 @@ onBeforeUnmount(() => stop?.())
     <RouterView v-if="route.meta.bare" />
     <div v-else class="app-root">
       <AppRibbon />
+      <MissingCode />
       <RouterView />
     </div>
   </div>
