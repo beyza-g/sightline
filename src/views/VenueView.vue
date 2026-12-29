@@ -65,6 +65,14 @@ const place = computed(() => {
   if (!sectionId || (ui.isMobile && selection?.section.id !== sectionId)) return null
   return selection
 })
+// Its code, in the background, so that "Devam et" does not wait for the network. If this fails, the
+// router deals with it when the summary is opened.
+watch(
+  () => !!place.value,
+  (isPlaced) => isPlaced && void import('@/views/SummaryView.vue').catch(() => {}),
+  { immediate: true },
+)
+
 /** The full sheet covers the map and its controls, so nothing there can have the focus. */
 const covered = computed(() => ui.isMobile && !!place.value && flow.sheet === 'full')
 const panelBox = shallowRef<{ width: number; height: number } | null>(null)

@@ -206,3 +206,22 @@ test('a missing stylesheet also loads the page again', async ({ page }) => {
   await expect.poll(() => loads).toEqual(['/mekan'])
   await answerSize(page, 2)
 })
+
+test('the summary loads in the background once a place is selected', async ({ page, context }) => {
+  const asked: string[] = []
+  page.on('request', (request) => asked.push(request.url()))
+  const summary = () => asked.filter((url) => /SummaryView.*\.js$/.test(url))
+  await page.goto('/mekan')
+  await answerSize(page, 2)
+  expect(summary()).toEqual([])
+
+  await page.getByRole('button', { name: 'Bana öner' }).tap()
+  await page.getByRole('button', { name: /^En iyi görüş/ }).tap()
+  await expect.poll(summary).not.toEqual([])
+  await page.waitForLoadState('networkidle') // eslint-disable-line playwright/no-networkidle
+
+  await context.setOffline(true)
+  await proceedButton(page).tap()
+  await expect(page).toHaveURL('/ozet')
+  await expect(page.getByRole('article')).toBeVisible()
+})
