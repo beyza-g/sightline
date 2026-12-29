@@ -6,14 +6,16 @@ import { computed, defineAsyncComponent, ref, useTemplateRef, watch } from 'vue'
 import { useInView } from '@/composables/useInView'
 import { useScrollScene } from '@/composables/useScrollScene'
 import { event } from '@/copy'
+import { loadPart } from '@/missingCode'
 import { useUiStore } from '@/stores/ui'
 import LoadingNote from './LoadingNote.vue'
 import { captionAt } from './timeline'
 
 const JourneyCanvas = defineAsyncComponent({
-  loader: () => import('./JourneyCanvas.vue'),
+  loader: () => loadPart('journey', () => import('./JourneyCanvas.vue')),
   loadingComponent: LoadingNote, // the engine comes with it
   delay: 0, // the note waits by itself
+  errorComponent: () => null, // MissingCode.vue has the message
 })
 /** A place in each caption's stretch, for the still pictures. */
 const STILLS = [0, 0.42, 1]

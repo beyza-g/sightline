@@ -1,8 +1,9 @@
 import { createPinia, setActivePinia } from 'pinia'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory } from 'vue-router'
 
 import { useEngine } from '@/composables/useEngine'
+import { missing, page } from '@/missingCode'
 import { useFlowStore } from '@/stores/flow'
 import { createAppRouter } from '..'
 
@@ -44,34 +45,19 @@ describe('router', () => {
   })
 })
 
-describe('a screen whose code does not load', () => {
-  afterEach(() => vi.restoreAllMocks())
+it('opens a screen whose code does not load as a new page', async () => {
+  sessionStorage.clear()
+  const openPage = vi.spyOn(page, 'open').mockReturnValue()
+  const router = createAppRouter(createMemoryHistory())
+  router.addRoute({ path: '/gone', component: () => Promise.reject(new Error('gone')) })
+  await router.push('/mekan')
+  await expect(router.push('/gone?a=1')).rejects.toThrow('gone')
+  expect(openPage).toHaveBeenCalledExactlyOnceWith('/gone?a=1')
 
-  const failing = (first: string) => {
-    const load = vi.fn<(path: string) => void>()
-    const router = createAppRouter(createMemoryHistory(), load)
-    router.addRoute({ path: '/gone', component: () => Promise.reject(new Error('gone')) })
-    return { load, router, start: () => router.push(first).catch(() => {}) }
-  }
+  await expect(router.push('/gone?a=1')).rejects.toThrow('gone')
+  expect(openPage).toHaveBeenCalledOnce()
+  expect(missing.value).toBe('/gone?a=1')
 
-  it('is opened as a new page', async () => {
-    const { load, router, start } = failing('/mekan')
-    await start()
-    await expect(router.push('/gone?a=1')).rejects.toThrow('gone')
-    expect(load).toHaveBeenCalledExactlyOnceWith('/gone?a=1')
-  })
-
-  it('is not loaded again when it is the first one', async () => {
-    const { load, start } = failing('/gone')
-    await start()
-    expect(load).not.toHaveBeenCalled()
-  })
-
-  it('leaves the page as it is without a connection', async () => {
-    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
-    const { load, router, start } = failing('/mekan')
-    await start()
-    await expect(router.push('/gone')).rejects.toThrow('gone')
-    expect(load).not.toHaveBeenCalled()
-  })
+  await router.push('/')
+  expect(missing.value).toBeNull()
 })
