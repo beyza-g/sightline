@@ -1,5 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 
+import vercel from '../../vercel.json'
 import { loadCode, loadPart, missing, onLoaded, onMissing, page, retry } from '../missingCode'
 
 const open = vi.spyOn(page, 'open')
@@ -96,4 +97,14 @@ it('handles a part of a screen, unless the visitor has gone on', async () => {
   history.pushState(null, '', '/mekan')
   await expect(late).rejects.toThrow('gone')
   expect(open).toHaveBeenCalledOnce()
+})
+
+it('the host sends index.html for the addresses of pages, and not for a missing file', () => {
+  const [rule] = vercel.rewrites
+  const isPage = (path: string) => new RegExp(`^${rule!.source}$`).test(path)
+  for (const path of ['/', '/mekan', '/ozet', '/onay', '/yok/boyle'])
+    expect(isPage(path)).toBe(true)
+  for (const path of ['/assets/SummaryView-1.js', '/assets/a/b.css']) {
+    expect(isPage(path)).toBe(false)
+  }
 })
