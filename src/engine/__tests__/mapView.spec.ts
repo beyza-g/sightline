@@ -3,6 +3,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { MapCamera, MapHandlers, MapPoint, MapState, MapView, Section, VenueEngine } from '..'
+import type { Projected } from '../render/map'
+import { coneEnds } from '../render/plan'
+import { CAPS, wordAt, wordSide } from '../render/stageWord'
 import { createPair } from './oracle'
 
 const WIDTH = 1440
@@ -1013,6 +1016,56 @@ describe('the suggestions', () => {
     phone.map.set({ sectionId: 'D', insets: phone.insets, suggested: null })
     finishGlide()
     expect(rounded(phone.map.camera)).toEqual(rounded(phone.usual))
+  })
+})
+
+describe('the word "Sahne" on the map of a phone', () => {
+  // The width of the word in its font, measured in a browser, and the height of its capital.
+  const boxOf = (size: number): [number, number] => [size * 3.2, size * CAPS]
+
+  it.each([
+    [390, 643],
+    [375, 568],
+    [320, 536],
+    [879, 688],
+  ])('has no line of a cone through it, %i×%i', (width, height) => {
+    const { port } = createPair()
+    const { map } = createMap(port, width, height)
+    const groups = port.recommend(2).map(({ group }) => group)
+    // The cards leave the map a height of 254 px on every phone.
+    const insets = { left: 0, right: 0, top: 56, bottom: height - 254 }
+    map.set({ sectionId: null, insets, suggested: { groups, active: 0 }, duration: 0 })
+    tick()
+    const project = map.projection()
+    const at = (x: number, y: number) => project(x, y, 1.5)
+    const box = boxOf(Math.min(16, Math.max(12, at(0, -5)[2] * 3.6)))
+    const sides = new Set<number>()
+    const crossed = port.allSeats.filter((seat) => {
+      const side = wordSide(seat)
+      if (!side) return false
+      sides.add(side)
+      const [a, b] = coneEnds(seat).map((end) => at(...end)) as [Projected, Projected]
+      /** How far a point is from the line across the stage, and on which side. */
+      const from = (x: number, y: number) =>
+        ((b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0])) /
+        Math.hypot(b[0] - a[0], b[1] - a[1])
+      // The whole cone is on the side of the seat. The word is on the other one, past the stroke.
+      const [eyeX, eyeY] = project(seat.x, seat.y, seat.z)
+      const seatSide = Math.sign(from(eyeX, eyeY))
+      const [x, y] = wordAt(side, project, box)
+      return [-0.5, 0.5].some((i) =>
+        [-0.5, 0.5].some((j) => from(x + i * box[0], y + j * box[1]) * seatSide > -1),
+      )
+    })
+    // Both blocks have seats whose cone lies across the stage.
+    expect(sides).toEqual(new Set([-1, 1]))
+    expect(crossed.map(({ id }) => id)).toEqual([])
+  })
+
+  it('stays in the middle for a place in front of the stage', () => {
+    const { port } = createPair()
+    const front = port.allSeats.filter(({ id }) => !/^[LR]/.test(id))
+    expect(front.filter((seat) => wordSide(seat))).toEqual([])
   })
 })
 

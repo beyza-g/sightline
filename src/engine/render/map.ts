@@ -14,10 +14,12 @@ import {
   labelPosition,
   placeLamps,
   sectionOutlines,
+  STAGE_X,
   terraceShape,
 } from './mapShapes'
 import { BLOOM_PAD, createFinish } from './post'
 import { SPRITE_REACH, createSeatSprites } from './seatSprites'
+import { CAPS, wordAt, wordSide } from './stageWord'
 
 /** [canvasX, canvasY, pixelsPerMetre] */
 export type Projected = [number, number, number]
@@ -91,7 +93,6 @@ export interface MapDeps {
   art: StageArt
 }
 
-const STAGE_X = 11
 const PERSON = 1.85 // metres
 /** Pixels per metre. Above it seats are sprites, below it batched paths. */
 const SPRITE_SCALE = 20
@@ -261,10 +262,26 @@ export function createMapRenderer({ geometry, scene, art: stageArt }: MapDeps) {
 
       // Over the cone.
       ctx.fillStyle = MAP.suggestStageText
-      ctx.font = `700 ${clamp(k * 3.6, 12, 16)}px Archivo, sans-serif`
+      const size = clamp(k * 3.6, 12, 16)
+      ctx.font = `700 ${size}px Archivo, sans-serif`
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
-      ctx.fillText('Sahne', x, y)
+      // It changes its place with the cones, so that no line of a cone crosses it.
+      const box: [number, number] = [ctx.measureText('Sahne').width, size * CAPS]
+      const shares = { [-1]: 0, 0: 1, 1: 0 }
+      groups.forEach((group, i) => {
+        const side = wordSide(group)
+        if (!side) return
+        shares[side] += cones[i] ?? 0
+        shares[0] -= cones[i] ?? 0
+      })
+      for (const side of [-1, 0, 1] as const) {
+        const share = clamp(shares[side], 0, 1)
+        if (!share) continue
+        ctx.globalAlpha = share
+        ctx.fillText('Sahne', ...wordAt(side, project, box))
+      }
+      ctx.globalAlpha = 1
     }
 
     /** The venue as always, but only the suggested blocks have a colour, and no block has seats. */

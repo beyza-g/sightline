@@ -96,6 +96,12 @@ export const CAMERAS: Camera[] = [
     size: [390, 643],
     suggestions: { size: 2, insetTop: 56, insetBottom: 389 },
   },
+  {
+    name: 'map-suggestions-mobile-side',
+    kind: 'map',
+    size: [390, 643],
+    suggestions: { size: 2, insetTop: 56, insetBottom: 389, active: 2 },
+  },
   // The desktop screens of ADR-19. The map without what the panel covers.
   {
     name: 'map-suggestions-desktop',

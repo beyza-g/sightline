@@ -339,6 +339,7 @@ The canvas cameras keep the engine's own tweens (ADR-5), with these curves and t
 - The summary is a calm last look and not a ticket, so that the ticket is new on the confirmation. The perforated paper, the large seat numbers and the sticky total of a phone are gone. On desktop a card with the night and the price is beside the view; below 1,024 px everything is one column. It fits the screen without scrolling, down to 375×600: the view takes what the words leave.
 - One column leaves out "Ekranlar net", because its view shows the screens. Every other word about the view stays, and a warning may take a second line.
 - In the seat panel "Karşılaştır" is an outlined button as high as "Devam et", and "Detaylar" stays a word. The rating has its bars, and the features look as on the summary. The layout and the lens of its view are as before.
+- On the flat map of a phone "Sahne" is in the middle of the stage. The cone of a seat beside the stage ends on a line across it; then the word is in the free back corner on the far side.
 
 **Consequences.** Back returns to the event page only from the overview. Forward and a reload open the suggestions and Compare again; the places in them are calculated, not kept. While "Kaç kişisiniz?" is unanswered no layer is opened from the history. The cross-fade compares paths, so it does not run between layers.
 
