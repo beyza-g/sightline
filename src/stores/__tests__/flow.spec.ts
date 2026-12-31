@@ -228,6 +228,22 @@ describe('useFlowStore', () => {
     expect(flow.selection).not.toBeNull()
   })
 
+  it('a block chosen by name closes the suggestions, a new size does not', () => {
+    const flow = useFlowStore()
+    flow.setSize(3)
+    flow.suggestions = true
+    flow.setSize(5)
+    expect(flow.suggestions).toBe(true)
+    flow.chooseSection('D')
+    expect(flow).toMatchObject({ suggestions: false, sectionId: 'D' })
+    // Also the block of the current place, and the standing area, where only a tap picks a place.
+    for (const id of ['D', 'P']) {
+      flow.suggestions = true
+      flow.chooseSection(id)
+      expect(flow).toMatchObject({ suggestions: false, sectionId: id })
+    }
+  })
+
   it('reset keeps only "lines"', () => {
     const flow = useFlowStore()
     flow.setSize(5)

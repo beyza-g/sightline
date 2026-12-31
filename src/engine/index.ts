@@ -25,10 +25,10 @@ export type {
   MapView,
 } from './MapView'
 export type { RowOption, SectionOption } from './options'
-export type { PlanPlace } from './render/plan'
+export { coneEnds, type PlanPlace } from './render/plan'
 export type { FlightStart } from './flight'
 export { priceDifference, RATING_LEVEL, ratingStep } from './compare'
-export { lineEnd, placeTags, TAG_HEIGHT, type Tag } from './tags'
+export { lineEnd, placeNearTags, placeTags, TAG_HEIGHT, type Tag } from './tags'
 export type { Covered, SeatView, SeatViewOptions, ViewPlace, ViewPoint } from './SeatView'
 export type * from './types'
 

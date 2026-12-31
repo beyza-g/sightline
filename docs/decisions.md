@@ -25,7 +25,7 @@ Short ADRs for the Sightline build. Status is "Accepted" unless noted. Reference
 ## ADR-4: Breakpoints follow container width
 
 **Context.** The spec defines its type and breakpoints in `cqw` and container widths (≤ 1180, ≤ 760), not window widths.
-**Decision.** CSS container queries on the app container. `useUiStore` mirrors them with a ResizeObserver for logic that needs them (e.g. "tıkla" vs "dokun", label sizes).
+**Decision.** CSS container queries on the app container. `useUiStore` mirrors them with a ResizeObserver for logic that needs them (e.g. "tıkla" vs "dokun", label sizes). Some screens have a limit of their own: the suggestions are beside the map from 880 px (ADR-19).
 **Consequences.** Layout works when embedded or resized. Tests set the container size, not only the viewport.
 
 ## ADR-5: GSAP animates the DOM only
@@ -324,6 +324,14 @@ The canvas cameras keep the engine's own tweens (ADR-5), with these curves and t
 - A restricted view says on the picture what it hides, with the words of its chip.
 - "Bununla kal" is white with a dark border: faded, it looked switched off. The buttons in Compare name their block, with endings written out by block ("C Blok'a geç").
 - The end of the flow is the view from the seat with a ticket in front of it, 196 px high for any group. Its barcode means nothing and is hidden from screen readers.
+
+**Decision: the desktop screens.** (v1.5: the design of the phone screens on desktop)
+
+- The suggestions are a panel in the place of the seat panel, instead of a sheet at the bottom: three cards, 520 px wide, and down to 400 px in a narrow window. Below 880 px the map beside it would be under 480 px, so the screen of a phone shows there.
+- The map is the drawn venue with its stage, so it does not need the word "Sahne". Only the three suggested blocks have a colour, and as on a phone there are no names and prices on it: each card has its price, and the overview is not in use. The labels are beside their places (`placeNearTags`), off the suggested blocks, the sight cones and the stage.
+- The pointer or the focus on a card or a label makes that place active. The current place is active first if it is a suggestion. It keeps its amber frame when another card is active. Only the button of a card selects.
+- The panel is not modal: the selectors and the group size stay in use. A new size gives new suggestions; a block, row or seat closes the panel. The seat panel, the zoom buttons, the legend and the actions are hidden.
+- On close the map returns to the camera it had, also after a zoom by hand. A phone returns to the usual camera of the section.
 
 **Consequences.** Back returns to the event page only from the overview. Forward and a reload open the suggestions and Compare again; the places in them are calculated, not kept. While "Kaç kişisiniz?" is unanswered no layer is opened from the history. The cross-fade compares paths, so it does not run between layers.
 

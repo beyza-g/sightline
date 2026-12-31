@@ -23,6 +23,8 @@
   --mute: #535b72;
   --line: #dee3ee;
   --line-button: #c5cddd;
+  /* The edge of a button on a pale page: 3:1. */
+  --line-control: #7d87a3;
   --night: rgb(var(--night-rgb));
   --white: #ffffff;
   --white-hover: #e6eeff;

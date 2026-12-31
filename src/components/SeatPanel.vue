@@ -44,7 +44,11 @@ let observer: ResizeObserver | null = null
 onMounted(() => {
   const element = root.value!
   // offsetWidth and not the bounding box: the panel is still sliding in.
-  const measure = () => emit('box', { width: element.offsetWidth, height: element.offsetHeight })
+  // Hidden behind the suggestions it has no size, and the map must not move for that.
+  const measure = () => {
+    const { offsetWidth: width, offsetHeight: height } = element
+    if (width) emit('box', { width, height })
+  }
   observer = new ResizeObserver(measure)
   observer.observe(element)
   measure()

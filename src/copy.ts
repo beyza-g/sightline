@@ -256,10 +256,8 @@ export const step: Record<'seats' | 'standing', Record<Direction, [string, strin
 }
 
 export const suggestions = {
-  title: (size: number) => (size > 1 ? `${size} kişi, yan yana` : 'Tek kişilik öneriler'),
   sheet: 'Öneriler',
   close: 'Önerileri kapat',
-  /** The title on a phone (docs/v1.2-design.md). */
   count: (n: number) => `Sana ${n} öneri`,
   choose: 'Bu yeri seç',
   /** new, a numbered label on the map for screen readers */

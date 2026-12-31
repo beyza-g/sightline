@@ -70,6 +70,8 @@ export interface SuggestedPlaces {
   groups: readonly Group[]
   /** The opacity of the sight cone of each, 0 to 1. */
   cones: readonly number[]
+  /** On the drawn venue, as on desktop. Default: on a flat one, with the word "Sahne". */
+  drawn?: boolean
 }
 
 /** Where things ended up on the canvas, for hit testing. */
@@ -198,7 +200,8 @@ export function createMapRenderer({ geometry, scene, art: stageArt }: MapDeps) {
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
     drawGround()
     if (frame.suggested) {
-      drawSuggested(frame.suggested)
+      if (frame.suggested.drawn) drawSuggestedVenue(frame.suggested)
+      else drawSuggested(frame.suggested)
       return hits
     }
     drawPit()
@@ -242,17 +245,7 @@ export function createMapRenderer({ geometry, scene, art: stageArt }: MapDeps) {
 
     function drawSuggested({ groups, cones }: SuggestedPlaces) {
       fillPoly([...arcPoints(14, -78, 78, 0, 40), [2, 0, 0], [-2, 0, 0]], MAP.suggestPit)
-      const chosen = new Set(groups.map((group) => group.section.id))
-      ctx.lineWidth = Math.max(0.6, scale * 0.08)
-      for (const section of geometry.sections) {
-        const { rows, edges } = terraces.get(section.id)!
-        const color = chosen.has(section.id) ? CATEGORY_COLORS[section.category]! : MAP.suggestDim
-        for (const row of rows) fillPoly(row, color)
-        ctx.beginPath()
-        edges.slice(1).forEach(traceLine)
-        ctx.strokeStyle = MAP.suggestRow
-        ctx.stroke()
-      }
+      for (const section of geometry.sections) drawSuggestedRows(section, groups)
 
       const corners: Vec3[] = [
         [-STAGE_X, -10, 1.5],
@@ -264,7 +257,45 @@ export function createMapRenderer({ geometry, scene, art: stageArt }: MapDeps) {
       const light = ctx.createRadialGradient(x, y, 0, x, y, k * 12)
       MAP.suggestStage.forEach((color, i) => light.addColorStop(i, color))
       fillPoly(corners, light)
+      drawCones(groups, cones)
 
+      // Over the cone.
+      ctx.fillStyle = MAP.suggestStageText
+      ctx.font = `700 ${clamp(k * 3.6, 12, 16)}px Archivo, sans-serif`
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillText('Sahne', x, y)
+    }
+
+    /** The venue as always, but only the suggested blocks have a colour, and no block has seats. */
+    function drawSuggestedVenue({ groups, cones }: SuggestedPlaces) {
+      drawPit()
+      drawStage()
+      drawPitCrowd()
+      drawDesk()
+      geometry.sections.forEach((section, i) => {
+        if (section.tier !== geometry.sections[i - 1]?.tier) drawStairs(section.tier)
+        drawSuggestedRows(section, groups)
+        drawWalls(section, outlines.get(section.id)!.wall)
+      })
+      drawLamps()
+      finish(ctx, Math.round(width * ratio), Math.round(height * ratio))
+      drawCones(groups, cones)
+    }
+
+    function drawSuggestedRows(section: Section, groups: readonly Group[]) {
+      const { rows, edges } = terraces.get(section.id)!
+      const isChosen = groups.some((group) => group.section.id === section.id)
+      const color = isChosen ? CATEGORY_COLORS[section.category]! : MAP.suggestDim
+      for (const row of rows) fillPoly(row, color)
+      ctx.beginPath()
+      edges.slice(1).forEach(traceLine)
+      ctx.lineWidth = Math.max(0.6, scale * 0.08)
+      ctx.strokeStyle = MAP.suggestRow
+      ctx.stroke()
+    }
+
+    function drawCones(groups: readonly Group[], cones: readonly number[]) {
       groups.forEach((group, i) => {
         if (!cones[i]) return
         const [a, b] = coneEnds(group)
@@ -282,13 +313,6 @@ export function createMapRenderer({ geometry, scene, art: stageArt }: MapDeps) {
         ctx.stroke()
       })
       ctx.globalAlpha = 1
-
-      // Over the cone.
-      ctx.fillStyle = MAP.suggestStageText
-      ctx.font = `700 ${clamp(k * 3.6, 12, 16)}px Archivo, sans-serif`
-      ctx.textAlign = 'center'
-      ctx.textBaseline = 'middle'
-      ctx.fillText('Sahne', x, y)
     }
 
     function drawPit() {
@@ -510,7 +534,7 @@ export function createMapRenderer({ geometry, scene, art: stageArt }: MapDeps) {
       ctx.strokeStyle = MAP.deskEdge
       ctx.lineWidth = Math.max(1, scale * 0.06)
       ctx.strokeRect(a[0], a[1], b[0] - a[0], b[1] - a[1])
-      if (scale > 7.5 && b[0] - a[0] > 58) {
+      if (scale > 7.5 && b[0] - a[0] > 58 && !frame.suggested) {
         ctx.fillStyle = MAP.deskText
         ctx.font = `600 ${clamp(scale * 0.62, 10, 15)}px Archivo, sans-serif`
         ctx.textAlign = 'center'
@@ -562,8 +586,17 @@ export function createMapRenderer({ geometry, scene, art: stageArt }: MapDeps) {
       ctx.strokeStyle = MAP.stepEdge
       ctx.lineWidth = Math.max(0.6, scale * 0.04)
       ctx.stroke()
-      if (!shape.back.length) return
+      if (shape.back.length) drawBackWall(section, wall)
+    }
 
+    /** The walls without the rows: the ends of a side section, or the wall behind a curved one. */
+    function drawWalls(section: Section, wall: Vec3[]) {
+      const { ends, back } = terraces.get(section.id)!
+      for (const end of ends) fillPoly(end, MAP.wall[1])
+      if (back.length) drawBackWall(section, wall)
+    }
+
+    function drawBackWall(section: Section, wall: Vec3[]) {
       const { x0, x1, y1 } = section.bounds
       const high = project((x0 + x1) / 2, y1, section.rows[section.rows.length - 1]!.z)[1]
       const low = project((x0 + x1) / 2, y1, 0)[1]
@@ -572,7 +605,7 @@ export function createMapRenderer({ geometry, scene, art: stageArt }: MapDeps) {
       face.addColorStop(1, MAP.wall[1])
       fillPoly(wall, face)
       ctx.beginPath()
-      traceLine(shape.back)
+      traceLine(terraces.get(section.id)!.back)
       ctx.strokeStyle = MAP.wallEdge
       ctx.lineWidth = Math.max(0.8, scale * 0.06)
       ctx.stroke()

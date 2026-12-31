@@ -186,11 +186,12 @@ export const useFlowStore = defineStore('flow', () => {
 
   /**
    * A section chosen by name: the group goes to its middle, where Sıra and Koltuk can move it on. A
-   * seat that is already in the section stays. In the standing area only a tap can say where.
+   * seat that is already in the section stays. The suggestions close, if they are open. In the standing area only a tap can say where.
    */
   function chooseSection(id: string) {
     const engine = useEngine()
     const section = engine.sectionsById[id]
+    suggestions.value = false
     if (!section || section.soldOut || selection.value?.section.id === id) {
       if (id !== sectionId.value) openSection(id)
       return

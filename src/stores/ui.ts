@@ -4,6 +4,8 @@ import { defineStore } from 'pinia'
 
 export const MOBILE_WIDTH = 760
 export const NARROW_WIDTH = 1180
+/** From here the suggestions fit beside a map of at least 480 px (ADR-19). */
+export const SUGGEST_BESIDE_WIDTH = 880
 
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)'
 
@@ -12,6 +14,8 @@ export const useUiStore = defineStore('ui', () => {
   const reducedMotion = ref(false)
   const isMobile = computed(() => width.value <= MOBILE_WIDTH)
   const isNarrow = computed(() => width.value <= NARROW_WIDTH)
+  /** The suggestions are a panel beside the map, and not the screen of a phone. */
+  const suggestsBeside = computed(() => width.value >= SUGGEST_BESIDE_WIDTH)
 
   /** Follows the width of the app container and the motion setting. Returns the function that stops. */
   function observe(container: HTMLElement) {
@@ -34,5 +38,5 @@ export const useUiStore = defineStore('ui', () => {
     }
   }
 
-  return { width, isMobile, isNarrow, reducedMotion, observe }
+  return { width, isMobile, isNarrow, suggestsBeside, reducedMotion, observe }
 })

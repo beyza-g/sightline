@@ -949,6 +949,73 @@ describe('MapView frames', () => {
   })
 })
 
+describe('the suggestions', () => {
+  /** An open section, zoomed by hand. */
+  function zoomed() {
+    const { port } = createPair()
+    const made = createMap(port)
+    const insets = { left: 0, right: 0, top: 64, bottom: 130 }
+    made.map.set({ sectionId: 'D', insets, duration: 0 })
+    finishGlide()
+    made.canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: -200, cancelable: true }))
+    finishGlide()
+    const groups = port.recommend(2).map(({ group }) => group)
+    const cam = { ...made.map.camera! }
+    const usual = made.map.target()
+    expect(cam.scale).toBeGreaterThan(usual.scale * 1.1)
+    return { ...made, insets, groups, cam, usual }
+  }
+  const SUGGESTING = { left: 0, right: 520, top: 76, bottom: 20 }
+  /** The end of a glide may be off by a rounding. */
+  const rounded = (cam: Readonly<MapCamera> | null) =>
+    Object.entries(cam!)
+      .map(([key, value]: [string, number]) => `${key} ${value.toFixed(6)}`)
+      .toSorted()
+
+  it('on the drawn map give back the camera that was there', () => {
+    const { map, insets, groups, cam } = zoomed()
+    const suggested = { groups, active: 0, drawn: true }
+    map.set({ sectionId: null, insets: SUGGESTING, suggested })
+    finishGlide()
+    expect(rounded(map.camera)).toEqual(rounded(map.overview()))
+    // Another active place moves nothing.
+    map.set({ sectionId: null, insets: SUGGESTING, suggested: { ...suggested, active: 2 } })
+    finishGlide()
+    expect(rounded(map.camera)).toEqual(rounded(map.overview()))
+
+    map.set({ sectionId: 'D', insets, suggested: null })
+    finishGlide()
+    expect(rounded(map.camera)).toEqual(rounded(cam))
+  })
+
+  it('do not, for another place or on the flat map of a phone', () => {
+    const one = zoomed()
+    one.map.set({
+      sectionId: null,
+      insets: SUGGESTING,
+      suggested: { groups: one.groups, active: 0, drawn: true },
+    })
+    one.map.set({
+      sectionId: one.groups[0]!.section.id,
+      selection: one.groups[0],
+      insets: one.insets,
+      suggested: null,
+    })
+    finishGlide()
+    expect(rounded(one.map.camera)).toEqual(rounded(one.map.target()))
+
+    const phone = zoomed()
+    phone.map.set({
+      sectionId: null,
+      insets: SUGGESTING,
+      suggested: { groups: phone.groups, active: 0 },
+    })
+    phone.map.set({ sectionId: 'D', insets: phone.insets, suggested: null })
+    finishGlide()
+    expect(rounded(phone.map.camera)).toEqual(rounded(phone.usual))
+  })
+})
+
 describe('motion (ADR-17)', () => {
   const PANEL = { left: 0, right: 420, top: 0, bottom: 0 }
 

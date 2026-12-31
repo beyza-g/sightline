@@ -27,15 +27,17 @@ afterEach(() => vi.unstubAllGlobals())
 
 describe('useUiStore', () => {
   it.each([
-    [1181, false, false],
-    [1180, false, true],
-    [761, false, true],
-    [760, true, true],
-  ])('at %i px: mobile %s, narrow %s', (width, isMobile, isNarrow) => {
+    [1181, false, false, true],
+    [1180, false, true, true],
+    [880, false, true, true],
+    [879, false, true, false],
+    [761, false, true, false],
+    [760, true, true, false],
+  ])('at %i px: mobile %s, narrow %s, beside %s', (width, isMobile, isNarrow, suggestsBeside) => {
     const ui = useUiStore()
     ui.observe(document.createElement('div'))
     resize(width)
-    expect(ui).toMatchObject({ isMobile, isNarrow })
+    expect(ui).toMatchObject({ isMobile, isNarrow, suggestsBeside })
   })
 
   it('follows the motion setting and lets go of its listeners', () => {

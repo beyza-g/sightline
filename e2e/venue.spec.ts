@@ -338,7 +338,7 @@ test.describe('panel, suggestions, compare', () => {
   test('a suggestion flies there and is selected', async ({ page }) => {
     await openVenue(page)
     await page.getByRole('button', { name: 'Bana öner' }).click()
-    await expect(sheet(page).getByRole('heading')).toHaveText('3 kişi, yan yana')
+    await expect(sheet(page).getByRole('heading', { level: 2 })).toHaveText('Sana 3 öneri')
     await expect(sheet(page).getByRole('listitem')).toHaveCount(3)
     await expect(sheet(page).getByRole('img').first()).toHaveAccessibleName(
       /^C Blok, sıra 8, koltuk 5–7 konumundan sahne görünümü: Mükemmel görüş, /,
@@ -562,15 +562,11 @@ test.describe('panel, suggestions, compare', () => {
   test('a changed chip flashes and is announced; ✕ clears the selection', async ({ page }) => {
     await openVenue(page)
     await page.getByRole('button', { name: 'Bana öner' }).click()
-    await sheet(page)
-      .getByRole('button', { name: /^En iyi görüş/ })
-      .click()
+    await suggestion(page, 'En iyi görüş').click()
     await panel(page).getByRole('button', { name: 'Detaylar' }).click()
     await expect(panel(page)).toContainText(/Sahneye \d+ m, sahneden .+ açı \d+°/)
     await page.getByRole('button', { name: 'Bana öner' }).click()
-    await sheet(page)
-      .getByRole('button', { name: /^En uygun fiyat/ })
-      .click()
+    await suggestion(page, 'En uygun fiyat').click()
     await expect(panel(page).locator('.chips li.changed').first()).toBeVisible()
     await expect(place(page)).toContainText('Değişen: ')
     await panel(page).getByRole('button', { name: 'Seçimi kapat' }).click()
@@ -708,6 +704,172 @@ for (const width of [390, 320]) {
     })
   })
 }
+
+// v1.5: the suggestions beside the map on desktop (ADR-19).
+test.describe('suggestions on desktop', () => {
+  const marker = (page: Page, n: number) =>
+    sheet(page).getByRole('button', { name: new RegExp(`^Öneri ${n}: `) })
+  const card = (page: Page, n: number) =>
+    sheet(page)
+      .getByRole('listitem')
+      .nth(n - 1)
+  const suggest = (page: Page) => page.getByRole('button', { name: 'Bana öner' })
+
+  for (const [width, height, cardHeight] of [
+    [1440, 800, 204],
+    [1280, 720, 177],
+  ] as const) {
+    for (const size of [1, 2, 5, 8]) {
+      test(`${width}×${height}, for ${size}: all three fit, and nothing covers a place`, async ({
+        page,
+      }) => {
+        await page.emulateMedia({ reducedMotion: 'reduce' })
+        await page.setViewportSize({ width, height })
+        await openVenue(page, size)
+        await suggest(page).click()
+        await expect(marker(page, 3)).toBeVisible()
+        const panelBox = (await page.locator('.sheet').boundingBox())!
+        expect(panelBox).toMatchObject({ x: width - 520, width: 520 })
+        for (const n of [1, 2, 3]) {
+          const box = (await card(page, n).boundingBox())!
+          expect(box.width).toBe(488)
+          expect(Math.abs(box.height - cardHeight)).toBeLessThan(1)
+          await expect(card(page, n)).toBeInViewport({ ratio: 1 })
+          const button = (await card(page, n).getByRole('button').boundingBox())!
+          expect(button).toMatchObject({ width: 200, height: 44 })
+        }
+        const free = await page.evaluate(() => {
+          const boxes = (selector: string) =>
+            [...document.querySelectorAll(selector)].map((e) => e.getBoundingClientRect())
+          const covers = [...boxes('.pill'), ...boxes('.header > *'), ...boxes('.sheet')]
+          return boxes('.marks circle.amber').map(
+            ({ x, y, width, height }) =>
+              !covers.some(
+                (box) =>
+                  x < box.right && x + width > box.left && y < box.bottom && y + height > box.top,
+              ),
+          )
+        })
+        expect(free).toEqual([true, true, true])
+        for (const title of await card(page, 2).locator('xpath=..').locator('h3').all()) {
+          expect(await title.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0)
+        }
+        for (const selector of ['.zoom', '.legend', '.key', '.venue .layer > .card', '.actions']) {
+          await expect(page.locator(selector).filter({ visible: true })).toHaveCount(0)
+        }
+      })
+    }
+  }
+
+  test('pointer and focus light the same place, and only the button selects', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 800 })
+    await openVenue(page, 2)
+    await suggest(page).focus()
+    await page.keyboard.press('Enter')
+    await expect(marker(page, 1)).toHaveAttribute('aria-current', 'true')
+    await expect(card(page, 1)).toHaveClass(/active/)
+    await glide(page)
+
+    await card(page, 3).locator('h3').hover()
+    await expect(marker(page, 3)).toHaveAttribute('aria-current', 'true')
+    await marker(page, 2).hover()
+    await expect(card(page, 2)).toHaveClass(/active/)
+    await card(page, 1).getByRole('button').focus()
+    await expect(marker(page, 1)).toHaveAttribute('aria-current', 'true')
+    await marker(page, 3).focus()
+    await expect(card(page, 3)).toHaveClass(/active/)
+
+    await card(page, 3).locator('h3').click()
+    await marker(page, 3).click()
+    await expect(sheet(page)).toBeVisible()
+    await card(page, 3)
+      .getByRole('button', { name: /^Sol Yan'ı seç/ })
+      .click()
+    await expect(title(page)).toHaveText('Sol Yan, sıra 1, koltuk 10–11')
+
+    // The current place is one of the three: active first, with its frame and its own button.
+    await suggest(page).click()
+    await expect(marker(page, 3)).toHaveAttribute('aria-current', 'true')
+    await expect(card(page, 3)).toContainText('Şu anki seçimin')
+    await expect(card(page, 3).getByRole('button')).toHaveText(/^Bununla kal/)
+    await expect(card(page, 1).getByRole('button')).toHaveText(/^C Blok'a geç/)
+    await card(page, 1).locator('h3').hover()
+    await expect(card(page, 1)).toHaveClass(/active/)
+    await expect(card(page, 3)).toHaveClass(/chosen/)
+  })
+
+  test('the selectors and the group size stay in use', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await openVenue(page, 2)
+    await suggest(page).click()
+    await expect(sheet(page)).toHaveAttribute('aria-modal', 'false')
+    await expect(card(page, 1)).toContainText('C Blok, sıra 8, koltuk 11–12')
+
+    // By keyboard: the panel stays, with the places for the new size.
+    const more = page.getByRole('button', { name: 'Bir kişi artır' })
+    await more.focus()
+    for (let i = 0; i < 3; i++) await page.keyboard.press('Enter')
+    await expect(card(page, 1)).toContainText('D Blok, sıra 7, koltuk 2–6')
+    await expect(sheet(page)).toBeVisible()
+    await expect(more).toBeFocused()
+    await tab(page)
+    await expect(sheet(page).locator(':focus')).toHaveCount(1)
+    // Tab leaves the panel again.
+    await page.keyboard.press(
+      page.context().browser()!.browserType().name() === 'webkit' ? 'Alt+Shift+Tab' : 'Shift+Tab',
+    )
+    await expect(more).toBeFocused()
+
+    await chooseByKeyboard(page, 'D Blok')
+    await expect(sheet(page)).toHaveCount(0)
+    await expect(panel(page)).toBeVisible()
+    await expectSection(page, 'D Blok')
+    await expect(menu(page, 'Blok')).toBeFocused()
+
+    // The current row again also closes it.
+    await suggest(page).click()
+    const row = (await menu(page, 'Sıra').innerText()).trim()
+    await choose(page, 'Sıra', row)
+    await expect(sheet(page)).toHaveCount(0)
+  })
+
+  test('closing gives back the panel, the camera and the focus', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.setViewportSize({ width: 1440, height: 800 })
+    await openVenue(page)
+    await choose(page, 'Blok', 'D Blok')
+    await choose(page, 'Sıra', 'Sıra 7')
+    // Closer by hand than the steps of the buttons.
+    await page.mouse.move(300, 450)
+    await page.mouse.wheel(0, -120)
+    await glide(page)
+    await suggest(page).focus()
+    await page.mouse.move(5, 5)
+    const mapOnly = { clip: { x: 0, y: 200, width: 560, height: 420 } }
+    const before = await page.screenshot(mapOnly)
+    const box = await panel(page).boundingBox()
+    await page.keyboard.press('Enter')
+    await expect(panel(page)).toBeHidden()
+    await page.keyboard.press('Escape')
+    await expect(suggest(page)).toBeFocused()
+    expect(await panel(page).boundingBox()).toEqual(box)
+    await expect.poll(async () => before.equals(await page.screenshot(mapOnly))).toBe(true)
+  })
+
+  test('the phone layout below 880 px', async ({ page }) => {
+    await page.setViewportSize({ width: 880, height: 720 })
+    await openVenue(page, 2)
+    await suggest(page).click()
+    await expect(marker(page, 3)).toBeVisible()
+    expect((await page.locator('.sheet').boundingBox())!).toMatchObject({ x: 480, width: 400 })
+    await page.setViewportSize({ width: 879, height: 720 })
+    await expect(page.locator('.header')).toBeHidden()
+    expect((await page.locator('.sheet').boundingBox())!).toMatchObject({ x: 0, width: 879 })
+    await expect(marker(page, 3)).toBeVisible()
+    await suggestion(page, 'En iyi görüş').click()
+    await expect(title(page)).toHaveText('C Blok, sıra 8, koltuk 11–12')
+  })
+})
 
 // v1.2, session 4 (ADR-19).
 for (const viewport of [

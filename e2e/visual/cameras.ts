@@ -27,8 +27,16 @@ export interface MapCamera {
   insetRight?: number
   /** Hover this seat, with a group of this size. */
   hover?: { seat: string; size: number }
-  /** The suggestions of a group of this size, above their sheet. */
-  suggestions?: { size: number; insetTop: number; insetBottom: number }
+  /** The suggestions of a group of this size, above their sheet or beside their panel. */
+  suggestions?: {
+    size: number
+    insetTop: number
+    insetBottom: number
+    /** The place with the sight cone. Default: the first. */
+    active?: number
+    /** On the drawn venue, as on desktop. */
+    drawn?: boolean
+  }
 }
 
 export type Camera = PlaceCamera | MapCamera
@@ -83,4 +91,18 @@ export const CAMERAS: Camera[] = [
     size: [390, 643],
     suggestions: { size: 2, insetTop: 56, insetBottom: 389 },
   },
+  // The desktop screens of ADR-19. The map without what the panel covers.
+  {
+    name: 'map-suggestions-desktop',
+    kind: 'map',
+    size: [920, 703],
+    suggestions: { size: 2, insetTop: 76, insetBottom: 20, drawn: true },
+  },
+  {
+    name: 'map-suggestions-desktop-side',
+    kind: 'map',
+    size: [760, 623],
+    suggestions: { size: 2, insetTop: 76, insetBottom: 20, active: 2, drawn: true },
+  },
+  { name: 'view-whole-L1-card', kind: 'view', place: L1, whole: [262, 204] },
 ]

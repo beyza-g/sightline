@@ -54,7 +54,8 @@ async function renderMap(engine: Engine, camera: MapCamera, canvas: HTMLCanvasEl
     },
     suggested: camera.suggestions && {
       groups: engine.recommend(camera.suggestions.size).map(({ group }) => group),
-      active: 0,
+      active: camera.suggestions.active ?? 0,
+      drawn: camera.suggestions.drawn,
     },
     duration: 0,
   })

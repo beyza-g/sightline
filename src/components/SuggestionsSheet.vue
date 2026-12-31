@@ -1,6 +1,7 @@
 <script setup lang="ts">
-// "Bana öner": best view, balanced, best price (spec §5).
-import { computed, onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
+// "Bana öner": best view, balanced, best price (spec §5). A panel beside the map, or on a phone and
+// in a window without room for both, a sheet under it.
+import { computed, onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue'
 
 import { useEngine } from '@/composables/useEngine'
 import { useFocusTrap } from '@/composables/useFocusTrap'
@@ -15,13 +16,13 @@ import SuggestionMarkers, { type Mark } from './SuggestionMarkers.vue'
 
 const props = defineProps<{
   returnFocus: () => HTMLElement | null | undefined
-  /** The places and their labels on the map of a phone, in the order of the cards. */
+  /** The places and their labels on the map, in the order of the cards. */
   marks?: Mark[]
 }>()
 const emit = defineEmits<{
   choose: [group: Group]
-  /** The height that the sheet covers, for the map camera; null when it closes. */
-  box: [height: number | null]
+  /** What the sheet covers, for the map camera; null when it closes. */
+  box: [box: { width: number; height: number } | null]
 }>()
 
 const flow = useFlowStore()
@@ -32,13 +33,20 @@ const sheet = useTemplateRef('sheet')
 const list = useTemplateRef('list')
 const cards = computed(() => recommend(flow.size))
 
-/** The card in view in the carousel of a phone. */
+/** The place that is amber on the map: on a phone the card in view, else the last one reached. */
 const active = defineModel<number>('active', { default: 0 })
-active.value = 0
+/** Beside the map the current place comes first, if it is a suggestion. */
+function start() {
+  const current = cards.value.findIndex(({ group }) => group.key === flow.selection?.key)
+  active.value = ui.suggestsBeside ? Math.max(0, current) : 0
+}
+start()
+watch(() => flow.size, start)
 const items = () => [...list.value!.children] as HTMLElement[]
 /** From the start of the list to the start of a card. */
 const offset = (card: HTMLElement) => card.offsetLeft - items()[0]!.offsetLeft
 function onScroll() {
+  if (ui.suggestsBeside) return
   const { scrollLeft, scrollWidth, clientWidth } = list.value!
   // The last card cannot reach the start of the list.
   if (scrollLeft >= scrollWidth - clientWidth - 2) return void (active.value = items().length - 1)
@@ -47,6 +55,7 @@ function onScroll() {
 }
 function show(index: number) {
   active.value = index
+  if (ui.suggestsBeside) return
   list.value!.scrollTo({
     left: offset(items()[index]!),
     behavior: ui.reducedMotion ? 'auto' : 'smooth',
@@ -55,7 +64,10 @@ function show(index: number) {
 
 let observer: ResizeObserver | null = null
 onMounted(() => {
-  observer = new ResizeObserver(() => emit('box', sheet.value!.offsetHeight))
+  observer = new ResizeObserver(() => {
+    const { offsetWidth: width, offsetHeight: height } = sheet.value!
+    emit('box', { width, height })
+  })
   observer.observe(sheet.value!)
 })
 onBeforeUnmount(() => {
@@ -63,8 +75,13 @@ onBeforeUnmount(() => {
   emit('box', null)
 })
 
-useFocusTrap(root, () => props.returnFocus())
-useSlideIn(sheet, () => ({ yPercent: 24 }), 0.34)
+// Beside the map the selectors and the group size stay in use, so the panel is not modal.
+useFocusTrap(
+  root,
+  () => props.returnFocus(),
+  () => !ui.suggestsBeside,
+)
+useSlideIn(sheet, () => (ui.suggestsBeside ? { xPercent: 12 } : { yPercent: 24 }), 0.34)
 </script>
 
 <template>
@@ -73,12 +90,12 @@ useSlideIn(sheet, () => ({ yPercent: 24 }), 0.34)
     ref="root"
     class="suggestions"
     role="dialog"
-    aria-modal="true"
+    :aria-modal="!ui.suggestsBeside"
     :aria-label="copy.sheet"
     tabindex="-1"
   >
-    <!-- A phone: over the map, in the place of the selectors. -->
-    <template v-if="ui.isMobile">
+    <!-- A phone: over the map, in the place of the selectors. Desktop: the head of the panel. -->
+    <template v-if="!ui.suggestsBeside">
       <header class="top">
         <h2>{{ copy.count(cards.length) }}</h2>
         <AppButton variant="glass" @click="flow.openCompare()">{{ panel.compare }}</AppButton>
@@ -94,10 +111,15 @@ useSlideIn(sheet, () => ({ yPercent: 24 }), 0.34)
       <SuggestionMarkers v-if="marks" :marks="marks" :active="active" @show="show" />
     </template>
     <div ref="sheet" class="sheet">
-      <header v-if="!ui.isMobile">
-        <h2>{{ copy.title(flow.size) }}</h2>
+      <header v-if="ui.suggestsBeside">
+        <h2>{{ copy.count(cards.length) }}</h2>
         <AppButton variant="outline" @click="flow.openCompare()">{{ panel.compare }}</AppButton>
-        <AppButton variant="outline" :aria-label="copy.close" @click="flow.suggestions = false">
+        <AppButton
+          variant="outline"
+          class="close"
+          :aria-label="copy.close"
+          @click="flow.suggestions = false"
+        >
           <span aria-hidden="true">✕</span>
         </AppButton>
       </header>
@@ -107,10 +129,20 @@ useSlideIn(sheet, () => ({ yPercent: 24 }), 0.34)
           :key="card.title + card.group.key"
           :suggestion="card"
           :number="i + 1"
+          :active="ui.suggestsBeside && i === active"
+          @reach="ui.suggestsBeside && (active = i)"
           @choose="$emit('choose', card.group)"
         />
       </ul>
     </div>
+    <!-- After the cards, so that Tab goes through the panel first. -->
+    <SuggestionMarkers
+      v-if="ui.suggestsBeside && marks"
+      :marks="marks"
+      :active="active"
+      @show="show"
+      @reach="active = $event"
+    />
   </div>
 </template>
 
@@ -125,45 +157,63 @@ useSlideIn(sheet, () => ({ yPercent: 24 }), 0.34)
 .sheet {
   pointer-events: auto;
   position: absolute;
+  top: 0;
   right: 0;
   bottom: 0;
-  left: 0;
-  max-height: 100%;
-  padding: var(--space-24) var(--space-28) var(--space-28);
-  overflow: auto;
-  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
-  background: var(--white);
-  color: var(--ink);
-  box-shadow: var(--shadow-toast);
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  /* 520 px, and 400 px beside a map of 480 px. */
+  width: clamp(400px, 40cqw + 48px, 520px);
+  padding: var(--space-8) var(--space-16) 13px;
+  overflow: hidden auto;
+  background: var(--summary-bg);
+  color: var(--card-ink);
 }
 header {
   display: flex;
+  flex: none;
   align-items: center;
-  gap: var(--space-10);
+  gap: var(--space-8);
+  padding-left: var(--space-4);
 }
-header .button {
-  font-weight: 400;
+.sheet .button {
+  min-height: var(--chip-height);
+  padding: 0 var(--space-16);
+  border-color: var(--line-control);
+  border-radius: var(--radius-chip);
+  background: var(--white);
+  font-size: 15px;
+  font-weight: 600;
+}
+.sheet .close {
+  width: var(--chip-height);
+  padding: 0;
+  font-size: 18px;
 }
 h2 {
   flex: 1;
   margin: 0;
-  font-size: var(--size-panel-title);
+  font-size: 22px;
   font-weight: 750;
   line-height: 1.12;
-  letter-spacing: -0.028em;
+  letter-spacing: -0.02em;
 }
+/* The three cards share the height; only their views grow. */
 ul {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-18);
-  margin: var(--space-18) 0 0;
+  flex: 1;
+  grid-template-rows: repeat(3, minmax(160px, 1fr));
+  gap: var(--space-10);
+  margin: 6px 0 0;
   padding: 0;
   list-style: none;
 }
-@container app (max-width: 760px) {
+@container app (max-width: 879.98px) {
   .top {
     position: absolute;
     inset: 0 0 auto;
+    gap: var(--space-10);
     height: 56px;
     padding: 0 var(--space-4) 0 var(--space-16);
     color: var(--white);
@@ -171,6 +221,7 @@ ul {
   }
   .top h2 {
     font-size: 20px;
+    letter-spacing: -0.028em;
   }
   .top .button {
     padding: 0 var(--space-16);
@@ -189,9 +240,16 @@ ul {
   }
   /* The top row and the map keep their height, so only the seat views grow with the screen. */
   .sheet {
-    display: flex;
+    top: auto;
+    left: 0;
+    z-index: auto;
+    flex-direction: row;
+    width: auto;
     height: calc(100% - 254px);
-    max-height: none;
+    border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+    background: var(--white);
+    color: var(--ink);
+    box-shadow: var(--shadow-toast);
     padding: var(--space-14) 0 calc(var(--space-14) + env(safe-area-inset-bottom));
     overflow: clip;
   }
