@@ -2,6 +2,7 @@
 import { expect, test, type Page } from '@playwright/test'
 
 import {
+  answerSize,
   choose,
   DESKTOP,
   enterSection,
@@ -479,6 +480,28 @@ test.describe('panel, suggestions, compare', () => {
       await expect(button).toBeInViewport({ ratio: 1 })
     }
   })
+
+  for (const width of [1440, 1280, 1180, 1000, 761]) {
+    test(`"Karşılaştır" is a button beside "Detaylar", ${width} px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 720 })
+      await page.goto('/mekan')
+      await answerSize(page, 8)
+      await page.getByRole('button', { name: 'Bana öner' }).click()
+      await suggestion(page, 'En iyi görüş').click()
+      const box = async (name: string) =>
+        (await panel(page).getByRole('button', { name, exact: true }).boundingBox())!
+      const [details, compareBox] = [await box('Detaylar'), await box('Karşılaştır')]
+      expect(compareBox.height).toBe(52)
+      expect(details.height).toBeGreaterThanOrEqual(44)
+      expect(compareBox.x).toBeGreaterThan(details.x + details.width)
+      expect(compareBox.y + 26).toBeCloseTo(details.y + details.height / 2, 0)
+      expect((await proceedButton(page).boundingBox())!.height).toBe(52)
+      await expect(proceedButton(page)).toBeInViewport({ ratio: 1 })
+      // The rating has its bars before the words.
+      await expect(panel(page).locator('.name .rating')).toHaveText('Mükemmel görüş')
+      await expect(panel(page).locator('.name .rating .bars i.on')).toHaveCount(3)
+    })
+  }
 
   test('the view is large, and every button stays on screen', async ({ page }) => {
     await openVenue(page)

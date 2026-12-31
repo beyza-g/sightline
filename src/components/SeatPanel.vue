@@ -102,15 +102,15 @@ onBeforeUnmount(() => {
       <div class="buttons">
         <button
           type="button"
-          class="secondary"
+          class="details"
           :aria-expanded="flow.details"
           @click="flow.details = !flow.details"
         >
           {{ copy.details }}
         </button>
-        <button type="button" class="secondary" @click="flow.openCompare()">
+        <AppButton variant="outline" class="compare" @click="flow.openCompare()">
           {{ copy.compare }}
-        </button>
+        </AppButton>
         <AppButton class="proceed" @click="$emit('proceed')">{{ copy.proceed(place) }}</AppButton>
       </div>
     </div>
@@ -224,7 +224,7 @@ h2 {
   gap: var(--space-8) var(--space-24);
   margin-top: auto;
 }
-.secondary {
+.details {
   min-height: var(--chip-height);
   padding: 0;
   border: 0;
@@ -233,10 +233,13 @@ h2 {
   font: 650 15px / var(--leading) var(--font);
   cursor: pointer;
 }
-.secondary:hover,
-.secondary[aria-expanded='true'] {
+.details:hover,
+.details[aria-expanded='true'] {
   text-decoration: underline 2px;
   text-underline-offset: 6px;
+}
+.compare {
+  border-color: var(--line-control);
 }
 .proceed {
   margin-left: auto;
