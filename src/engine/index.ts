@@ -1,5 +1,6 @@
 import { createGroups, fitGroup, groupAt } from './groups'
 import { createImages } from './images'
+import { sharedReach, stageReach } from './lens'
 import { createMapView } from './MapView'
 import { formatPrice, prefersReducedMotion } from './math'
 import { createMoves, stepRow, stepSideways } from './moves'
@@ -11,7 +12,7 @@ import { createViewRenderer } from './render/view'
 import { createScene } from './scene'
 import { createSeatView } from './SeatView'
 import { createSight } from './sight'
-import type { VenueGeometry } from './types'
+import type { Place, VenueGeometry } from './types'
 import { createVenue, restrictedFrom } from './venue'
 
 export type { ImageUrls } from './images'
@@ -77,6 +78,11 @@ export function createVenueEngine(source: VenueGeometry) {
     SeatView: createSeatView(venue.geometry, images, describeView, renderView),
     MapView: createMapView(venue, groups, images, drawMap),
     drawPlan: createPlanRenderer(venue.geometry),
+    /** The lens for the views of these places beside each other (ADR-19). */
+    sharedReach: (places: readonly Place[]) =>
+      sharedReach(
+        places.map((place) => stageReach(venue.geometry, place, describeView(place).screens)),
+      ),
     formatPrice,
     prefersReducedMotion,
   }

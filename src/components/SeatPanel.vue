@@ -4,7 +4,7 @@
 import { computed, onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
 
 import { useEngine } from '@/composables/useEngine'
-import { useSeatPanel, type SeatPanelProps } from '@/composables/useSeatPanel'
+import { priceNoteOf, useSeatPanel, type SeatPanelProps } from '@/composables/useSeatPanel'
 import { useSlideIn } from '@/composables/useSlideIn'
 import { panel as copy, placeTitle } from '@/copy'
 import { useFlowStore } from '@/stores/flow'
@@ -30,13 +30,7 @@ const root = useTemplateRef('root')
 const { view, label, previewLabel, details, focus } = useSeatPanel(props, () => root.value)
 defineExpose({ focus })
 
-const priceNote = computed(() => {
-  const { pit, seats, size } = props.place
-  const onePrice = new Set(seats.map((seat) => seat.price)).size === 1
-  return !pit && size > 1 && onePrice
-    ? copy.perPerson(engine.formatPrice(seats[0]!.price))
-    : copy.feeIncluded
-})
+const priceNote = computed(() => priceNoteOf(props.place))
 
 useSlideIn(root, () => ({ xPercent: 12 }), 0.38)
 

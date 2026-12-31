@@ -302,7 +302,7 @@ The canvas cameras keep the engine's own tweens (ADR-5), with these curves and t
 - The view takes what the text under it leaves: 835×566 px at 1440×900.
 - The category and rating are under the title, and the chips no longer hold the rating. "Devam et" is the only filled button; "Detaylar" and "Karşılaştır" are words.
 - "Kısıtlı görüş" has the bars and colour of `RatingChip` in the panel, the suggestions and Compare.
-- In Compare the button of the current place is faded.
+- (Changed below, "the desktop screens".) In Compare the button of the current place is faded.
 
 **Decision: the event page.** (sessions 12 and 13, backlog 9)
 
@@ -318,7 +318,7 @@ The canvas cameras keep the engine's own tweens (ADR-5), with these curves and t
 - Each place has a numbered label at the side of the map (`tags.ts`). It takes the shortest lines for which two labels on one side are 44 px apart, and none covers a place or the stage.
 - Compare shows every place at once, without tabs: the reference on top, the two others under it. The current place is always the reference, with an amber frame and "Şu anki seçimin". Without a selection it is "En iyi görüş", and nothing is amber.
 - The others have exactly two difference lines, which never wrap: the bars of the place with "Daha iyi görüş", "Aynı görüş" or "Daha zayıf görüş", by the level of the rating, and the price difference or "Aynı fiyat". The words are in the ink of the card; only the bars have the colour of the rating. A screen reader also hears the place's own rating. The reference has its rating in full.
-- Which places Compare shows is unchanged (`compareList`, in parity with the prototype): the suggestion most like the current place is left out, so the cheapest one can still show. The words of `compareDifferences` stay in the engine for the parity test; a phone does not show them.
+- Which places Compare shows is unchanged (`compareList`, in parity with the prototype): the suggestion most like the current place is left out, so the cheapest one can still show. The words of `compareDifferences` stay in the engine for the parity test; no screen shows them.
 - A view is never closer than the seat is. In Compare, on the cards of the suggestions and behind the ticket, the lens gets wider until the whole stage is in the picture, with each side screen of which the seat sees 8% or more, the limit of the chips (`lens.ts`). A taller box shows more sky and crowd. In Compare the middle of the stage is halfway up the picture, so there is less dark ground below it; the lens is the same. The other views keep their lens.
 - That lens stops at 110°, because a flat picture stretches at its edges. Every seat has the whole stage. Of 2,012 seats, 124 in the front rows of A, D and E lose the outer part of a side screen, and close to the stage the standing area loses the ends of the stage.
 - A restricted view says on the picture what it hides, with the words of its chip.
@@ -332,6 +332,10 @@ The canvas cameras keep the engine's own tweens (ADR-5), with these curves and t
 - The pointer or the focus on a card or a label makes that place active. The current place is active first if it is a suggestion. It keeps its amber frame when another card is active. Only the button of a card selects.
 - The panel is not modal: the selectors and the group size stay in use. A new size gives new suggestions; a block, row or seat closes the panel. The seat panel, the zoom buttons, the legend and the actions are hidden.
 - On close the map returns to the camera it had, also after a zoom by hand. A phone returns to the usual camera of the section.
+
+- Compare has three equal cards with the parts of the phone: the current place first with an amber frame, or "En iyi görüş" without a selection, and two difference lines on the others. The category and the chips are gone, and the plan is beside the lines.
+- The three views share one lens, so a farther seat shows a smaller stage. It is the widest that one of them needs, at most 90° (`sharedReach`). Every numbered seat has the whole stage in it. Where it stops at 90°, a close seat can lose the outer part of a side screen; for one person that is so for 214 of 1,100 selections.
+- Below 1,280 px the price is under the name, and below 1,024 px Compare shows the cards of a phone.
 
 **Consequences.** Back returns to the event page only from the overview. Forward and a reload open the suggestions and Compare again; the places in them are calculated, not kept. While "Kaç kişisiniz?" is unanswered no layer is opened from the history. The cross-fade compares paths, so it does not run between layers.
 

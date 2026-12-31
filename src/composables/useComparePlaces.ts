@@ -5,6 +5,7 @@ import { compare as copy, panel, placeTitle, suggestions } from '@/copy'
 import { priceDifference, ratingStep, type Group } from '@/engine'
 import { useFlowStore } from '@/stores/flow'
 import { useEngine } from './useEngine'
+import { priceNoteOf } from './useSeatPanel'
 
 /** The first place is the one that the others are compared with. */
 export function useComparePlaces(groups: () => Group[]) {
@@ -33,6 +34,7 @@ export function useComparePlaces(groups: () => Group[]) {
         /** For screen readers, after the words of the button. */
         fullName: placeTitle(group, label),
         price: formatPrice(group.total),
+        priceNote: priceNoteOf(group),
         tag: isCurrent ? copy.current : titles.get(group.key),
         warning: warningOf(view),
         action: isCurrent

@@ -1,132 +1,171 @@
 <script setup lang="ts">
-import { computed, useTemplateRef } from 'vue'
+// One place of Compare on desktop. The first one is what the others are compared with.
+import { useTemplateRef } from 'vue'
 
-import { useEngine } from '@/composables/useEngine'
+import type { ComparePlace } from '@/composables/useComparePlaces'
 import { useSlideIn } from '@/composables/useSlideIn'
-import { compare, panel, placeTitle } from '@/copy'
-import type { Group } from '@/engine'
 import AppButton from './AppButton.vue'
-import PlaceFacts from './PlaceFacts.vue'
+import CompareDifference from './CompareDifference.vue'
+import PlaceTag from './PlaceTag.vue'
 import PlanInset from './PlanInset.vue'
+import RatingChip from './RatingChip.vue'
 import SeatViewCanvas from './SeatViewCanvas.vue'
-import ViewChips from './ViewChips.vue'
 
-const props = defineProps<{
-  group: Group
-  /** The first column, which the others are compared with; null in that column itself. */
-  base: Group | null
-  /** The place that is selected now. */
-  current: boolean
+defineProps<{
+  place: ComparePlace
+  /** The lens that the three views share. */
+  reach: number
 }>()
 defineEmits<{ choose: [] }>()
 
-const { describeView, placeLabel, formatPrice, compareDifferences } = useEngine()
 useSlideIn(useTemplateRef('column'), () => ({ x: 24, opacity: 0 }), 0.35, 'power2.out')
-
-const view = computed(() => describeView(props.group))
-const title = computed(() => placeTitle(props.group, placeLabel(props.group)))
-const alt = computed(() =>
-  panel.preview(placeLabel(props.group), [
-    `${view.value.rating} görüş`,
-    ...view.value.chips.map((chip) => chip.text),
-  ]),
-)
-const words = computed(() => {
-  if (props.base) return compareDifferences(props.base, props.group)
-  return [props.current ? compare.current : compare.base]
-})
 </script>
 
 <template>
-  <li ref="column" class="column">
-    <div class="preview">
-      <SeatViewCanvas :place="group" :label="alt" thumb />
-      <PlanInset class="inset" :place="group" />
+  <li ref="column" class="column" :class="{ current: place.isCurrent }">
+    <div class="view">
+      <SeatViewCanvas
+        :key="reach"
+        :place="place.group"
+        :label="place.alt"
+        :reach="reach"
+        thumb
+        whole-stage
+        centred
+      />
+      <PlaceTag v-if="place.tag" class="top-left" :tone="place.isCurrent ? 'you' : 'suggestion'">
+        {{ place.tag }}
+      </PlaceTag>
+      <PlaceTag v-if="place.warning" class="bottom-right" tone="warning">
+        {{ place.warning }}
+      </PlaceTag>
     </div>
-    <div class="title">
-      <h3>{{ title }}</h3>
-      <strong>{{ formatPrice(group.total) }}</strong>
-      <PlaceFacts class="facts" :place="group" :rating="view.rating" />
+    <div class="text">
+      <div class="title">
+        <h3>{{ place.title }}</h3>
+        <strong>{{ place.price }}</strong>
+      </div>
+      <div class="facts">
+        <CompareDifference v-if="place.lines" :rating="place.rating" :lines="place.lines" />
+        <div v-else class="reference">
+          <RatingChip :rating="place.rating" />
+          <p>{{ place.priceNote }}</p>
+        </div>
+        <PlanInset class="inset" :place="place.group" />
+      </div>
     </div>
-    <ViewChips :chips="view.chips" plain />
-    <ul class="differences">
-      <li v-for="word in words" :key="word">{{ word }}</li>
-    </ul>
-    <AppButton :variant="current ? 'faded' : 'primary'" @click="$emit('choose')">
-      {{ current ? compare.keep : compare.choose }}<span class="sr-only">: {{ title }}</span>
+    <AppButton
+      class="choose"
+      :variant="place.isCurrent ? 'keep' : 'primary'"
+      @click="$emit('choose')"
+    >
+      {{ place.action }}<span class="sr-only">: {{ place.fullName }}</span>
     </AppButton>
   </li>
 </template>
 
 <style scoped>
-/* Preview, title, chips, differences, button: one shared row each. */
+/* View, words, button: one shared row each. */
 .column {
+  position: relative;
   display: grid;
   grid-template-rows: subgrid;
-  grid-row: span 5;
-  row-gap: var(--space-12);
+  grid-row: span 3;
+  border-radius: var(--radius-card);
+  background: var(--white);
+  color: var(--card-ink);
 }
-.preview {
+.current {
+  box-shadow: 0 0 0 4px var(--amber);
+}
+.view {
   position: relative;
   min-height: 0;
   overflow: clip;
-  border-radius: var(--radius-card);
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
 }
-.preview > canvas:first-child {
+.view > canvas {
   position: absolute;
   inset: 0;
 }
-.inset {
-  --inset-width: 132px;
-  --inset-height: 98px;
-
+.top-left,
+.bottom-right {
   position: absolute;
-  top: 10px;
-  left: 10px;
 }
-.column > ul {
-  align-self: start;
+.top-left {
+  top: var(--space-12);
+  left: var(--space-12);
+  padding: 6px var(--space-14);
+  font-size: 15px;
+}
+.bottom-right {
+  right: var(--space-12);
+  bottom: var(--space-12);
+  font-size: 13px;
+}
+.text {
+  padding: 22px var(--space-20);
 }
 .title {
-  align-self: start;
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-content: start;
-  gap: var(--space-4) var(--space-12);
-}
-.facts {
-  grid-column: 1 / -1;
-}
-h3,
-.title strong {
-  margin: 0;
-  font-size: var(--size-compare-title);
-  font-weight: 700;
-  line-height: 1.2;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-8);
   letter-spacing: -0.02em;
-}
-.title strong {
+  line-height: 1.3;
   white-space: nowrap;
 }
-.differences {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-4) var(--space-14);
+h3,
+p {
   margin: 0;
-  padding: 0;
-  color: var(--blue);
+}
+h3 {
+  font-size: 18px;
   font-weight: 700;
-  list-style: none;
 }
-.button {
-  font-weight: 650;
+.title strong {
+  font-size: 22px;
+  font-weight: 750;
 }
-/* A low window: the button stays at the bottom while its column scrolls. */
-@media (max-height: 799.98px) {
-  .button {
-    position: sticky;
-    bottom: var(--space-12);
-    box-shadow: 0 0 0 var(--space-12) var(--white);
+.facts {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-8);
+  margin-top: var(--space-14);
+}
+.lines {
+  font-size: 16px;
+  line-height: 1.6;
+}
+.reference {
+  font-size: 15px;
+  line-height: 1.6;
+}
+.reference .rating {
+  gap: 6px;
+  font-size: 16px;
+}
+.reference p {
+  color: var(--mute);
+}
+.inset {
+  --inset-width: 90px;
+  --inset-height: 48px;
+
+  flex: none;
+  border-radius: var(--radius-view-chip);
+  background: var(--night);
+}
+.choose {
+  min-height: 56px;
+  margin: 0 var(--space-20) var(--space-20);
+}
+/* No room for the price beside the name. */
+@container app (max-width: 1279.98px) {
+  .title {
+    flex-direction: column;
+    gap: 0;
   }
 }
 </style>

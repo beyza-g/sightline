@@ -11,6 +11,10 @@ export interface PlaceCamera {
   whole?: [width: number, height: number]
   /** The stage halfway up, as in Compare. */
   centred?: boolean
+  /** The places beside it in Compare on desktop, which share its lens. */
+  beside?: PlaceRef[]
+  /** Of a plan, in CSS pixels. Default: the plan of the seat panel. */
+  box?: [width: number, height: number]
   /** Pixels at the bottom that the ticket covers. */
   coveredBottom?: number
 }
@@ -105,4 +109,21 @@ export const CAMERAS: Camera[] = [
     suggestions: { size: 2, insetTop: 76, insetBottom: 20, active: 2, drawn: true },
   },
   { name: 'view-whole-L1-card', kind: 'view', place: L1, whole: [262, 204] },
+  {
+    name: 'view-compare-C8',
+    kind: 'view',
+    place: C8,
+    whole: [448, 322],
+    centred: true,
+    beside: [L1],
+  },
+  {
+    name: 'view-compare-L1',
+    kind: 'view',
+    place: L1,
+    whole: [448, 322],
+    centred: true,
+    beside: [C8],
+  },
+  { name: 'plan-C8-small', kind: 'plan', place: C8, box: [90, 48] },
 ]

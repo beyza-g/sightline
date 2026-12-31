@@ -19,6 +19,8 @@ const props = defineProps<{
   wholeStage?: boolean
   /** With wholeStage: the stage is halfway up. */
   centred?: boolean
+  /** With wholeStage: the lens that views beside each other share. */
+  reach?: number
   covered?: Covered
   /** The LED wall plays for a moment after each arrival. */
   live?: boolean
@@ -75,6 +77,7 @@ onMounted(() => {
     live: props.live,
     wholeStage: props.wholeStage,
     centred: props.centred,
+    reach: props.reach,
   })
   if (props.covered) view.setCovered(props.covered)
   view.setShowLines(!!props.showLines)

@@ -15,6 +15,14 @@ export interface SeatPanelProps {
   lostFocus: (sectionId: string) => void
 }
 
+/** Under the total: the price of one, if all have the same, and that the fee is in it. */
+export function priceNoteOf({ pit, seats, size }: Group) {
+  const onePrice = new Set(seats.map((seat) => seat.price)).size === 1
+  return !pit && size > 1 && onePrice
+    ? copy.perPerson(useEngine().formatPrice(seats[0]!.price))
+    : copy.feeIncluded
+}
+
 export function useSeatPanel(props: SeatPanelProps, root: () => HTMLElement | null | undefined) {
   const engine = useEngine()
   const view = computed(() => engine.describeView(props.place))

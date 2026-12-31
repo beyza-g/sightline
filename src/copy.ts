@@ -286,9 +286,7 @@ export const compare = {
   screen: 'Karşılaştırma',
   close: 'Kapat',
   current: 'Şu anki seçimin',
-  base: 'Karşılaştırma buna göre',
   keep: 'Bununla kal',
-  choose: 'Bunu seç',
   /** Over the two other places: with a selection, and without one. */
   others: (hasSelection: boolean) =>
     hasSelection ? 'Ya da bunlardan birine geç' : 'Diğer iki öneri',

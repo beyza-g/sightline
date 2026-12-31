@@ -1,21 +1,28 @@
 <script setup lang="ts">
 // The same moment from up to three places (spec §5). The engine picks them.
-import { useTemplateRef } from 'vue'
+import { computed, useTemplateRef } from 'vue'
 
+import { useComparePlaces } from '@/composables/useComparePlaces'
+import { useEngine } from '@/composables/useEngine'
 import { useFocusTrap } from '@/composables/useFocusTrap'
 import { useSlideIn } from '@/composables/useSlideIn'
 import { compare as copy } from '@/copy'
 import type { Group } from '@/engine'
 import { useFlowStore } from '@/stores/flow'
-import { useUiStore } from '@/stores/ui'
+import { COMPARE_COLUMNS_WIDTH, useUiStore } from '@/stores/ui'
+import AppButton from './AppButton.vue'
 import CompareCards from './CompareCards.vue'
 import CompareColumn from './CompareColumn.vue'
 
-defineProps<{ groups: Group[] }>()
+const props = defineProps<{ groups: Group[] }>()
 defineEmits<{ choose: [group: Group] }>()
 
 const flow = useFlowStore()
 const ui = useUiStore()
+/** The three columns need 1,024 px; below that the cards of a phone show. */
+const inColumns = computed(() => ui.width >= COMPARE_COLUMNS_WIDTH)
+const places = useComparePlaces(() => props.groups)
+const reach = computed(() => useEngine().sharedReach(props.groups))
 const overlay = useTemplateRef('overlay')
 useFocusTrap(overlay)
 // ADR-17: the screen in 550 ms and its cards in 350 ms, starting together.
@@ -34,7 +41,7 @@ useSlideIn(useTemplateRef('list'), () => ({ x: 48 }), 0.55, 'power2.out')
   >
     <header>
       <button
-        v-if="ui.isMobile"
+        v-if="!inColumns"
         type="button"
         class="back"
         :aria-label="copy.close"
@@ -43,21 +50,20 @@ useSlideIn(useTemplateRef('list'), () => ({ x: 48 }), 0.55, 'power2.out')
         <span aria-hidden="true">←</span>
       </button>
       <h2>{{ copy.title }}</h2>
-      <button v-if="!ui.isMobile" type="button" class="close" @click="flow.compare = null">
+      <AppButton v-if="inColumns" variant="outline" class="close" @click="flow.compare = null">
         {{ copy.close }}
-      </button>
+      </AppButton>
     </header>
-    <div v-if="ui.isMobile" ref="list" class="phone">
+    <div v-if="!inColumns" ref="list" class="phone">
       <CompareCards :groups="groups" @choose="$emit('choose', $event)" />
     </div>
     <ul v-else ref="list">
       <CompareColumn
-        v-for="(group, i) in groups"
-        :key="group.key"
-        :group="group"
-        :base="i ? groups[0]! : null"
-        :current="group.key === flow.selection?.key"
-        @choose="$emit('choose', group)"
+        v-for="place in places"
+        :key="place.group.key"
+        :place="place"
+        :reach="reach"
+        @choose="$emit('choose', place.group)"
       />
     </ul>
   </div>
@@ -71,58 +77,59 @@ useSlideIn(useTemplateRef('list'), () => ({ x: 48 }), 0.55, 'power2.out')
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-18);
-  padding: var(--pad-compare);
+  gap: var(--space-24);
+  padding: var(--space-12) var(--space-28) var(--space-16);
   overflow: auto;
-  background: var(--white);
-  color: var(--ink);
+  background: var(--summary-bg);
+  color: var(--card-ink);
 }
 header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-12);
+  width: 100%;
+  max-width: 1400px;
+  margin: 0 auto;
 }
 .close {
   min-height: var(--chip-height);
-  padding: 0 var(--space-10);
-  border: 0;
-  background: none;
-  color: var(--blue);
-  font: 650 15px / var(--leading) var(--font);
-  cursor: pointer;
+  padding: 0 var(--space-18);
+  border-color: var(--line-control);
+  border-radius: var(--radius-chip);
+  background: var(--white);
+  font-size: 15px;
+  font-weight: 600;
 }
 h2 {
   margin: 0;
-  font-size: var(--size-panel-title);
+  font-size: 26px;
   font-weight: 750;
   line-height: 1.12;
   letter-spacing: -0.028em;
 }
-/* The rows of the columns are shared (subgrid in CompareColumn), so their parts line up.
-   The previews take the height that the info rows leave. */
+/* The rows of the cards are shared (subgrid in CompareColumn), so their parts line up. The views
+   are 322 px high in a window of 800 px, and only they grow with a higher one. */
 ul {
   display: grid;
-  grid-template-rows: minmax(0, 1fr) repeat(4, auto);
-  min-height: 0;
+  align-content: center;
+  grid-template-rows: clamp(200px, 100dvh - 400px, max(322px, 100dvh - 478px)) auto auto;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  column-gap: var(--space-18);
-  margin: 0;
+  column-gap: var(--space-20);
+  width: 100%;
+  max-width: 1400px;
+  margin: 0 auto;
   padding: 0;
   list-style: none;
 }
-/* A low window: the previews keep a usable height and the overlay scrolls. */
-@media (max-height: 799.98px) {
-  .compare {
-    grid-template-rows: auto auto;
-    align-content: start;
-  }
+/* The price is under the name (CompareColumn), so the views leave a line more. */
+@container app (max-width: 1279.98px) {
   ul {
-    grid-template-rows: clamp(200px, 40vh, 320px) repeat(4, auto);
+    grid-template-rows: clamp(200px, 100dvh - 430px, max(322px, 100dvh - 508px)) auto auto;
   }
 }
-/* A phone: every place on one screen (CompareCards). */
-@container app (max-width: 760px) {
+/* A phone or a narrow window: every place on one screen (CompareCards). */
+@container app (max-width: 1023.98px) {
   .compare {
     grid-template-rows: auto minmax(0, 1fr);
     gap: 3px;

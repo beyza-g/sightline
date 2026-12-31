@@ -11,7 +11,11 @@ const MARGIN = 1.04
 /** The middle of the stage with its roof, 0 to 11.8 m, in the middle of the picture. */
 export const STAGE_CENTRED = { z: 5.9, at: 0.5 }
 
-const LIMIT = Math.tan((WIDEST / 2) * (Math.PI / 180))
+/** The same for views beside each other on desktop, which share one lens. */
+const WIDEST_SHARED = 90
+
+const halfWidth = (degrees: number) => Math.tan((degrees / 2) * (Math.PI / 180))
+const LIMIT = halfWidth(WIDEST)
 
 export type SeenScreens = Record<Screen['id'], number>
 
@@ -41,3 +45,10 @@ export function stageReach(
   }
   return Math.min(LIMIT, reach * MARGIN)
 }
+
+/**
+ * One reach for several views: the widest that any of them needs. In boxes of one size they then
+ * have the same lens, so a farther seat shows a smaller stage.
+ */
+export const sharedReach = (reaches: readonly number[]) =>
+  Math.min(halfWidth(WIDEST_SHARED), Math.max(...reaches))

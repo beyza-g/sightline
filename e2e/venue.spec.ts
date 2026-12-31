@@ -372,32 +372,39 @@ test.describe('panel, suggestions, compare', () => {
       'H Blok, sıra 11, koltuk 11–13',
       'Sol Yan, sıra 1, koltuk 9–11',
     ])
-    await expect(columns.nth(0).locator('.differences li')).toHaveText(['Şu anki seçimin'])
-    await expect(columns.nth(1).locator('.differences li')).toHaveText([
-      'daha uzak',
-      'daha karşıdan',
+    // The current place is first and amber, with its rating and price; the others have two lines.
+    await expect(columns.nth(0)).toHaveClass(/current/)
+    await expect(columns.nth(0).locator('.top-left')).toHaveText('Şu anki seçimin')
+    await expect(columns.nth(0)).toContainText('Mükemmel görüş')
+    await expect(columns.nth(0)).toContainText('Kişi başı 2.450 ₺, hizmet dahil')
+    await expect(columns.nth(1).locator('.lines li')).toHaveText([
+      'Mükemmel görüş,  Aynı görüş',
       '1.500 ₺ daha uygun',
     ])
-    await expect(columns.nth(2).locator('.differences li')).toHaveText([
-      'daha yakın',
-      'daha açılı',
+    await expect(columns.nth(2).locator('.lines li')).toHaveText([
+      'Kısıtlı görüş,  Daha zayıf görüş',
       '3.900 ₺ daha uygun',
     ])
+    await expect(columns.getByRole('button')).toHaveText([
+      /^Bununla kal/,
+      /^H Blok'a geç/,
+      /^Sol Yan'a geç/,
+    ])
 
-    // The parts line up across the columns, although their chips wrap differently.
-    for (const width of [1440, 900]) {
+    // The parts line up across the cards.
+    for (const width of [1440, 1280, 1024]) {
       await page.setViewportSize({ width, height: 900 })
-      for (const part of ['h3', '.chips', '.differences', 'button', '.preview']) {
+      for (const part of ['h3', '.inset', 'button', '.view']) {
         const boxes = await columns
           .locator(part)
           .evaluateAll((all) => all.map((e) => e.getBoundingClientRect()))
         expect(new Set(boxes.map((box) => Math.round(box.top))).size, `${part}, ${width}`).toBe(1)
       }
     }
-    const sizes = await columns
-      .locator('.preview')
-      .evaluateAll((all) => all.map((e) => `${e.clientWidth}×${e.clientHeight}`))
-    expect(new Set(sizes).size).toBe(1)
+    // Below that the cards of a phone show.
+    await page.setViewportSize({ width: 1023, height: 720 })
+    await expect(columns).toHaveCount(0)
+    await expect(compare(page).locator('.card')).toHaveCount(3)
     await page.setViewportSize(DESKTOP)
 
     await page.keyboard.press('Escape')
@@ -407,7 +414,7 @@ test.describe('panel, suggestions, compare', () => {
     await open.click()
     await columns
       .nth(2)
-      .getByRole('button', { name: /^Bunu seç/ })
+      .getByRole('button', { name: /^Sol Yan'a geç/ })
       .click()
     await expect(compare(page)).toHaveCount(0)
     await expect(title(page)).toHaveText('Sol Yan, sıra 1, koltuk 9–11')
@@ -415,27 +422,60 @@ test.describe('panel, suggestions, compare', () => {
     await expect(panel(page)).toBeFocused()
   })
 
-  test('compare fits the window, with every button on screen', async ({ page }) => {
-    await openVenue(page)
-    await openSection(page, 'D')
-    await pickSeat(page)
-    await panel(page).getByRole('button', { name: 'Karşılaştır' }).click()
-    const buttons = compare(page).locator('.column button')
-    await expect(buttons).toHaveCount(3)
-
-    for (const size of [DESKTOP, { width: 1280, height: 800 }]) {
-      await page.setViewportSize(size)
-      const label = `${size.width}×${size.height}`
-      for (const button of await buttons.all()) {
-        await expect(button, label).toBeInViewport({ ratio: 1 })
-      }
-      const overflow = await compare(page).evaluate((e) => e.scrollHeight - e.clientHeight)
-      expect(overflow, label).toBe(0)
+  for (const size of [1, 2, 8]) {
+    for (const [width, height, card, view] of [
+      [1440, 800, 448, 322],
+      [1280, 720, 395, 320],
+      [1024, 720, 309, 290],
+    ] as const) {
+      test(`compare fits ${width}×${height}, for ${size}`, async ({ page }) => {
+        await page.setViewportSize({ width, height })
+        await openVenue(page, size)
+        await page.getByRole('button', { name: 'Bana öner' }).click()
+        await sheet(page).getByRole('button', { name: 'Karşılaştır' }).click()
+        const columns = compare(page).locator('.column')
+        await expect(columns).toHaveCount(3)
+        await glide(page) // past the slide-in
+        await expect(columns.nth(0)).not.toHaveClass(/current/)
+        await expect(compare(page)).not.toContainText('Şu anki seçimin')
+        await expect(columns.nth(0).locator('.top-left')).toHaveText('En iyi görüş')
+        await expect(columns.nth(0).getByRole('button')).toHaveText(/ Blok'u seç/)
+        expect(await compare(page).evaluate((e) => e.scrollHeight - e.clientHeight)).toBe(0)
+        for (const column of await columns.all()) {
+          await expect(column).toBeInViewport({ ratio: 1 })
+          expect(Math.abs((await column.boundingBox())!.width - card)).toBeLessThanOrEqual(1)
+          const box = (await column.locator('.view').boundingBox())!
+          expect(Math.abs(box.height - view)).toBeLessThanOrEqual(1)
+          expect((await column.getByRole('button').boundingBox())!.height).toBe(56)
+          const wide = await column
+            .locator('.title, .facts, .text')
+            .evaluateAll((all) => all.map((e) => e.scrollWidth - e.clientWidth))
+          expect(Math.max(...wide)).toBeLessThanOrEqual(0)
+        }
+        for (const line of await columns.locator('.lines li').all()) {
+          expect((await line.boundingBox())!.height).toBeLessThan(28)
+          await expect(line).toHaveCSS('color', 'rgb(10, 20, 51)')
+        }
+        // Wide and high windows: at most 1,400 px, and only the views grow.
+        await page.setViewportSize({ width: 1920, height: 1000 })
+        await expect.poll(async () => (await columns.nth(2).boundingBox())!.x).toBeGreaterThan(1200)
+        const [first, last] = [
+          await columns.nth(0).boundingBox(),
+          await columns.nth(2).boundingBox(),
+        ]
+        expect(Math.round(last!.x + last!.width - first!.x)).toBe(1400)
+        expect((await columns.nth(0).locator('.view').boundingBox())!.height).toBe(522)
+      })
     }
+  }
 
-    // Lower than 800 px it may scroll, and the buttons stay at the bottom.
+  test('compare in a low window keeps every button on screen', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 600 })
-    for (const button of await buttons.all()) {
+    await openVenue(page)
+    await page.getByRole('button', { name: 'Bana öner' }).click()
+    await sheet(page).getByRole('button', { name: 'Karşılaştır' }).click()
+    await glide(page)
+    for (const button of await compare(page).locator('.column button').all()) {
       await expect(button).toBeInViewport({ ratio: 1 })
     }
   })
@@ -498,7 +538,6 @@ test.describe('panel, suggestions, compare', () => {
     await expect(inner).toBeFocused()
     await page.keyboard.press('Enter')
     await expect(compare(page).getByRole('button', { name: 'Kapat' })).toBeFocused()
-    await expect(compare(page)).toContainText('Karşılaştırma buna göre')
     // Trapped, although the sheet is still open under it.
     for (let i = 0; i < 6; i++) await tab(page)
     await expect(compare(page).locator(':focus')).toHaveCount(1)

@@ -74,7 +74,8 @@ async function renderMap(engine: Engine, camera: MapCamera, canvas: HTMLCanvasEl
 }
 
 async function render(engine: Engine, camera: Camera) {
-  const [width, height] = camera.kind === 'map' ? camera.size : (camera.whole ?? SIZES[camera.kind])
+  const [width, height] =
+    camera.kind === 'map' ? camera.size : (camera.whole ?? camera.box ?? SIZES[camera.kind])
   const canvas = document.createElement('canvas')
   canvas.style.cssText = `display:block;width:${width}px;height:${height}px`
   document.body.replaceChildren(canvas)
@@ -89,6 +90,9 @@ async function render(engine: Engine, camera: Camera) {
   const view = new engine.SeatView(canvas, {
     wholeStage: !!camera.whole,
     centred: camera.centred,
+    reach:
+      camera.beside &&
+      engine.sharedReach([place, ...camera.beside.map((ref) => resolvePlace(engine, ref))]),
   })
   view.setCovered({ bottom: camera.coveredBottom })
   view.setShowLines(!!camera.lines)
