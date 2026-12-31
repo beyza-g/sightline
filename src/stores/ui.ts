@@ -6,6 +6,8 @@ export const MOBILE_WIDTH = 760
 export const NARROW_WIDTH = 1180
 /** From here the cards of Compare fit beside each other (ADR-19). */
 export const COMPARE_COLUMNS_WIDTH = 1024
+/** From here the card of the summary fits beside its view (ADR-19). */
+export const SUMMARY_CARD_WIDTH = 1024
 /** From here the suggestions fit beside a map of at least 480 px (ADR-19). */
 export const SUGGEST_BESIDE_WIDTH = 880
 

@@ -10,9 +10,7 @@
   --size-timeline-hour: 17cqw;
   --size-section: clamp(34px, 5cqw, 68px);
   --size-scene-title: clamp(34px, 4.6cqw, 64px);
-  --size-summary-title: 44px;
   --size-group-title: 42px;
-  --size-ticket-seats: 76px;
   --size-step-title: 34px;
   --size-total: 31px;
   --size-panel-title: 29px;
@@ -42,7 +40,6 @@
   --pad-venue: 24px;
   --pad-panel: 20px 28px 22px;
   --pad-preview: 16px;
-  --pad-ticket: 30px 34px 32px;
   --pad-answers: 112px 40px 150px;
 
   /* Radius */
@@ -62,7 +59,6 @@
   /* Shadow */
   --shadow-sticky: 0 14px 44px rgba(0, 8, 40, 0.38);
   --shadow-toast: 0 12px 40px rgba(0, 6, 30, 0.45);
-  --shadow-ticket: 0 20px 60px rgba(20, 40, 100, 0.12);
   --shadow-tooltip: 0 0 18px rgba(0, 0, 0, 0.4);
 
   /* Sizes */
@@ -76,8 +72,6 @@
   --inset-width: 168px;
   --inset-height: 124px;
   --summary-width: 1240px;
-  /* The height of the summary without the seat view of its ticket. */
-  --summary-rest: 530px;
 
   /* Layers */
   --z-map: 0;

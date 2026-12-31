@@ -31,31 +31,46 @@ defineProps<{ chips: Chip[]; changed?: Chip['key'][]; rating?: Rating; plain?: b
   list-style: none;
 }
 li {
-  padding: var(--space-4) var(--space-10);
+  padding: 6px var(--space-14);
   border-radius: var(--radius-view-chip);
-  background: var(--chip);
+  background: var(--number-bg);
   color: var(--ink);
-  font-size: var(--size-chip);
-  font-weight: 550;
+  font-size: 14px;
+  font-weight: 600;
+}
+li .rating {
+  font-size: inherit;
 }
 li.warn {
   background: var(--warn-bg);
   color: var(--warn-text);
 }
+/* The seat sheet of a phone. */
+@container app (max-width: 760px) {
+  li {
+    padding: var(--space-4) var(--space-10);
+    background: var(--chip);
+    font-size: var(--size-chip);
+    font-weight: 550;
+  }
+}
 .plain {
   gap: 0;
 }
 .plain li {
+  display: flex;
+  align-items: center;
   padding: 0;
   background: none;
   color: var(--mute);
   font-weight: 500;
+  line-height: 20px;
 }
 .plain li.warn {
   color: var(--warn-text);
   font-weight: 650;
 }
-.plain li + li::before {
+.plain li:not(:last-child)::after {
   margin: 0 var(--space-4);
   color: var(--mute);
   content: '·';

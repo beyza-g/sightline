@@ -286,7 +286,7 @@ The canvas cameras keep the engine's own tweens (ADR-5), with these curves and t
 - (Replaced below, "three phone screens".) Compare is a tab list with one card. The view is one canvas, so it stays where it is and its camera moves to the place of the tab. The plan inset is left out, as in the seat sheet.
 - A tab is named "C · 9", "Sağ Yan" or "Ayakta"; two places of one side block also get their row.
 - The button is "Bununla kal" or "Bu yere geç", and "Bu yeri seç" when nothing is selected.
-- The summary view is 240 px high, without the plan inset. The total and "Demoyu tamamla" are a row that sticks to the bottom; the split above it has no total.
+- (Replaced below, "the desktop screens".) The summary view is 240 px high, without the plan inset. The total and "Demoyu tamamla" are a row that sticks to the bottom; the split above it has no total.
 
 **Decision: the desktop shell.** (session 10, backlog 6)
 
@@ -336,6 +336,8 @@ The canvas cameras keep the engine's own tweens (ADR-5), with these curves and t
 - The three views share one lens, so a farther seat shows a smaller stage. It is the widest that one of them needs, at most 90° (`sharedReach`). Every numbered seat has the whole stage in it. Where it stops at 90°, a close seat can lose the outer part of a side screen; for one person that is so for 214 of 1,100 selections.
 - Below 1,280 px the price is under the name, and below 1,024 px Compare shows the cards of a phone.
 - The confirmation is the view from the seat over the whole width, and the ticket of the phone under the stage, 580 × 220 px for any group. The blue page, the tilted ticket and the sentence about the demo are gone; the ticket itself says that it is a demo. It lands without a turn. Below 1,024 px the title is over the ticket and the button under it.
+- The summary is a calm last look and not a ticket, so that the ticket is new on the confirmation. The perforated paper, the large seat numbers and the sticky total of a phone are gone. On desktop a card with the night and the price is beside the view; below 1,024 px everything is one column. It fits the screen without scrolling, down to 375×600: the view takes what the words leave.
+- One column leaves out "Ekranlar net", because its view shows the screens. Every other word about the view stays, and a warning may take a second line.
 
 **Consequences.** Back returns to the event page only from the overview. Forward and a reload open the suggestions and Compare again; the places in them are calculated, not kept. While "Kaç kişisiniz?" is unanswered no layer is opened from the history. The cross-fade compares paths, so it does not run between layers.
 

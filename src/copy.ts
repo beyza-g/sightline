@@ -185,12 +185,6 @@ export const seatNumbers = ({ seats }: Group) =>
 export const placeTitle = (group: Group, label: string) =>
   group.pit ? `${label}, ${venue.people(group.size)}` : label
 
-/** The same title in two lines for a ticket: where, and the large numbers under it. */
-export const placeLines = (group: Group): [string, string] =>
-  group.pit
-    ? ['Ayakta alan,', venue.people(group.size)]
-    : [`${group.section.name}, sıra ${group.row.row}, koltuk`, seatNumbers(group)]
-
 /**
  * The possessive ending of a number from 0 to 100, as it is read: "%100'ü", "%96'sı". It follows
  * the last word: the unit, else the ten, else "yüz" or "sıfır".
@@ -312,6 +306,10 @@ export const summary = {
   title: 'Her şey tamam mı?',
   event: 'NOVA ECHO',
   when: '12 Haziran 2027, Cumartesi · Yamaç Açıkhava',
+  /** new, after the name of the event on a phone */
+  whenShort: '12 Haziran 2027 · Yamaç Açıkhava',
+  /** The words of the view that a phone leaves out: its picture shows the screens. */
+  shown: 'Ekranlar net',
   /** new, for screen readers */
   hoursTitle: 'Gecenin saatleri',
   hours: [

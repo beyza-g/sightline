@@ -35,6 +35,50 @@ async function selectD7(page: Page) {
   await expect(title(page)).toHaveText('D Blok, sıra 7, koltuk 3–5')
 }
 
+type Kept = { seat: string } | { x: number; y: number }
+const PLACES: [name: string, size: number, place: Kept][] = [
+  ['2 people', 2, { seat: 'C8-11' }],
+  ['8 people', 8, { seat: 'I12-5' }],
+  ['a restricted seat', 2, { seat: 'L1-8' }],
+  ['the standing area', 8, { x: 0, y: 5 }],
+]
+
+/** The summary of a place, through the state that the tab keeps. */
+async function openSummary(page: Page, size: number, place: Kept) {
+  await page.goto('/')
+  await page.evaluate(
+    ([people, kept]) =>
+      sessionStorage.setItem(
+        'sightline-flow',
+        JSON.stringify({
+          size: people,
+          asked: true,
+          sectionId: 'seat' in kept ? kept.seat[0] : 'P',
+          lines: false,
+          sheet: 'half',
+          place: kept,
+        }),
+      ),
+    [size, place] as const,
+  )
+  await page.goto('/ozet')
+  await expect(page).toHaveURL('/ozet')
+  await expect(page.locator('.choice')).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+}
+
+/** What scrolls, and every text that does not fit its box. */
+const problems = (page: Page) =>
+  page.evaluate(() => {
+    const { scrollWidth, clientWidth, scrollHeight, clientHeight } = document.documentElement
+    return {
+      scroll: [scrollWidth - clientWidth, scrollHeight - clientHeight],
+      cut: [...document.querySelectorAll('.choice :not(.sr-only)')]
+        .filter((e) => e.clientWidth && e.scrollWidth > e.clientWidth + 1)
+        .map((e) => e.className || e.tagName),
+    }
+  })
+
 const proceed = (page: Page) => proceedButton(page).click()
 
 test.describe('desktop', () => {
@@ -117,26 +161,47 @@ test.describe('desktop', () => {
     await expect(page.getByRole('dialog', { name: 'Kaç kişisiniz?' })).toBeVisible()
   })
 
-  for (const [width, height] of [
-    [1440, 900],
-    [1280, 720],
+  for (const [width, height, view] of [
+    [1440, 800, [824, 515]],
+    [1280, 720, [808, 435]],
   ] as const) {
-    test(`the button of the summary is on the first screen at ${width}×${height}`, async ({
-      page,
-    }) => {
-      await selectD7(page)
-      await proceed(page)
-      await page.setViewportSize({ width, height })
+    for (const [name, size, place] of PLACES) {
+      test(`the summary fits ${width}×${height}, ${name}`, async ({ page }) => {
+        await page.setViewportSize({ width, height })
+        await openSummary(page, size, place)
+        const box = async (selector: string) => (await page.locator(selector).boundingBox())!
+        const { width: w, height: h } = await box('.choice .view')
+        expect([Math.round(w), Math.round(h)]).toEqual(view)
+        expect((await box('.choice .card')).width).toBe(384)
+        expect(await box('.choice .inset')).toMatchObject({ width: 124, height: 66 })
+        expect(await box('.choice .complete')).toMatchObject({ width: 328, height: 56 })
+        // The place is one line under the view, and the card starts beside the view.
+        expect((await box('.choice h2')).height).toBeLessThan(40)
+        expect((await box('.choice .card')).y).toBe((await box('.choice .view')).y)
+        // Every feature of the view, also the ones that a phone leaves out.
+        await expect(page.locator('.choice .chips li')).toHaveCount(4)
+        // The times are close together, and not spread over the card.
+        const [first, second] = await page.locator('.choice .hours li').all()
+        const { y, height: line } = (await first!.boundingBox())!
+        expect((await second!.boundingBox())!.y - y - line).toBeCloseTo(14, 0)
+        expect(await problems(page)).toEqual({ scroll: [0, 0], cut: [] })
+      })
+    }
+  }
+
+  for (const [width, inColumns] of [
+    [1024, true],
+    [1023, false],
+    [761, false],
+  ] as const) {
+    test(`the summary of a restricted seat fits ${width}×720`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 720 })
+      await openSummary(page, 2, { seat: 'L1-8' })
+      await expect(page.locator('.choice .inset')).toHaveCount(inColumns ? 1 : 0)
       await expect(page.getByRole('button', { name: 'Demoyu tamamla' })).toBeInViewport({
         ratio: 1,
       })
-      // The view is on top, over the full width of the ticket, and the place is below it.
-      const ticket = (await page.getByRole('article').boundingBox())!
-      const view = (await page.getByRole('img', { name: /sahne görünümü/ }).boundingBox())!
-      const place = (await page.getByRole('article').getByRole('heading').boundingBox())!
-      expect(view.width).toBe(ticket.width)
-      expect(view.height).toBeGreaterThanOrEqual(180)
-      expect(place.y).toBeGreaterThanOrEqual(view.y + view.height)
+      expect(await problems(page)).toEqual({ scroll: [0, 0], cut: [] })
     })
   }
 
@@ -214,11 +279,12 @@ test.describe('mobile, 390 px', () => {
 
     await expect(page).toHaveURL('/ozet')
     const finish = page.getByRole('button', { name: 'Demoyu tamamla' })
-    const total = page.locator('.bar .total')
+    const total = page.locator('.choice .price dd').last()
     await expect(finish).toBeInViewport({ ratio: 1 })
     await expect(total).toBeInViewport({ ratio: 1 })
+    // A high screen: the view has what the words leave.
     const view = (await page.getByRole('img', { name: /sahne görünümü/ }).boundingBox())!
-    expect(view.height).toBeGreaterThanOrEqual(240)
+    expect(view.height).toBeGreaterThanOrEqual(340)
     // The split adds up to the total.
     const amount = async (row: Locator) => Number((await row.innerText()).replace(/\D/g, ''))
     const [tickets, fee] = await page.getByRole('article').locator('dd').all()
@@ -257,9 +323,45 @@ test.describe('mobile, 390 px', () => {
     expect(await overflow()).toBe(0)
   })
 
-  test('a group of 8 has large seat numbers on the summary, and a range on the ticket', async ({
-    page,
-  }) => {
+  for (const [width, height] of [
+    [390, 675],
+    [375, 600],
+  ] as const) {
+    for (const [name, size, place] of PLACES) {
+      test(`the summary fits ${width}×${height}, ${name}`, async ({ page }) => {
+        await page.setViewportSize({ width, height })
+        await openSummary(page, size, place)
+        for (const part of ['.view', '.chips', '.hours', '.price', '.complete', '.note']) {
+          await expect(page.locator(`.choice ${part}`)).toBeInViewport({ ratio: 1 })
+        }
+        expect(await problems(page)).toEqual({ scroll: [0, 0], cut: [] })
+        const box = async (selector: string) => (await page.locator(selector).boundingBox())!
+        expect(await box('.choice .complete')).toMatchObject({ width: width - 32, height: 50 })
+      })
+    }
+  }
+
+  test('the view of the summary is 358×205 at 390×675', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 675 })
+    await openSummary(page, 2, { seat: 'C8-11' })
+    const { width, height } = (await page.locator('.choice .view').boundingBox())!
+    expect([width, Math.round(height)]).toEqual([358, 205])
+  })
+
+  test('the summary leaves out only what its view shows', async ({ page }) => {
+    const features = page.locator('.choice .chips li')
+    await openSummary(page, 2, { seat: 'C8-11' })
+    await expect(features).toHaveText(['Mükemmel görüş', 'Orta mesafe', 'Tam karşıdan'])
+    await openSummary(page, 2, { seat: 'L1-8' })
+    await expect(features).toHaveText([
+      'Kısıtlı görüş',
+      'Sahneye yakın',
+      'Tam sol yandan',
+      'Uyarı: Ekran sahneyi kapatıyor',
+    ])
+  })
+
+  test('a group of 8 has its range of seats on the summary and on the ticket', async ({ page }) => {
     await page.goto('/mekan')
     await answerSize(page, 8)
     await page.getByRole('button', { name: 'Bana öner' }).click()
@@ -267,15 +369,9 @@ test.describe('mobile, 390 px', () => {
     await proceed(page)
 
     await expect(page).toHaveURL('/ozet')
-    const numbers = page.getByRole('article').locator('.numbers')
-    await expect(numbers).toHaveText(/^\d+–\d+$/)
-    const { size, text, box } = await numbers.evaluate((element) => ({
-      size: parseFloat(getComputedStyle(element).fontSize),
-      text: element.scrollWidth,
-      box: element.clientWidth,
-    }))
-    expect(size).toBeGreaterThanOrEqual(60)
-    expect(text).toBeLessThanOrEqual(box)
+    await expect(page.getByRole('article').getByRole('heading')).toHaveText(
+      'I Blok, sıra 12, koltuk 5–12',
+    )
 
     await page.getByRole('button', { name: 'Demoyu tamamla' }).click()
     await expect(page).toHaveURL('/onay')
