@@ -49,6 +49,7 @@ const D7 = { seat: 'D7-4', size: 3 }
 const L4 = { seat: 'L4-6', size: 2 }
 const C8 = { seat: 'C8-11', size: 2 }
 const L1 = { seat: 'L1-10', size: 2 }
+const I12 = { seat: 'I12-5', size: 8 }
 const DESKTOP: [number, number] = [1440, 900]
 
 export const CAMERAS: Camera[] = [
@@ -126,4 +127,12 @@ export const CAMERAS: Camera[] = [
     beside: [C8],
   },
   { name: 'plan-C8-small', kind: 'plan', place: C8, box: [90, 48] },
+  { name: 'view-whole-C8-confirm', kind: 'view', place: C8, whole: [1440, 516], coveredBottom: 4 },
+  {
+    name: 'view-whole-I12-confirm',
+    kind: 'view',
+    place: I12,
+    whole: [1280, 458],
+    coveredBottom: 26,
+  },
 ]

@@ -66,10 +66,8 @@ test.describe('desktop', () => {
       'Artık ne göreceğini biliyorsun.',
     )
     const ticket = page.getByRole('article', { name: 'Demo bilet' })
-    await expect(ticket).toContainText('D Blok, sıra 7')
-    await expect(ticket).toContainText('3–5')
+    await expect(ticket.locator('dd')).toHaveText(['D Blok', '7', '3–5'])
     await expect(ticket).toContainText('Demo bilet, girişte geçerli değildir')
-    await expect(page.getByText('ödeme alınmadı')).toBeVisible()
 
     await page.getByRole('button', { name: 'Baştan başla' }).click()
     await expect(page).toHaveURL('/')
@@ -140,6 +138,56 @@ test.describe('desktop', () => {
       expect(view.height).toBeGreaterThanOrEqual(180)
       expect(place.y).toBeGreaterThanOrEqual(view.y + view.height)
     })
+  }
+
+  for (const [width, height, view, top] of [
+    [1440, 800, 516, 544],
+    [1280, 720, 458, 464],
+  ] as const) {
+    for (const size of [2, 8]) {
+      test(`the ticket is under the stage at ${width}×${height}, for ${size}`, async ({ page }) => {
+        await page.emulateMedia({ reducedMotion: 'reduce' })
+        await page.setViewportSize({ width, height })
+        await page.goto('/mekan')
+        await answerSize(page, size)
+        await page.getByRole('button', { name: 'Bana öner' }).click()
+        await suggestion(page, 'En iyi görüş').click()
+        await proceed(page)
+        await page.getByRole('button', { name: 'Demoyu tamamla' }).click()
+
+        const box = async (selector: string) => (await page.locator(selector).boundingBox())!
+        expect(await box('.scene .view')).toMatchObject({ y: 32, width })
+        expect(Math.abs((await box('.scene .view')).height - view)).toBeLessThan(1)
+        expect(await box('.pass')).toMatchObject({ y: top, width: 580, height: 220 })
+        expect(await box('.stub')).toMatchObject({ width: 124, height: 220 })
+        expect(await box('.again')).toMatchObject({ width: 220, height: 54 })
+        // Two lines, and the demo note on one that can be read.
+        expect(Math.round((await box('h1')).height / 38)).toBe(2)
+        const note = page.locator('.pass .note')
+        expect((await note.boundingBox())!.height).toBeLessThan(20)
+        expect(
+          await note.evaluate((e) => parseFloat(getComputedStyle(e).fontSize)),
+        ).toBeGreaterThanOrEqual(13)
+        const cut = await page
+          .locator('.pass .body, .pass .stub')
+          .evaluateAll((all) =>
+            all.map((e) => [e.scrollWidth - e.clientWidth, e.scrollHeight - e.clientHeight]),
+          )
+        expect(cut).toEqual([
+          [0, 0],
+          [0, 0],
+        ])
+        expect(
+          await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight),
+        ).toBe(0)
+
+        // Without room beside it, the same ticket with the title over it and the button under it.
+        await page.setViewportSize({ width: 1000, height: 720 })
+        expect(await box('.pass')).toMatchObject({ width: 580, height: 220 })
+        expect((await box('h1')).y).toBeLessThan((await box('.pass')).y)
+        await expect(page.locator('.again')).toBeInViewport({ ratio: 1 })
+      })
+    }
   }
 
   test('with reduced motion the ticket is there at once', async ({ page }) => {
@@ -235,6 +283,5 @@ test.describe('mobile, 390 px', () => {
     await expect(ticket.locator('dd')).toHaveText(['I Blok', '12', '5–12'])
     await expect(ticket).toContainText('8 kişi')
     await expect(ticket).toContainText('Demo bilet, girişte geçerli değildir')
-    await expect(page.getByText('ödeme alınmadı')).toHaveCount(0)
   })
 })

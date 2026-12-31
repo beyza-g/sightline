@@ -93,6 +93,22 @@ describe('the lens for the whole stage', () => {
     expect(closer).toEqual([])
   })
 
+  it('keeps the stage above the ticket of the confirmation on desktop, from every seat', () => {
+    const covered: string[] = []
+    for (const [width, height, free] of [
+      [1440, 516, 512],
+      [1280, 458, 432],
+    ] as const) {
+      const frame = { left: 0, width, height: free }
+      for (const seat of engine.allSeats) {
+        const { project } = shot(width, height, { ...seat, reach: reachOf(seat), frame })
+        const front = Math.max(...[-11, 11].map((x) => project([x, 0, 1.5])[1]))
+        if (front > free) covered.push(`${seat.id}: ${front} of ${free}`)
+      }
+    }
+    expect(covered).toEqual([])
+  })
+
   it('is one lens for the three views of Compare on desktop, with the whole stage from every seat', () => {
     // An own limit of 90 degrees. The seats of a group are beside each other, so one stands for it.
     const missing: string[] = []

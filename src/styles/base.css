@@ -85,7 +85,6 @@ body {
   .app-root {
     --size-event-name: 23.5cqw;
     --size-timeline-hour: 21.5cqw;
-    --size-confirmation-title: 38px;
     --size-summary-title: 29px;
     --size-group-title: 31px;
     --size-ticket-seats: 72px;
@@ -111,7 +110,6 @@ body {
     --radius-map-label: 7px;
     --inset-width: 104px;
     --inset-height: 78px;
-    --demo-ticket-width: 320px;
   }
 
   .mob {

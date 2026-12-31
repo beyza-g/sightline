@@ -332,10 +332,10 @@ The canvas cameras keep the engine's own tweens (ADR-5), with these curves and t
 - The pointer or the focus on a card or a label makes that place active. The current place is active first if it is a suggestion. It keeps its amber frame when another card is active. Only the button of a card selects.
 - The panel is not modal: the selectors and the group size stay in use. A new size gives new suggestions; a block, row or seat closes the panel. The seat panel, the zoom buttons, the legend and the actions are hidden.
 - On close the map returns to the camera it had, also after a zoom by hand. A phone returns to the usual camera of the section.
-
 - Compare has three equal cards with the parts of the phone: the current place first with an amber frame, or "En iyi görüş" without a selection, and two difference lines on the others. The category and the chips are gone, and the plan is beside the lines.
 - The three views share one lens, so a farther seat shows a smaller stage. It is the widest that one of them needs, at most 90° (`sharedReach`). Every numbered seat has the whole stage in it. Where it stops at 90°, a close seat can lose the outer part of a side screen; for one person that is so for 214 of 1,100 selections.
 - Below 1,280 px the price is under the name, and below 1,024 px Compare shows the cards of a phone.
+- The confirmation is the view from the seat over the whole width, and the ticket of the phone under the stage, 580 × 220 px for any group. The blue page, the tilted ticket and the sentence about the demo are gone; the ticket itself says that it is a demo. It lands without a turn. Below 1,024 px the title is over the ticket and the button under it.
 
 **Consequences.** Back returns to the event page only from the overview. Forward and a reload open the suggestions and Compare again; the places in them are calculated, not kept. While "Kaç kişisiniz?" is unanswered no layer is opened from the history. The cross-fade compares paths, so it does not run between layers.
 

@@ -329,18 +329,12 @@ export const summary = {
 
 export const confirmation = {
   title: 'Artık ne göreceğini biliyorsun.',
-  text: 'Bu bir tasarım demosu. Gerçek bir bilet düzenlenmedi, ödeme alınmadı.',
   restart: 'Baştan başla',
   /** new, the name of the ticket for screen readers */
   ticket: 'Demo bilet',
   event: 'NOVA ECHO',
   note: 'Demo bilet, girişte geçerli değildir',
-  /** The label and value of each field on the ticket, under the place. */
-  fields: [
-    ['Tarih', '12 Haziran 2027'],
-    ['Sahnede', '21.15'],
-  ],
-  /** The line under the name, and the names of the places' fields (the ticket of a phone). */
+  /** The line under the name, and the names of the places' fields. */
   when: '12 Haziran 2027 · Sahnede 21.15',
   place: { section: 'Blok', row: 'Sıra', seats: 'Koltuk' },
 }
