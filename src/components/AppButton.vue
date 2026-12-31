@@ -3,7 +3,7 @@ import { RouterLink } from 'vue-router'
 
 withDefaults(
   defineProps<{
-    variant?: 'primary' | 'white' | 'outline' | 'glass' | 'faded'
+    variant?: 'primary' | 'white' | 'outline' | 'glass' | 'faded' | 'keep'
     /** Makes it a link to a route that looks like a button. */
     to?: string
   }>(),
@@ -72,6 +72,14 @@ withDefaults(
 }
 .faded:hover:not(:disabled) {
   background: var(--line);
+}
+.keep {
+  border: 2px solid var(--card-ink);
+  background: var(--white);
+  color: var(--card-ink);
+}
+.keep:hover:not(:disabled) {
+  background: var(--white-hover);
 }
 .glass {
   min-height: var(--chip-height);

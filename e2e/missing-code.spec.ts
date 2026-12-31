@@ -1,7 +1,7 @@
 // A file of the app that does not load, as in a page from before a new version (missingCode.ts).
 import { expect, test, type Page } from '@playwright/test'
 
-import { answerSize, panel, proceedButton, title } from './helpers'
+import { answerSize, panel, proceedButton, suggestion, title } from './helpers'
 
 test.use({ viewport: { width: 390, height: 664 }, hasTouch: true })
 
@@ -39,7 +39,7 @@ function pageLoads(page: Page) {
 async function pickBest(page: Page) {
   await answerSize(page, 2)
   await page.getByRole('button', { name: 'Bana öner' }).tap()
-  await page.getByRole('button', { name: /^En iyi görüş/ }).tap()
+  await suggestion(page, 'En iyi görüş').tap()
   await expect(panel(page)).toBeVisible()
 }
 const enter = (page: Page) => page.getByRole('link', { name: 'Yerini seç' }).first().tap()
@@ -216,7 +216,7 @@ test('the summary loads in the background once a place is selected', async ({ pa
   expect(summary()).toEqual([])
 
   await page.getByRole('button', { name: 'Bana öner' }).tap()
-  await page.getByRole('button', { name: /^En iyi görüş/ }).tap()
+  await suggestion(page, 'En iyi görüş').tap()
   await expect.poll(summary).not.toEqual([])
   await page.waitForLoadState('networkidle') // eslint-disable-line playwright/no-networkidle
 

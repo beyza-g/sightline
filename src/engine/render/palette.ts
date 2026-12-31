@@ -147,6 +147,13 @@ export const MAP = {
   labelOffText: '#a7b0c2',
   labelOffEdge: 'rgba(158,172,199,.34)',
   pitLabel: '#a9cbff',
+  // While the suggestions are open: flat blocks, and the suggested ones in the colour of their category.
+  suggestDim: '#1d2a4f',
+  suggestRow: 'rgba(7,11,27,.42)',
+  suggestPit: '#173b9c',
+  suggestStage: ['#fff0d6', '#f0b765'],
+  suggestStageText: '#0a1433',
+  suggestCone: 'rgba(255,178,36,.36)',
 } as const
 
 /** Vignette and grain, over the picture and under the labels (spec §5). */

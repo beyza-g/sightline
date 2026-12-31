@@ -27,7 +27,9 @@ export type {
 export type { RowOption, SectionOption } from './options'
 export type { PlanPlace } from './render/plan'
 export type { FlightStart } from './flight'
-export type { SeatView, SeatViewOptions, ViewPlace, ViewPoint } from './SeatView'
+export { priceDifference, RATING_LEVEL, ratingStep } from './compare'
+export { lineEnd, placeTags, TAG_HEIGHT, type Tag } from './tags'
+export type { Covered, SeatView, SeatViewOptions, ViewPlace, ViewPoint } from './SeatView'
 export type * from './types'
 
 /** Logic works at once, also in Node. Each engine has its own geometry copy and caches. */
@@ -72,7 +74,7 @@ export function createVenueEngine(source: VenueGeometry) {
     whenReady: images.whenReady,
     /** Short steps that make the first picture of a SeatView quick. After whenReady. */
     prepareView: renderView.prepare,
-    SeatView: createSeatView(images, describeView, renderView),
+    SeatView: createSeatView(venue.geometry, images, describeView, renderView),
     MapView: createMapView(venue, groups, images, drawMap),
     drawPlan: createPlanRenderer(venue.geometry),
     formatPrice,

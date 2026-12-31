@@ -1,0 +1,95 @@
+// @vitest-environment node
+// The seat view never shows less of the stage than the seat sees (ADR-19).
+import { describe, expect, it } from 'vitest'
+
+import geometryJson from '../../../design/venue-geometry.json'
+import { createVenueEngine, type VenueGeometry } from '..'
+import { STAGE_CENTRED, stageReach, WIDEST } from '../lens'
+import { createShot, type ViewCamera } from '../render/shot'
+
+const engine = createVenueEngine(geometryJson as unknown as VenueGeometry)
+const { geometry, describeView } = engine
+const LIMIT = Math.tan((WIDEST / 2) * (Math.PI / 180))
+
+const shot = (width: number, height: number, cam: ViewCamera) =>
+  createShot({} as CanvasRenderingContext2D, width, height, cam)
+const reachOf = (place: Parameters<typeof describeView>[0]) =>
+  stageReach(geometry, place, describeView(place).screens)
+
+/** The small and the wide card of Compare, and the ticket with what is above it. */
+const BOXES = [
+  { width: 171, height: 120, frame: undefined },
+  { width: 366, height: 168, frame: undefined },
+  { width: 390, height: 643, frame: { left: 0, width: 390, height: 325 } },
+]
+
+describe('the lens for the whole stage', () => {
+  it.each(BOXES)('has both sides of the stage in $width×$height, from every seat', (box) => {
+    const { width, height, frame } = box
+    const missing: string[] = []
+    for (const seat of engine.allSeats) {
+      const { project } = shot(width, height, { ...seat, reach: reachOf(seat), frame })
+      for (const x of [-11, 11]) {
+        for (const y of [0, -9]) {
+          const at = project([x, y, 1.5])[0]
+          if (at < 0 || at > width) missing.push(`${seat.id}: ${at}`)
+        }
+      }
+    }
+    expect(missing).toEqual([])
+  })
+
+  it('has the side screens that a seat sees, up to the widest lens', () => {
+    const missing: string[] = []
+    let checked = 0
+    for (const seat of engine.allSeats) {
+      const reach = reachOf(seat)
+      if (reach >= LIMIT) continue
+      const { project } = shot(171, 169, { ...seat, reach })
+      const seen = describeView(seat).screens
+      for (const { id, x, y } of geometry.screens) {
+        if (seen[id] < 8) continue
+        for (const edge of x) {
+          const at = project([edge, y, 5])[0]
+          if (at < 0 || at > 171) missing.push(`${seat.id}, ${id}: ${at}`)
+          checked++
+        }
+      }
+    }
+    expect(missing).toEqual([])
+    expect(checked).toBeGreaterThan(1000)
+  })
+
+  it('stops at 110 degrees close to the stage', () => {
+    expect(reachOf(engine.standingGroup(2, 0, 1.6))).toBeCloseTo(LIMIT)
+    expect(reachOf(engine.standingGroup(2, 10, 2))).toBeCloseTo(LIMIT)
+  })
+
+  it('puts the stage halfway up in Compare, without a change of the lens', () => {
+    const off: string[] = []
+    for (const { width, height } of BOXES.slice(0, 2)) {
+      for (const seat of engine.allSeats) {
+        const cam = { ...seat, reach: reachOf(seat) }
+        const usual = shot(width, height, cam)
+        const centred = shot(width, height, { ...cam, level: STAGE_CENTRED })
+        const [top, bottom] = [11.8, 0].map((z) => centred.project([0, -2.5, z])[1])
+        if (Math.abs((top! + bottom!) / 2 - height / 2) > 0.01)
+          off.push(`${seat.id}: ${top}, ${bottom}`)
+        if (centred.focal !== usual.focal) off.push(`${seat.id}: ${centred.focal}`)
+      }
+    }
+    expect(off).toEqual([])
+  })
+
+  it('is never closer than the lens of the other views', () => {
+    const closer: string[] = []
+    for (const { width, height } of BOXES) {
+      for (const seat of engine.allSeats) {
+        const usual = shot(width, height, seat).focal
+        const whole = shot(width, height, { ...seat, reach: reachOf(seat) }).focal
+        if (whole > usual) closer.push(`${seat.id}: ${whole} over ${usual}`)
+      }
+    }
+    expect(closer).toEqual([])
+  })
+})

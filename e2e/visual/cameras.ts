@@ -7,6 +7,12 @@ export interface PlaceCamera {
   kind: 'view' | 'plan'
   place: PlaceRef
   lines?: boolean
+  /** The lens for the whole stage, in a box of this size (ADR-19). CSS pixels. */
+  whole?: [width: number, height: number]
+  /** The stage halfway up, as in Compare. */
+  centred?: boolean
+  /** Pixels at the bottom that the ticket covers. */
+  coveredBottom?: number
 }
 
 export interface MapCamera {
@@ -21,12 +27,16 @@ export interface MapCamera {
   insetRight?: number
   /** Hover this seat, with a group of this size. */
   hover?: { seat: string; size: number }
+  /** The suggestions of a group of this size, above their sheet. */
+  suggestions?: { size: number; insetTop: number; insetBottom: number }
 }
 
 export type Camera = PlaceCamera | MapCamera
 
 const D7 = { seat: 'D7-4', size: 3 }
 const L4 = { seat: 'L4-6', size: 2 }
+const C8 = { seat: 'C8-11', size: 2 }
+const L1 = { seat: 'L1-10', size: 2 }
 const DESKTOP: [number, number] = [1440, 900]
 
 export const CAMERAS: Camera[] = [
@@ -62,5 +72,15 @@ export const CAMERAS: Camera[] = [
     size: DESKTOP,
     sectionId: 'D',
     hover: { seat: 'D7-4', size: 3 },
+  },
+  // The phone screens of ADR-19: Compare, the ticket, and the map of the suggestions.
+  { name: 'view-whole-C8-small', kind: 'view', place: C8, whole: [171, 169], centred: true },
+  { name: 'view-whole-C8-ticket', kind: 'view', place: C8, whole: [390, 643], coveredBottom: 318 },
+  { name: 'view-whole-L1-ticket', kind: 'view', place: L1, whole: [390, 643], coveredBottom: 318 },
+  {
+    name: 'map-suggestions-mobile',
+    kind: 'map',
+    size: [390, 643],
+    suggestions: { size: 2, insetTop: 56, insetBottom: 389 },
   },
 ]

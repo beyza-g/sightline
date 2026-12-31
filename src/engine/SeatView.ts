@@ -2,14 +2,28 @@ import { FLIGHT_TIME, flightCamera, type FlightStart } from './flight'
 import type { Images } from './images'
 import { clamp, easeInOutCubic, easeOutPower2, lerp, prefersReducedMotion } from './math'
 import { ViewLayers, type createViewRenderer, type ViewCamera } from './render/view'
+import { STAGE_CENTRED, stageReach, type SeenScreens } from './lens'
 import type { Sight } from './sight'
-import type { Place } from './types'
+import type { LinkedGeometry, Place } from './types'
 
 export interface SeatViewOptions {
   /** Lower resolution, for the suggestion cards. */
   thumb?: boolean
   /** The LED wall plays for 5 s after each arrival, then holds. Without it the wall is still. */
   live?: boolean
+  /**
+   * The whole width of the stage is in the picture, and the side screens that the place sees
+   * (ADR-19). A taller box shows more sky and crowd, and not a closer stage.
+   */
+  wholeStage?: boolean
+  /** With wholeStage: the stage is halfway up the picture, with less of the dark ground below it. */
+  centred?: boolean
+}
+
+/** What other things cover of the canvas, in CSS pixels. The stage stays beside them. */
+export interface Covered {
+  left?: number
+  bottom?: number
 }
 
 /** A group, a point, or journeyCamera(). */
@@ -30,6 +44,7 @@ export function ledProgress(u: number) {
 }
 
 export function createSeatView(
+  geometry: LinkedGeometry,
   images: Images,
   describeView: Sight['describeView'],
   renderView: ReturnType<typeof createViewRenderer>,
@@ -43,6 +58,9 @@ export function createSeatView(
     private cam: ViewCamera | null = null
     private blockedBy: string | null = null
     private showLines = false
+    /** The side screens that the place sees. */
+    private screens: SeenScreens = { left: 0, right: 0 }
+    private covered: Covered = {}
     private raf = 0
     private moving = false
     /** The camera is between two places. Not true while it only settles. */
@@ -84,7 +102,9 @@ export function createSeatView(
     go(place: ViewPlace, duration?: number) {
       if (this.dead) return
       const target = { x: place.x, y: place.y, eye: place.eye, nearLimit: place.nearLimit }
-      this.blockedBy = describeView(place).blockedBy
+      const view = describeView(place)
+      this.blockedBy = view.blockedBy
+      this.screens = view.screens
       cancelAnimationFrame(this.raf)
       this.moving = false
       // A new place during a flight: from the seat it flew to, not from the air.
@@ -245,6 +265,30 @@ export function createSeatView(
       this.raf = requestAnimationFrame(() => this.draw())
     }
 
+    /** Keeps the stage beside what covers the canvas. */
+    setCovered(value: Covered) {
+      this.covered = value
+      this.resize()
+    }
+
+    /** The camera with the lens for the whole stage. */
+    private lens(cam: ViewCamera, width: number, height: number): ViewCamera {
+      if (!this.options.wholeStage) return cam
+      const k = width / this.canvas.clientWidth
+      const { left = 0, bottom = 0 } = this.covered
+      return {
+        ...cam,
+        reach: stageReach(geometry, cam, this.screens),
+        level: this.options.centred ? STAGE_CENTRED : undefined,
+        frame: {
+          left: left * k,
+          width: Math.max(1, width - left * k),
+          // On a very low screen the stage goes behind what covers it, and does not vanish.
+          height: Math.max(height * 0.3, height - bottom * k),
+        },
+      }
+    }
+
     /** The box changed. */
     resize() {
       this.layers.clear()
@@ -255,7 +299,8 @@ export function createSeatView(
       if (this.dead || !this.cam || !images.isReady() || !this.size()) return
       const { width, height } = this.canvas
       const { showLines, blockedBy, phase } = this
-      renderView(this.ctx, width, height, this.cam, { showLines, blockedBy, phase, layers })
+      const cam = this.lens(this.cam, width, height)
+      renderView(this.ctx, width, height, cam, { showLines, blockedBy, phase, layers })
     }
 
     destroy() {

@@ -17,13 +17,13 @@ export interface Lens {
   rightY: number
   focal: number
   horizonY: number
-  /** Canvas width. */
-  width: number
+  /** The middle of the picture. */
+  centreX: number
 }
 
 /** The camera of one frame, and the drawing steps that go through it. */
 export function createProjector(ctx: CanvasRenderingContext2D, lens: Lens) {
-  const { x, y, eye, forwardX, forwardY, rightX, rightY, focal, horizonY, width } = lens
+  const { x, y, eye, forwardX, forwardY, rightX, rightY, focal, horizonY, centreX } = lens
 
   // World point -> [right, forward, up] in metres from the eye.
   const toCamera = (p: Vec3): Vec3 => {
@@ -34,7 +34,7 @@ export function createProjector(ctx: CanvasRenderingContext2D, lens: Lens) {
 
   // Camera point -> canvas pixels.
   const toScreen = (v: Vec3): Vec2 => [
-    width / 2 + (focal * v[0]) / v[1],
+    centreX + (focal * v[0]) / v[1],
     horizonY - (focal * v[2]) / v[1],
   ]
 

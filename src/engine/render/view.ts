@@ -85,7 +85,7 @@ export function createViewRenderer({ geometry, crowd, images, art }: ViewDeps) {
   })
 
   function drawSky(shot: Shot) {
-    const { ctx, width, height, cam, focal, horizonY } = shot
+    const { ctx, width, height, cam, focal, horizonY, centreX, lensHeight } = shot
     ctx.globalCompositeOperation = 'source-over'
     ctx.globalAlpha = 1
     const sky = ctx.createLinearGradient(0, horizonY - height * 0.75, 0, horizonY)
@@ -97,7 +97,7 @@ export function createViewRenderer({ geometry, crowd, images, art }: ViewDeps) {
       const hillWidth = focal * 1.55
       const hillHeight = (hillWidth * HILL_SIZE[1]) / HILL_SIZE[0]
       const yaw = Math.atan2(cam.x, cam.y + 2.5)
-      let x = width / 2 - yaw * focal * 0.9 - hillWidth * 0.5
+      let x = centreX - yaw * focal * 0.9 - hillWidth * 0.5
       while (x > 0) x -= hillWidth * 2
       for (let i = 0; x < width; i++, x += hillWidth) {
         ctx.save()
@@ -105,7 +105,7 @@ export function createViewRenderer({ geometry, crowd, images, art }: ViewDeps) {
         ctx.scale(i % 2 ? -1 : 1, 1)
         ctx.drawImage(hill, 0, 0, hillWidth + 1, hillHeight)
         for (const light of townLights) {
-          const r = (light.size * height) / 190
+          const r = (light.size * lensHeight) / 190
           ctx.drawImage(
             art.practical(),
             light.x * hillWidth - r,

@@ -5,6 +5,7 @@ import { restrictedFrom } from '../venue'
 import type { Vec3 } from './project3d'
 import { placeBand } from './band'
 import type { StageArt } from './stageArt'
+import { coneEnds } from './plan'
 import { AMBER, CATEGORY_COLORS, MAP, TERRACE_COLORS, withAlpha } from './palette'
 import { BLOOM_STRENGTH, createMapArt, type MapArt } from './mapArt'
 import {
@@ -61,6 +62,14 @@ export interface MapFrame {
   selectionIn: number
   ghost: Ghost | null
   groupSize: number
+  suggested?: SuggestedPlaces | null
+}
+
+/** The map while the suggestions are open: only where they are, without names and prices. */
+export interface SuggestedPlaces {
+  groups: readonly Group[]
+  /** The opacity of the sight cone of each, 0 to 1. */
+  cones: readonly number[]
 }
 
 /** Where things ended up on the canvas, for hit testing. */
@@ -188,6 +197,10 @@ export function createMapRenderer({ geometry, scene, art: stageArt }: MapDeps) {
     art ??= createMapArt(stageArt)
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
     drawGround()
+    if (frame.suggested) {
+      drawSuggested(frame.suggested)
+      return hits
+    }
     drawPit()
     drawStage()
     drawPitCrowd()
@@ -225,6 +238,57 @@ export function createMapRenderer({ geometry, scene, art: stageArt }: MapDeps) {
         [...arcPoints(37.4, -78, 78, 0, 40), ...arcPoints(16, 78, -78, 0, 40)],
         MAP.concourse,
       )
+    }
+
+    function drawSuggested({ groups, cones }: SuggestedPlaces) {
+      fillPoly([...arcPoints(14, -78, 78, 0, 40), [2, 0, 0], [-2, 0, 0]], MAP.suggestPit)
+      const chosen = new Set(groups.map((group) => group.section.id))
+      ctx.lineWidth = Math.max(0.6, scale * 0.08)
+      for (const section of geometry.sections) {
+        const { rows, edges } = terraces.get(section.id)!
+        const color = chosen.has(section.id) ? CATEGORY_COLORS[section.category]! : MAP.suggestDim
+        for (const row of rows) fillPoly(row, color)
+        ctx.beginPath()
+        edges.slice(1).forEach(traceLine)
+        ctx.strokeStyle = MAP.suggestRow
+        ctx.stroke()
+      }
+
+      const corners: Vec3[] = [
+        [-STAGE_X, -10, 1.5],
+        [STAGE_X, -10, 1.5],
+        [STAGE_X, 0, 1.5],
+        [-STAGE_X, 0, 1.5],
+      ]
+      const [x, y, k] = project(0, -5, 1.5)
+      const light = ctx.createRadialGradient(x, y, 0, x, y, k * 12)
+      MAP.suggestStage.forEach((color, i) => light.addColorStop(i, color))
+      fillPoly(corners, light)
+
+      groups.forEach((group, i) => {
+        if (!cones[i]) return
+        const [a, b] = coneEnds(group)
+        ctx.globalAlpha = cones[i]
+        ctx.beginPath()
+        trace(ctx, [
+          [group.x, group.y, group.z],
+          [...a, 1.5],
+          [...b, 1.5],
+        ])
+        ctx.fillStyle = MAP.suggestCone
+        ctx.fill()
+        ctx.strokeStyle = AMBER
+        ctx.lineWidth = 1.4
+        ctx.stroke()
+      })
+      ctx.globalAlpha = 1
+
+      // Over the cone.
+      ctx.fillStyle = MAP.suggestStageText
+      ctx.font = `700 ${clamp(k * 3.6, 12, 16)}px Archivo, sans-serif`
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillText('Sahne', x, y)
     }
 
     function drawPit() {

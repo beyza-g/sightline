@@ -69,7 +69,7 @@ export function createStructures(
 
   /** One face of a truss tower. */
   function drawLattice(shot: Shot, A: Vec2, B: Vec2, z0: number, z1: number) {
-    const { ctx, height, fillPoly, toCamera, toScreen, drawSegment } = shot
+    const { ctx, lensHeight, fillPoly, toCamera, toScreen, drawSegment } = shot
     fillPoly(
       [
         [...A, z0],
@@ -79,7 +79,7 @@ export function createStructures(
       ],
       VIEW.tower,
     )
-    ctx.lineWidth = Math.max(1, height / 620)
+    ctx.lineWidth = Math.max(1, lensHeight / 620)
     ctx.strokeStyle = VIEW.truss
     ctx.beginPath()
     for (let i = 0; i <= LATTICE_STEPS; i++) {
@@ -111,7 +111,7 @@ export function createStructures(
   }
 
   function screenItems(shot: Shot): DepthItem[] {
-    const { ctx, cam, height, depthOf, fillPoly, drawTexturedQuad, drawSegment } = shot
+    const { ctx, cam, lensHeight, depthOf, fillPoly, drawTexturedQuad, drawSegment } = shot
     return geometry.screens.map((screen) => {
       const [a, b] = screen.x
       const y = screen.y
@@ -157,7 +157,7 @@ export function createStructures(
           if (cam.x > b) side(b)
           if (cam.y <= y + 0.05) {
             ctx.strokeStyle = VIEW.screenBack
-            ctx.lineWidth = Math.max(1, height / 700)
+            ctx.lineWidth = Math.max(1, lensHeight / 700)
             for (let i = 1; i < 5; i++) {
               drawSegment([lerp(a, b, i / 5), y, c], [lerp(a, b, i / 5), y, d])
               drawSegment([a, y, lerp(c, d, i / 5)], [b, y, lerp(c, d, i / 5)])
@@ -169,7 +169,7 @@ export function createStructures(
   }
 
   function deskItem(shot: Shot): DepthItem {
-    const { ctx, cam, height, depthOf, pixelsAt, project, toCamera, toScreen } = shot
+    const { ctx, cam, lensHeight, depthOf, pixelsAt, project, toCamera, toScreen } = shot
     const { fillPoly, drawSegment, drawTexturedQuad } = shot
     const [x0, x1] = desk.x
     const [y0, y1] = desk.y
@@ -278,13 +278,13 @@ export function createStructures(
         drawBox(0, desk.console[1], VIEW.deskConsole)
         // The seams of the panels at the back of the console.
         ctx.strokeStyle = VIEW.deskSeam
-        ctx.lineWidth = Math.max(1, height / 700)
+        ctx.lineWidth = Math.max(1, lensHeight / 700)
         for (let i = 1; i < 4; i++) {
           const x = lerp(x0, x1, i / 4)
           drawSegment([x, y1, 0], [x, y1, desk.console[1]])
         }
         ctx.strokeStyle = VIEW.deskEdge
-        ctx.lineWidth = Math.max(1, height / 520)
+        ctx.lineWidth = Math.max(1, lensHeight / 520)
         drawSegment([x0, y1, desk.console[1]], [x1, y1, desk.console[1]])
         drawPosts(y1)
         drawBox(desk.canopy[0], desk.canopy[1], VIEW.deskCanopy)
@@ -294,7 +294,7 @@ export function createStructures(
         }
         // The working light under the canopy.
         ctx.strokeStyle = VIEW.deskLight
-        ctx.lineWidth = Math.max(1, height / 420)
+        ctx.lineWidth = Math.max(1, lensHeight / 420)
         drawSegment([x0 + 0.3, y1, desk.canopy[0]], [x1 - 0.3, y1, desk.canopy[0]])
       },
     ]

@@ -36,6 +36,8 @@ export interface MapState {
   overviewInsets?: MapInsets
   /** The zoom buttons of desktop. Default: the steps of a phone, counted from the overview. */
   zoom?: ZoomSteps
+  /** The suggestions, on a flat map of the whole venue; null when they are closed. */
+  suggested?: { groups: readonly Group[]; active: number } | null
   /** Of the glide, in ms. Default: by what changed (MOTIONS); 0 = jump. */
   duration?: number
 }
@@ -77,6 +79,7 @@ const MOTIONS = {
   step: { duration: 320, ease: easeOutPower2 },
 } satisfies Record<string, Motion>
 const SELECT_TIME = 180 // ms
+const CONE_TIME = 300 // ms, from one suggestion to the next (ADR-19)
 
 const NO_INSETS: MapInsets = { left: 0, right: 0, top: 0, bottom: 0 }
 const sameInsets = (a: MapInsets, b: MapInsets) =>
@@ -105,6 +108,9 @@ export function createMapView(
     private selection: Group | null = null
     private groupSize = 2
     private steps = PHONE_STEPS
+    private suggested: { groups: readonly Group[]; active: number } | null = null
+    private cones: number[] = []
+    private coneFrame = 0
     private ghost: Ghost | null = null
     private keyboardSeat: Seat | null = null
     private hoveredSection: string | null = null
@@ -186,7 +192,8 @@ export function createMapView(
       const narrow = freeWidth < 700
       const pitch = narrow ? 1.42 : 1.0
       const scale = Math.min(
-        (freeWidth * (narrow ? 0.99 * NARROW_CROP : 0.93)) / (narrow ? 69.5 : 72),
+        (freeWidth * (narrow ? 0.99 * (this.suggested ? 1 : NARROW_CROP) : 0.93)) /
+          (narrow ? 69.5 : 72),
         (freeHeight * 0.98) / (50 * Math.sin(pitch) + (narrow ? 4 : 5)),
       )
       return { x: 0, y: narrow ? 12.5 : 11.2, z: 3, scale, pitch }
@@ -273,8 +280,11 @@ export function createMapView(
     set(next: MapState) {
       if (this.dead) return
       const { sectionId, selection, groupSize, insets, overviewInsets, duration } = next
+      const opened = next.suggested !== undefined && !next.suggested !== !this.suggested
+      if (next.suggested !== undefined) this.suggest(next.suggested)
       if (next.zoom) this.steps = next.zoom
       const cameraChanged =
+        opened ||
         (sectionId !== undefined && sectionId !== this.sectionId) ||
         (insets !== undefined && !sameInsets(insets, this.insets)) ||
         (selection !== undefined && selection?.key !== this.selection?.key)
@@ -298,6 +308,35 @@ export function createMapView(
       } else {
         this.redraw()
       }
+    }
+
+    /** The camera is on its way, so the places on the screen are not their last ones. */
+    get isFlying() {
+      return this.flying
+    }
+
+    /** The cone fades over from the last suggestion to the active one. */
+    private suggest(next: typeof this.suggested) {
+      const isSame =
+        !!next && !!this.suggested && next.groups[0]?.key === this.suggested.groups[0]?.key
+      if (isSame && next.active === this.suggested!.active) return
+      this.suggested = next
+      cancelAnimationFrame(this.coneFrame)
+      if (!next) return
+      const end = next.groups.map((_, i) => (i === next.active ? 1 : 0))
+      const from = this.cones
+      if (!isSame || prefersReducedMotion()) {
+        this.cones = end
+        return
+      }
+      const startTime = performance.now()
+      const frame = (now: number) => {
+        const k = easeOutPower2(clamp((now - startTime) / CONE_TIME, 0, 1))
+        this.cones = end.map((value, i) => lerp(from[i] ?? 0, value, k))
+        this.redraw()
+        if (k < 1) this.coneFrame = requestAnimationFrame(frame)
+      }
+      this.coneFrame = requestAnimationFrame(frame)
     }
 
     /**
@@ -527,6 +566,7 @@ export function createMapView(
           : 1,
         ghost: this.ghost,
         groupSize: this.groupSize,
+        suggested: this.suggested && { groups: this.suggested.groups, cones: this.cones },
       })
       this.handlers.drawn?.()
     }
@@ -793,6 +833,7 @@ export function createMapView(
 
     destroy() {
       this.dead = true
+      cancelAnimationFrame(this.coneFrame)
       this.stop()
       this.observer.disconnect()
       this.listeners.abort()

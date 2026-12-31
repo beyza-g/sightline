@@ -19,6 +19,7 @@ import {
   SEAT_D7_4,
   SECTIONS,
   showDetails,
+  suggestion,
   title,
 } from './helpers'
 
@@ -342,9 +343,7 @@ test.describe('panel, suggestions, compare', () => {
     await expect(sheet(page).getByRole('img').first()).toHaveAccessibleName(
       /^C Blok, sıra 8, koltuk 5–7 konumundan sahne görünümü: Mükemmel görüş, /,
     )
-    await sheet(page)
-      .getByRole('button', { name: /^Dengeli/ })
-      .click()
+    await suggestion(page, 'Dengeli').click()
 
     await expect(sheet(page)).toHaveCount(0)
     await expectSection(page, 'H Blok')
@@ -604,9 +603,7 @@ for (const width of [390, 320]) {
       const overflow = (selector: string) =>
         page.locator(selector).evaluate((e) => e.scrollWidth - e.clientWidth)
       expect(await overflow('.sheet')).toBe(0)
-      await sheet(page)
-        .getByRole('button', { name: /^Dengeli/ })
-        .click()
+      await suggestion(page, 'Dengeli').click()
       await glide(page)
       expect(await overflow('.bottom-sheet')).toBe(0)
 
@@ -621,8 +618,8 @@ for (const width of [390, 320]) {
     test('each suggestion card and its number on the map stay in step', async ({ page }) => {
       await openVenue(page)
       await page.getByRole('button', { name: 'Bana öner' }).click()
-      await expect(sheet(page).getByRole('heading')).toHaveText('Sana 3 öneri')
-      const marker = (n: number) => sheet(page).getByRole('button', { name: `Öneri ${n}` })
+      await expect(sheet(page).getByRole('heading', { level: 2 })).toHaveText('Sana 3 öneri')
+      const marker = (n: number) => sheet(page).getByRole('button', { name: `Öneri ${n}: ` })
       const card = (n: number) =>
         sheet(page)
           .getByRole('listitem')
@@ -647,63 +644,64 @@ for (const width of [390, 320]) {
       await card(2).evaluate((e) => e.scrollIntoView({ inline: 'start', block: 'nearest' }))
       await expect(marker(2)).toHaveAttribute('aria-current', 'true')
 
-      await sheet(page)
-        .getByRole('button', { name: /^Dengeli/ })
-        .click()
+      await suggestion(page, 'Dengeli').click()
       await expect(title(page)).toHaveText('H Blok, sıra 11, koltuk 11–13')
     })
 
     test('a restricted suggestion is marked by more than its colour', async ({ page }) => {
       await openVenue(page, 2)
       await page.getByRole('button', { name: 'Bana öner' }).click()
-      // Every card says its rating in words, and a restricted one has the bars of RatingChip.
+      // Every card says its rating in words and in bars, and a restricted one says what is hidden.
       for (const item of await sheet(page).getByRole('listitem').all()) {
         await expect(item).toContainText(/(Mükemmel|İyi|Kısıtlı) görüş/)
         const restricted = (await item.innerText()).includes('Kısıtlı görüş')
-        await expect(item.locator('.facts .bars')).toHaveCount(restricted ? 1 : 0)
+        await expect(item.locator('.facts .bars i.on')).toHaveCount(restricted ? 1 : 3)
       }
+      await expect(sheet(page).getByText('Sağ ekran görünmüyor')).toHaveCount(1)
     })
 
-    test('compare has one place at a time, and the view stays where it is', async ({ page }) => {
+    test('compare has every place at once, without a selection', async ({ page }) => {
       await openVenue(page)
       await page.getByRole('button', { name: 'Bana öner' }).click()
       await sheet(page).getByRole('button', { name: 'Karşılaştır' }).click()
-      const tabs = compare(page).getByRole('tab')
-      await expect(tabs).toHaveText(['C · 8', 'H · 11', 'Sol Yan'])
-      await expect(compare(page)).toContainText('Diğer yerler buna göre karşılaştırılır.')
-      const view = compare(page).getByRole('img', { name: /sahne görünümü/ })
-      await glide(page) // past the slide-in
-      const before = await view.boundingBox()
-
-      await tabs.nth(1).click()
-      await expect(compare(page).getByRole('heading', { level: 3 })).toHaveText(
-        'H Blok, sıra 11, koltuk 11–13',
-      )
-      await expect(compare(page)).toContainText('daha uzak')
-      expect(await view.boundingBox()).toEqual(before)
-
-      await tabs.nth(1).press('ArrowRight')
-      await expect(tabs.nth(2)).toBeFocused()
-      await expect(tabs.nth(2)).toHaveAttribute('aria-selected', 'true')
-      await tabs.nth(2).press('ArrowRight')
-      await expect(tabs.nth(0)).toBeFocused()
-      await tabs.nth(0).press('End')
-      expect(await view.boundingBox()).toEqual(before)
-
-      const choose = compare(page).getByRole('button', { name: /^Bu yeri seç/ })
-      await expect(choose).toBeInViewport({ ratio: 1 })
-      await tabs.nth(1).click()
-      await choose.click()
+      const cards = compare(page).locator('.card')
+      await expect(cards).toHaveCount(3)
+      await expect(cards.locator('.top-left')).toHaveText([
+        'En iyi görüş',
+        'Dengeli',
+        'En uygun fiyat',
+      ])
+      await expect(compare(page)).toContainText('Diğer iki öneri')
+      await expect(compare(page)).not.toContainText('Şu anki seçimin')
+      await expect(cards.getByRole('button')).toHaveText([
+        /^C Blok'u seç/,
+        /^H Blok'u/,
+        /^Sol Yan'ı/,
+      ])
+      // The first card has its rating in full; the others have two lines against it.
+      await expect(cards.nth(0)).toContainText('Mükemmel görüş')
+      await expect(cards.nth(1).locator('.lines li')).toHaveText([
+        'Mükemmel görüş,  Aynı görüş',
+        '1.500 ₺ daha uygun',
+      ])
+      await expect(cards.nth(2).locator('.lines li')).toHaveText([
+        'Kısıtlı görüş,  Daha zayıf görüş',
+        '3.900 ₺ daha uygun',
+      ])
+      await cards.nth(1).getByRole('button').click()
       await expect(title(page)).toHaveText('H Blok, sıra 11, koltuk 11–13')
 
-      // With a selection the first tab keeps it, and Back only closes Compare.
       await showDetails(page)
       await panel(page)
         .getByRole('button', { name: /^Başka yerlerle karşılaştır/ })
         .click()
-      await expect(compare(page).getByRole('button', { name: /^Bununla kal/ })).toBeVisible()
-      await tabs.nth(1).click()
-      await expect(compare(page).getByRole('button', { name: /^Bu yere geç/ })).toBeVisible()
+      await expect(cards.nth(0).locator('.top-left')).toHaveText('Şu anki seçimin')
+      await expect(compare(page)).toContainText('Ya da bunlardan birine geç')
+      await expect(cards.getByRole('button')).toHaveText([
+        /^Bununla kal/,
+        /^C Blok'a geç/,
+        /^Sol Yan'a geç/,
+      ])
       await page.goBack()
       await expect(compare(page)).toHaveCount(0)
       await expect(title(page)).toHaveText('H Blok, sıra 11, koltuk 11–13')
@@ -1086,9 +1084,7 @@ for (const viewport of [DESKTOP, { width: 390, height: 844 }]) {
       await page.getByRole('link', { name: 'Yerini seç' }).first().click()
       await page.getByRole('button', { name: '3 kişi', exact: true }).click()
       await suggest(page).click()
-      await sheet(page)
-        .getByRole('button', { name: /^Dengeli/ })
-        .click()
+      await suggestion(page, 'Dengeli').click()
       await expect(title(page)).toHaveText('H Blok, sıra 11, koltuk 11–13')
       await expect(panel(page)).toBeFocused()
     }
@@ -1135,7 +1131,7 @@ for (const viewport of [DESKTOP, { width: 390, height: 844 }]) {
       await openH(page)
       await openCompare(page)
       await page.reload()
-      await expect(compare(page).locator('.column, [role=tab]')).toHaveCount(3)
+      await expect(compare(page).locator('.column, .card')).toHaveCount(3)
       await page.goBack()
       await expect(compare(page)).toHaveCount(0)
       await expect(sheet(page)).toBeVisible()
@@ -1485,3 +1481,117 @@ for (const viewport of [
     })
   })
 }
+
+// The phone screens of ADR-19 fit between the bars of a browser, and only the views give way.
+for (const [width, height] of [
+  [390, 675],
+  [375, 600],
+  [320, 568],
+] as const) {
+  test.describe(`suggestions, Compare and the ticket at ${width}×${height}`, () => {
+    test.use({ viewport: { width, height }, hasTouch: true })
+
+    /** The parts of a selector that are wider or higher than their box. */
+    const overflowing = (page: Page, selector: string) =>
+      page
+        .locator(selector)
+        .evaluateAll((all) =>
+          all
+            .filter((e) => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1)
+            .map((e) => `${e.className}: ${e.textContent}`),
+        )
+
+    for (const size of [1, 2, 5, 8]) {
+      test(`for ${size}`, async ({ page }) => {
+        await openVenue(page, size)
+        await page.getByRole('button', { name: 'Bana öner' }).click()
+        const labels = sheet(page).getByRole('button', { name: /^Öneri \d/ })
+        await expect(labels).toHaveCount(3)
+        // Apart from each other, under the title and above the cards.
+        const top = (await page.locator('.sheet').boundingBox())!.y
+        const boxes = await labels
+          .locator('.pill')
+          .evaluateAll((all) => all.map((e) => e.getBoundingClientRect().toJSON() as DOMRect))
+        boxes.forEach((box, i) => {
+          expect(box.left).toBeGreaterThanOrEqual(0)
+          expect(box.right).toBeLessThanOrEqual(width)
+          expect(box.top).toBeGreaterThanOrEqual(32 + 56)
+          expect(box.bottom).toBeLessThanOrEqual(top)
+          for (const other of boxes.slice(i + 1)) {
+            const apart =
+              box.right < other.left ||
+              other.right < box.left ||
+              Math.abs(box.top - other.top) >= 44
+            expect(apart).toBe(true)
+          }
+        })
+        await expect(suggestion(page, 'En iyi görüş')).toBeInViewport({ ratio: 1 })
+
+        await sheet(page).getByRole('button', { name: 'Karşılaştır' }).click()
+        const cards = compare(page).locator('.card')
+        await expect(cards).toHaveCount(3)
+        await glide(page) // past the slide-in
+        for (const button of await cards.getByRole('button').all()) {
+          await expect(button).toBeInViewport({ ratio: 1 })
+        }
+        expect(await overflowing(page, '.compare, .cards, .title, .lines')).toEqual([])
+        // A label on a view is never cut off by its card.
+        const cut = await cards.locator('.top-left, .bottom-right').evaluateAll((all) =>
+          all
+            .filter((e) => {
+              const [tag, view] = [e, e.parentElement!].map((x) => x.getBoundingClientRect())
+              return tag!.left < view!.left || tag!.right > view!.right
+            })
+            .map((e) => e.textContent),
+        )
+        expect(cut).toEqual([])
+        for (const line of await cards.locator('.lines li').all()) {
+          expect((await line.boundingBox())!.height).toBeLessThan(22)
+          await expect(line).toHaveCSS('color', 'rgb(10, 20, 51)') // only the bars have a colour
+        }
+
+        await cards.nth(2).getByRole('button').click()
+        await proceedButton(page).click()
+        await page.getByRole('button', { name: 'Demoyu tamamla' }).click()
+        const ticket = page.getByRole('article', { name: 'Demo bilet' })
+        await expect(page.getByRole('button', { name: 'Baştan başla' })).toBeInViewport({
+          ratio: 1,
+        })
+        await expect(ticket).toBeInViewport({ ratio: 0.99 })
+        expect((await ticket.boundingBox())!.height).toBeCloseTo(196)
+        expect(await overflowing(page, '.pass, .pass .body, .pass .stub, .front h1')).toEqual([])
+      })
+    }
+  })
+}
+
+test.describe('the phone screens for a standing place', () => {
+  test.use({ viewport: { width: 390, height: 675 }, hasTouch: true })
+
+  test('Compare and the ticket have no row and no seat', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await openVenue(page, 2)
+    await choose(page, 'Blok', 'Ayakta alan')
+    await page.getByRole('button', { name: /^Ayakta alan, 2 kişi/ }).focus()
+    await page.keyboard.press('Enter')
+    await expect(title(page)).toHaveText('Ayakta alan, 2 kişi')
+    await page.getByRole('button', { name: 'Bana öner' }).click()
+    // Without motion a label shows its card at once.
+    const third = sheet(page).getByRole('button', { name: /^Öneri 3/ })
+    await third.focus()
+    await page.keyboard.press('Enter')
+    await expect(third).toHaveAttribute('aria-current', 'true')
+    await expect(suggestion(page, 'En uygun fiyat')).toBeInViewport({ ratio: 1 })
+
+    await sheet(page).getByRole('button', { name: 'Karşılaştır' }).click()
+    const first = compare(page).locator('.card').first()
+    await expect(first.getByRole('heading')).toHaveText('Ayakta')
+    await expect(first).not.toContainText(/sıra|koltuk/i)
+    await first.getByRole('button', { name: /^Bununla kal/ }).click()
+    await proceedButton(page).click()
+    await page.getByRole('button', { name: 'Demoyu tamamla' }).click()
+    const ticket = page.getByRole('article', { name: 'Demo bilet' })
+    await expect(ticket.locator('dl')).toHaveText(/^\s*Blok\s*Ayakta\s*$/)
+    await expect(ticket).toBeInViewport({ ratio: 0.99 })
+  })
+})

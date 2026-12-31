@@ -2,9 +2,13 @@
 import { computed } from 'vue'
 
 import { useEngine } from '@/composables/useEngine'
-import { panel, suggestions as copy } from '@/copy'
+import { warningOf } from '@/composables/useComparePlaces'
+import { compare, panel, suggestions as copy } from '@/copy'
 import type { Suggestion } from '@/engine'
+import { useFlowStore } from '@/stores/flow'
 import { useUiStore } from '@/stores/ui'
+import AppButton from './AppButton.vue'
+import PlaceTag from './PlaceTag.vue'
 import RatingChip from './RatingChip.vue'
 import SeatViewCanvas from './SeatViewCanvas.vue'
 
@@ -12,9 +16,12 @@ const props = defineProps<{ suggestion: Suggestion; number: number }>()
 defineEmits<{ choose: [] }>()
 
 const ui = useUiStore()
+const flow = useFlowStore()
 const { describeView, placeLabel, formatPrice } = useEngine()
 const view = computed(() => describeView(props.suggestion.group))
 const place = computed(() => placeLabel(props.suggestion.group))
+const warning = computed(() => warningOf(view.value))
+const isCurrent = computed(() => props.suggestion.group.key === flow.selection?.key)
 const alt = computed(() =>
   panel.preview(place.value, [
     `${view.value.rating} görüş`,
@@ -24,25 +31,37 @@ const alt = computed(() =>
 </script>
 
 <template>
-  <li class="card">
+  <!-- A phone: a card with one button. -->
+  <li v-if="ui.isMobile" class="card">
+    <div class="preview">
+      <SeatViewCanvas :place="suggestion.group" :label="alt" thumb whole-stage />
+      <span class="number" aria-hidden="true">{{ number }}</span>
+      <PlaceTag v-if="warning" class="bottom-right" tone="warning">{{ warning }}</PlaceTag>
+    </div>
+    <div class="line">
+      <span class="kind">{{ suggestion.title }}</span>
+      <PlaceTag v-if="isCurrent" class="current" tone="you">{{ compare.current }}</PlaceTag>
+      <strong>{{ formatPrice(suggestion.group.total) }}</strong>
+    </div>
+    <h3>{{ place }}</h3>
+    <p class="facts">
+      <RatingChip :rating="view.rating" />
+      · {{ view.chips.find((chip) => chip.key === 'angle')?.text }}
+    </p>
+    <AppButton class="choose" :variant="isCurrent ? 'keep' : 'primary'" @click="$emit('choose')">
+      {{ isCurrent ? compare.keep : copy.choose }}<span class="sr-only">: {{ place }}</span>
+    </AppButton>
+  </li>
+  <li v-else class="card">
     <div class="preview">
       <SeatViewCanvas :place="suggestion.group" :label="alt" thumb />
-      <span v-if="ui.isMobile" class="number" aria-hidden="true">{{ number }}</span>
     </div>
     <!-- The button covers the whole card (::after), so one tap anywhere chooses it. -->
-    <button type="button" @click="$emit('choose')">
+    <button type="button" class="whole" @click="$emit('choose')">
       <span class="name">{{ suggestion.title }}</span>
       <span class="price">{{ formatPrice(suggestion.group.total) }}</span>
       <span class="place">{{ place }}</span>
-      <template v-if="ui.isMobile">
-        <span class="facts">
-          <RatingChip v-if="view.rating === 'Kısıtlı'" :rating="view.rating" />
-          <template v-else>{{ view.rating }} görüş</template>
-          · {{ view.chips.find((chip) => chip.key === 'angle')?.text }}
-        </span>
-        <span class="cta">{{ copy.choose }}</span>
-      </template>
-      <RatingChip v-else-if="view.rating === 'Kısıtlı'" class="score" :rating="view.rating" />
+      <RatingChip v-if="view.rating === 'Kısıtlı'" class="score" :rating="view.rating" />
       <span v-else class="score">{{ view.rating }} görüş</span>
     </button>
   </li>
@@ -66,7 +85,7 @@ const alt = computed(() =>
   position: relative;
   height: 190px;
 }
-button {
+.whole {
   display: grid;
   grid-template-columns: 1fr auto;
   width: 100%;
@@ -78,12 +97,12 @@ button {
   text-align: left;
   cursor: pointer;
 }
-button::after {
+.whole::after {
   position: absolute;
   inset: 0;
   content: '';
 }
-button:focus-visible {
+.whole:focus-visible {
   outline: none;
 }
 .name,
@@ -101,14 +120,29 @@ span.score:not(.low) {
 }
 @container app (max-width: 760px) {
   .card {
-    flex: 0 0 calc(100% - 44px);
-    scroll-snap-align: start;
+    display: flex;
+    flex: 0 0 min(324px, 100% - 24px);
+    flex-direction: column;
+    overflow: visible;
     border: 0;
+    border-radius: 0;
+    color: var(--card-ink);
+    scroll-snap-align: start;
+  }
+  .card:focus-within {
+    outline: none;
   }
   .preview {
-    height: 150px;
+    flex: 1 1 0;
+    height: auto;
+    min-height: 60px;
+    margin-bottom: var(--space-8);
     overflow: clip;
     border-radius: var(--radius-card);
+  }
+  .preview > canvas {
+    position: absolute;
+    inset: 0;
   }
   .number {
     position: absolute;
@@ -116,56 +150,62 @@ span.score:not(.low) {
     left: var(--space-10);
     display: grid;
     place-items: center;
-    width: 26px;
-    height: 26px;
+    width: 28px;
+    height: 28px;
     border-radius: 50%;
-    background: var(--amber);
-    color: var(--amber-number);
-    font-weight: 800;
-  }
-  button {
-    padding: var(--space-10) 0 0;
-  }
-  .name {
-    grid-column: 1 / -1;
-    color: var(--blue);
+    background: var(--white);
     font-size: 14px;
+    font-weight: 750;
   }
-  .place,
-  .price {
-    grid-row: 2;
-    color: var(--ink);
-    font-size: 16px;
-    font-weight: 700;
+  .bottom-right {
+    position: absolute;
+    right: var(--space-10);
+    bottom: var(--space-10);
   }
-  .place {
-    grid-column: 1;
-  }
-  .price {
-    grid-column: 2;
+  .line {
+    display: flex;
+    align-items: center;
+    gap: var(--space-8);
+    height: 25px;
     white-space: nowrap;
   }
-  .facts,
-  .cta {
-    grid-column: 1 / -1;
+  .kind {
+    color: var(--blue);
+    font-size: 14px;
+    font-weight: 650;
+  }
+  .line .current {
+    padding: 3px var(--space-8);
+    font-size: 12px;
+  }
+  .line strong {
+    margin-left: auto;
+    font-size: 18px;
+    font-weight: 750;
+    letter-spacing: -0.02em;
+  }
+  h3,
+  .facts {
+    margin: 0;
+  }
+  h3 {
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.4;
   }
   .facts {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    line-height: 1.5;
     color: var(--mute);
-  }
-  .facts .rating {
-    color: var(--low-text);
     font-size: 14px;
   }
-  .cta {
-    display: grid;
-    place-items: center;
+  .choose {
+    flex: none;
     min-height: 48px;
     margin-top: var(--space-10);
-    border-radius: var(--radius-button);
-    background: var(--blue);
-    color: var(--white);
     font-size: 16px;
-    font-weight: 650;
   }
 }
 </style>

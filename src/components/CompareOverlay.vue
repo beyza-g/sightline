@@ -8,8 +8,8 @@ import { compare as copy } from '@/copy'
 import type { Group } from '@/engine'
 import { useFlowStore } from '@/stores/flow'
 import { useUiStore } from '@/stores/ui'
+import CompareCards from './CompareCards.vue'
 import CompareColumn from './CompareColumn.vue'
-import CompareTabs from './CompareTabs.vue'
 
 defineProps<{ groups: Group[] }>()
 defineEmits<{ choose: [group: Group] }>()
@@ -48,7 +48,7 @@ useSlideIn(useTemplateRef('list'), () => ({ x: 48 }), 0.55, 'power2.out')
       </button>
     </header>
     <div v-if="ui.isMobile" ref="list" class="phone">
-      <CompareTabs :groups="groups" @choose="$emit('choose', $event)" />
+      <CompareCards :groups="groups" @choose="$emit('choose', $event)" />
     </div>
     <ul v-else ref="list">
       <CompareColumn
@@ -121,12 +121,12 @@ ul {
     grid-template-rows: clamp(200px, 40vh, 320px) repeat(4, auto);
   }
 }
-/* A phone: tabs, one card, and the button at the bottom (CompareTabs). */
+/* A phone: every place on one screen (CompareCards). */
 @container app (max-width: 760px) {
   .compare {
     grid-template-rows: auto minmax(0, 1fr);
-    gap: var(--space-8);
-    padding: var(--space-10) var(--space-16) calc(var(--space-16) + env(safe-area-inset-bottom));
+    gap: 3px;
+    padding: 0 var(--space-12) calc(var(--space-12) + env(safe-area-inset-bottom));
     overflow: hidden;
     background: var(--summary-bg);
   }
@@ -141,7 +141,7 @@ ul {
     flex: none;
     width: var(--chip-height);
     height: var(--chip-height);
-    margin-left: calc(-1 * var(--space-12));
+    margin-left: calc(-1 * var(--space-8));
     padding: 0;
     border: 0;
     background: none;

@@ -12,6 +12,7 @@ import {
   panel,
   pickSeat,
   proceedButton,
+  suggestion,
   title,
 } from './helpers'
 
@@ -188,7 +189,7 @@ test.describe('mobile, 390 px', () => {
     await page.goto('/mekan')
     await page.getByRole('button', { name: '3 kişi', exact: true }).click()
     await page.getByRole('button', { name: 'Bana öner' }).click()
-    await page.getByRole('button', { name: /^En iyi görüş/ }).click()
+    await suggestion(page, 'En iyi görüş').click()
     await proceed(page)
 
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Her şey tamam mı?')
@@ -208,36 +209,32 @@ test.describe('mobile, 390 px', () => {
     expect(await overflow()).toBe(0)
   })
 
-  test('a group of 8 has large seat numbers that fit both tickets', async ({ page }) => {
+  test('a group of 8 has large seat numbers on the summary, and a range on the ticket', async ({
+    page,
+  }) => {
     await page.goto('/mekan')
     await answerSize(page, 8)
     await page.getByRole('button', { name: 'Bana öner' }).click()
-    await page.getByRole('button', { name: /^En iyi görüş/ }).click()
+    await suggestion(page, 'En iyi görüş').click()
     await proceed(page)
 
-    const check = async () => {
-      const numbers = page.getByRole('article').locator('.numbers')
-      await expect(numbers).toHaveText(/^\d+–\d+$/)
-      const {
-        size,
-        text,
-        box,
-        page: over,
-      } = await numbers.evaluate((element) => ({
-        size: parseFloat(getComputedStyle(element).fontSize),
-        text: element.scrollWidth,
-        box: element.clientWidth,
-        page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      }))
-      expect(size).toBeGreaterThanOrEqual(60)
-      expect(text).toBeLessThanOrEqual(box)
-      expect(over).toBe(0)
-    }
     await expect(page).toHaveURL('/ozet')
-    await check()
+    const numbers = page.getByRole('article').locator('.numbers')
+    await expect(numbers).toHaveText(/^\d+–\d+$/)
+    const { size, text, box } = await numbers.evaluate((element) => ({
+      size: parseFloat(getComputedStyle(element).fontSize),
+      text: element.scrollWidth,
+      box: element.clientWidth,
+    }))
+    expect(size).toBeGreaterThanOrEqual(60)
+    expect(text).toBeLessThanOrEqual(box)
+
     await page.getByRole('button', { name: 'Demoyu tamamla' }).click()
     await expect(page).toHaveURL('/onay')
-    await check()
-    await expect(page.getByText('Demo bilet, girişte geçerli değildir')).toBeVisible()
+    const ticket = page.getByRole('article', { name: 'Demo bilet' })
+    await expect(ticket.locator('dd')).toHaveText(['I Blok', '12', '5–12'])
+    await expect(ticket).toContainText('8 kişi')
+    await expect(ticket).toContainText('Demo bilet, girişte geçerli değildir')
+    await expect(page.getByText('ödeme alınmadı')).toHaveCount(0)
   })
 })
