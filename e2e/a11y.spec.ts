@@ -80,6 +80,8 @@ for (const [name, viewport] of Object.entries(SIZES)) {
       await check(page, 'open section')
 
       await page.keyboard.press('Escape')
+      await settle(page)
+      await check(page, 'overview with a selected seat')
       await page.getByRole('button', { name: 'Bana öner' }).click()
       await settle(page)
       await check(page, 'suggestions')

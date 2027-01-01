@@ -7,7 +7,7 @@ import { useUiStore } from '@/stores/ui'
 import AppButton from './AppButton.vue'
 
 defineProps<{
-  /** The seat panel is open. Its "devam et" is then the only blue button. */
+  /** A place is selected. Its "devam et" is then the only blue button. */
   seated?: boolean
 }>()
 defineEmits<{ overview: [] }>()
@@ -19,9 +19,9 @@ defineExpose({ suggestButton: () => root.value?.querySelector<HTMLElement>('[ari
 </script>
 
 <template>
-  <div ref="root" class="actions" :class="{ over: seated }">
+  <div ref="root" class="actions" :class="{ over: seated, whole: !flow.sectionId }">
     <!-- On the overview "Tüm mekân" leads nowhere: a phone has only "Bana öner" there, and desktop
-         has OverviewCard. VenueView moves the focus when the button goes. -->
+         has it with a selected seat, else OverviewCard. VenueView moves the focus when the button goes. -->
     <AppButton v-if="flow.sectionId" variant="glass" class="action" @click="$emit('overview')">
       {{ venue.overview }}
     </AppButton>
@@ -39,7 +39,7 @@ defineExpose({ suggestButton: () => root.value?.querySelector<HTMLElement>('[ari
       </svg>
       {{ venue.suggest }}
     </AppButton>
-    <p v-if="ui.isMobile && !flow.sectionId" class="hint">{{ venue.suggestHint }}</p>
+    <p v-if="ui.isMobile && !flow.sectionId && !seated" class="hint">{{ venue.suggestHint }}</p>
   </div>
 </template>
 
@@ -113,6 +113,10 @@ svg {
   /* Beside the zoom buttons (ZoomControls.vue), as in the handoff. */
   .over {
     right: calc(var(--pad-venue) + 56px);
+  }
+  /* On the overview they are side by side. */
+  .over.whole {
+    right: calc(var(--pad-venue) + 102px);
   }
   /* Spec §1: smaller over the open seat sheet. */
   .over .action {

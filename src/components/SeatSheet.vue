@@ -16,7 +16,12 @@ import SeatSteps from './SeatSteps.vue'
 import SeatViewCanvas from './SeatViewCanvas.vue'
 import ViewChips from './ViewChips.vue'
 
-const props = defineProps<SeatPanelProps>()
+const props = defineProps<
+  SeatPanelProps & {
+    /** The whole venue shows: the sheet is small and has a ✕, and opening it goes to the seat. */
+    overview?: boolean
+  }
+>()
 const emit = defineEmits<{
   proceed: []
   /** What the map camera and the controls around it leave free; null when it closes. */
@@ -24,8 +29,16 @@ const emit = defineEmits<{
 }>()
 
 const flow = useFlowStore()
+/** The store keeps the last height in a section, for the way back from the overview (ADR-19). */
+const size = computed({
+  get: () => (props.overview ? 'small' : flow.sheet),
+  set(next) {
+    flow.sheet = next
+    if (props.overview) flow.openSection(props.place.section.id)
+  },
+})
 // The small sheet hides the view, so nobody would see it.
-const flight = flow.takeFlight() && flow.sheet !== 'small' ? 'phone' : undefined
+const flight = flow.takeFlight() && size.value !== 'small' ? 'phone' : undefined
 const ui = useUiStore()
 const engine = useEngine()
 const sheet = useTemplateRef('sheet')
@@ -44,13 +57,13 @@ const category = computed(() => props.place.section.categoryInfo)
 <template>
   <BottomSheet
     ref="sheet"
-    v-model="flow.sheet"
+    v-model="size"
     :aria-label="copy.region"
     aria-describedby="panel-title"
     @covers="emit('box', { width: ui.width, height: $event })"
   >
     <template #head>
-      <div class="name">
+      <div class="name" :class="{ closable: overview }">
         <h2 id="panel-title">{{ placeTitle(place, label) }}</h2>
         <p>
           <i :style="{ background: `var(--category-${category.id}, var(--pit-dot))` }"></i>
@@ -59,10 +72,15 @@ const category = computed(() => props.place.section.categoryInfo)
         </p>
       </div>
     </template>
+    <template v-if="overview" #close>
+      <button type="button" class="close" :aria-label="copy.close" @click="flow.closeSelection()">
+        <span aria-hidden="true">✕</span>
+      </button>
+    </template>
 
     <template #default="{ dragging }">
       <!-- Under the edge of a lower sheet nothing can have the focus. -->
-      <div class="preview" :class="{ hinted: !place.pit }" :inert="flow.sheet === 'small'">
+      <div class="preview" :class="{ hinted: !place.pit }" :inert="size === 'small'">
         <SeatViewCanvas
           ref="canvas"
           class="swipe-area"
@@ -78,7 +96,7 @@ const category = computed(() => props.place.section.categoryInfo)
       </div>
       <!-- The standing area has no seats to name. -->
       <p v-if="!place.pit" class="hint">{{ copy.swipe }}</p>
-      <div class="more" :inert="flow.sheet !== 'full'">
+      <div class="more" :inert="size !== 'full'">
         <ViewChips :chips="view.chips" :changed="flow.changed" />
         <div class="switches">
           <button type="button" :aria-expanded="flow.details" @click="flow.details = !flow.details">
@@ -140,6 +158,23 @@ h2 {
 .low {
   color: var(--low-text);
   font-weight: 650;
+}
+.name.closable {
+  padding-right: 64px;
+}
+.close {
+  position: absolute;
+  top: var(--space-16);
+  right: var(--space-12);
+  width: var(--chip-height);
+  height: var(--chip-height);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-chip);
+  background: var(--chip);
+  color: var(--ink);
+  font: 600 15px / 1 var(--font);
+  cursor: pointer;
 }
 /* With what is under it, it fills the half sheet. */
 .preview {
@@ -245,6 +280,9 @@ h2 {
   .price-line {
     padding-right: var(--space-16);
     padding-left: var(--space-16);
+  }
+  .name.closable {
+    padding-right: 60px;
   }
   h2 {
     font-size: 17px;

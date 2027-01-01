@@ -16,6 +16,7 @@ import CompareOverlay from '@/components/CompareOverlay.vue'
 import GroupSizeDialog from '@/components/GroupSizeDialog.vue'
 import MapKey from '@/components/MapKey.vue'
 import OverviewCard from '@/components/OverviewCard.vue'
+import SeatCard from '@/components/SeatCard.vue'
 import SeatLegend from '@/components/SeatLegend.vue'
 import SectionPrice from '@/components/SectionPrice.vue'
 import SeatPanel from '@/components/SeatPanel.vue'
@@ -59,12 +60,17 @@ const seatsOpen = computed(() => !!flow.sectionId && flow.sectionId !== 'P')
 const panel = useTemplateRef('panel')
 const actions = useTemplateRef('actions')
 const card = useTemplateRef('card')
-/** On a phone only in the open section, so that the map, the title and the selectors agree. */
+/**
+ * The selected place. The overview keeps it (ADR-19). With a section open on a phone it has to be in
+ * that one, so that the map, the title and the selectors agree.
+ */
 const place = computed(() => {
   const { sectionId, selection } = flow
-  if (!sectionId || (ui.isMobile && selection?.section.id !== sectionId)) return null
+  if (sectionId && ui.isMobile && selection?.section.id !== sectionId) return null
   return selection
 })
+/** On the overview of desktop a small card has the place, so that the map is visible. */
+const inCard = computed(() => !!place.value && !ui.isMobile && !flow.sectionId)
 // Its code, in the background, so that "Devam et" does not wait for the network. If this fails, the
 // router deals with it when the summary is opened.
 watch(
@@ -74,8 +80,11 @@ watch(
 )
 
 /** The full sheet covers the map and its controls, so nothing there can have the focus. */
-const covered = computed(() => ui.isMobile && !!place.value && flow.sheet === 'full')
+const covered = computed(
+  () => ui.isMobile && !!flow.sectionId && !!place.value && flow.sheet === 'full',
+)
 const panelBox = shallowRef<{ width: number; height: number } | null>(null)
+const cardBox = shallowRef<{ width: number; height: number } | null>(null)
 
 /** The map shows the suggested places above their sheet, or on desktop beside their panel. */
 const sheetBox = shallowRef<{ width: number; height: number } | null>(null)
@@ -103,11 +112,12 @@ const rightPanel = computed(() => {
 const announcement = computed(() => {
   const group = place.value
   if (!group) return ''
+  const words = `${venue.selected}: ${placeTitle(group, placeLabel(group))}, ${formatPrice(group.total)}`
+  if (!flow.sectionId) return `${venue.overview}. ${words}`
   const chips = describeView(group)
     .chips.filter((chip) => flow.changed.includes(chip.key))
     .map((chip) => chip.text)
-  const text = `${venue.selected}: ${placeTitle(group, placeLabel(group))}, ${formatPrice(group.total)}`
-  return chips.length ? `${text}. ${panelCopy.changed(chips)}` : text
+  return chips.length ? `${words}. ${panelCopy.changed(chips)}` : words
 })
 
 /** A place from the suggestions or Compare: the map flies there and the focus goes to the panel. */
@@ -133,6 +143,12 @@ function refocus() {
   else header.value?.sectionButton()?.focus({ preventScroll: true })
 }
 
+/** The ✕ of the card: the card goes, and the focus with it to Blok ▾. */
+function clear() {
+  flow.closeSelection()
+  header.value?.sectionButton()?.focus({ preventScroll: true })
+}
+
 /** ← and "Tüm mekân": as Back and Esc. "Tüm mekân" goes with the section. */
 async function back() {
   const id = flow.sectionId
@@ -151,6 +167,21 @@ watch(
     await nextTick()
     if (id && !sectionsById[id]?.soldOut) map.value?.focusPlace()
     else header.value?.sectionButton()?.focus({ preventScroll: true })
+  },
+)
+
+// The seat sheet of a phone stays while the map zooms out or back in. On the way out most of it
+// cannot have the focus any more; on the way in, a tap on the map leaves the focus nowhere.
+watch(
+  () => flow.sectionId,
+  async (id, before) => {
+    if (!ui.isMobile || (id && before)) return
+    const sheet = panel.value?.$el as HTMLElement | undefined
+    if (!sheet || !place.value) return
+    const hadFocus = sheet.contains(document.activeElement)
+    await nextTick()
+    if (!id && hadFocus) header.value?.sectionButton()?.focus({ preventScroll: true })
+    if (id && document.activeElement === document.body) panel.value?.focus()
   },
 )
 
@@ -186,7 +217,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
           v-show="!flow.suggestions || ui.suggestsBeside"
           ref="header"
           :section="sectionName"
-          :section-id="flow.sectionId"
+          :section-id="flow.sectionId ?? place?.section.id ?? null"
           :place="place"
           :size="flow.size"
           @back="back"
@@ -197,6 +228,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
         <VenueMap
           ref="map"
           :panel="panelBox"
+          :card="cardBox"
           :suggested="suggested"
           :inert="covered || flow.suggestions"
           @marks="marks = $event"
@@ -217,10 +249,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
         <div class="sr-only" role="status" data-testid="selected-place">{{ announcement }}</div>
         <component
           :is="ui.isMobile ? SeatSheet : SeatPanel"
-          v-if="place"
+          v-if="place && !inCard"
           v-show="!flow.suggestions"
           ref="panel"
           :place="place"
+          :overview="ui.isMobile ? !flow.sectionId : undefined"
           @box="panelBox = $event"
           :lost-focus="refocus"
           @proceed="router.push('/ozet')"
@@ -232,19 +265,28 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
             <SectionPrice v-if="flow.sectionId && !place" :section-id="flow.sectionId" />
           </template>
           <BottomActions
-            v-if="ui.isMobile || flow.sectionId"
+            v-if="ui.isMobile || flow.sectionId || place"
             ref="actions"
             :seated="!!place"
             :inert="covered"
             @overview="back"
           />
           <template v-if="flow.asked && !flow.suggestions">
-            <MapKey v-if="!flow.sectionId" />
-            <SeatLegend v-else-if="seatsOpen && (!ui.isMobile || !place)" />
+            <MapKey v-if="!flow.sectionId && (!ui.isMobile || !place)" />
+            <SeatLegend v-if="seatsOpen && (!ui.isMobile || !place)" />
           </template>
         </div>
+        <SeatCard
+          v-if="place && inCard"
+          v-show="!flow.suggestions"
+          :place="place"
+          @box="cardBox = $event"
+          @proceed="router.push('/ozet')"
+          @back="flow.openSection(place.section.id)"
+          @close="clear"
+        />
         <OverviewCard
-          v-if="!ui.isMobile && !flow.sectionId"
+          v-else-if="!ui.isMobile && !flow.sectionId"
           ref="card"
           :class="{ away: flow.suggestions }"
         />
@@ -297,6 +339,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   --zoom-bottom: 12px;
   transform: translateY(calc(-1 * var(--sheet-height, 0px)));
   transition: transform var(--time-sheet) var(--ease-out);
+}
+/* On the overview beside "Bana öner", which is 52 px high, 16 px above the sheet. */
+.zoom.seated:not(.open) {
+  --zoom-bottom: 19px;
 }
 .zoom.desktop {
   right: auto;

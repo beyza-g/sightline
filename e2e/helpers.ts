@@ -64,6 +64,12 @@ export async function expectSection(page: Page, name: string | null) {
   await expect(page.getByTestId('section-menu').locator('.text')).toHaveText(name ?? 'Blok')
 }
 
+/** The whole venue, with the block of the selected seat in Blok ▾, or "Blok" without one. */
+export async function expectOverview(page: Page, block: string | null = null) {
+  await expectSection(page, block)
+  await expect(page.getByRole('button', { name: 'Tüm mekân' })).toHaveCount(0)
+}
+
 /**
  * Opens a section without a seat, from the overview, as a tap on the map does. Through the state
  * that the tab keeps, so that it needs no point on the map for each size.

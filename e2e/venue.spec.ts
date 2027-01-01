@@ -7,6 +7,7 @@ import {
   choose,
   DESKTOP,
   enterSection,
+  expectOverview,
   expectSection,
   focusSeats,
   glide,
@@ -239,7 +240,7 @@ test.describe('desktop', () => {
     await focusSeats(page)
     await page.keyboard.press('Escape')
     await expect(menu(page, 'Blok')).toBeFocused()
-    await expectSection(page, null)
+    await expectOverview(page, 'F Blok')
   })
 
   test('a sold seat offers the nearest place, by keyboard', async ({ page }) => {
@@ -617,7 +618,7 @@ test.describe('panel, suggestions, compare', () => {
 
     await page.keyboard.press('Shift+Tab')
     await page.keyboard.press('Escape')
-    await expect(panel(page)).toHaveCount(0)
+    await expect(page.locator('.panel')).toHaveCount(0)
     await expect(menu(page, 'Blok')).toBeFocused()
   })
 
@@ -1430,8 +1431,8 @@ for (const viewport of [DESKTOP, { width: 390, height: 844 }]) {
       await expect(suggest(page)).toBeFocused()
       await expect(title(page)).toHaveText('H Blok, sıra 11, koltuk 11–13')
       await page.goBack()
-      await expectSection(page, null)
-      await expect(panel(page)).toHaveCount(0)
+      await expectOverview(page, 'H Blok')
+      await expect(title(page)).toHaveText('H Blok, sıra 11, koltuk 11–13')
       await expect(page).toHaveURL('/mekan')
 
       await page.goForward()
@@ -1442,7 +1443,7 @@ for (const viewport of [DESKTOP, { width: 390, height: 844 }]) {
       await expect(compare(page)).toBeVisible()
 
       for (let i = 0; i < 3; i++) await page.goBack()
-      await expectSection(page, null)
+      await expectOverview(page, 'H Blok')
       await page.goBack()
       await expect(page).toHaveURL('/')
     })
@@ -1459,7 +1460,7 @@ for (const viewport of [DESKTOP, { width: 390, height: 844 }]) {
       await expect(sheet(page)).toHaveCount(0)
       await expect(title(page)).toHaveText('H Blok, sıra 11, koltuk 11–13')
       await page.goBack()
-      await expectSection(page, null)
+      await expectOverview(page, 'H Blok')
       await expect(page).toHaveURL('/mekan')
     })
 
@@ -1471,7 +1472,7 @@ for (const viewport of [DESKTOP, { width: 390, height: 844 }]) {
       await expect(page).toHaveURL('/mekan')
       await expect(title(page)).toHaveText('H Blok, sıra 11, koltuk 11–13')
       await page.goBack()
-      await expectSection(page, null)
+      await expectOverview(page, 'H Blok')
       await expect(page).toHaveURL('/mekan')
     })
 
@@ -1498,14 +1499,13 @@ for (const viewport of [DESKTOP, { width: 390, height: 844 }]) {
 
       // The section, opened with Blok ▾.
       await page.goBack()
-      await expectSection(page, null)
+      await expectOverview(page, 'H Blok')
       for (const close of Object.values(ways(page))) {
         await choose(page, 'Blok', 'H Blok')
         await expect.poll(() => position(page)).toBe(open)
         await panel(page).focus()
         await close()
-        await expectSection(page, null)
-        await expect(panel(page)).toHaveCount(0)
+        await expectOverview(page, 'H Blok')
         await expect(menu(page, 'Blok')).toBeFocused()
         await expect.poll(() => position(page)).toBe(open - 1)
       }
@@ -1603,20 +1603,19 @@ for (const width of [390, 320]) {
       await page.keyboard.press('Escape')
       await expect(page.getByRole('listbox')).toHaveCount(0)
       await expect(menu(page, 'Sıra')).toBeFocused()
-      await expectSection(page, 'H Blok')
+      await expect(page.getByRole('button', { name: 'Tüm mekân' }).first()).toBeVisible()
       await page.keyboard.press('Escape')
-      await expectSection(page, null)
-      await expect(panel(page)).toHaveCount(0)
-      await expect(menu(page, 'Blok')).toBeFocused()
+      await expectOverview(page, 'H Blok')
+      await expect(menu(page, 'Sıra')).toBeFocused()
 
       // Back takes an open list along with its section.
       await choose(page, 'Blok', 'G Blok')
       await menu(page, 'Koltuk').click()
       await expect(focused(page)).toHaveRole('option')
       await page.goBack()
-      await expectSection(page, null)
+      await expectOverview(page, 'G Blok')
       await expect(page.getByRole('listbox')).toHaveCount(0)
-      await expect(menu(page, 'Blok')).toBeFocused()
+      await expect(menu(page, 'Koltuk')).toBeFocused()
     })
 
     test('the sold-out section is listed and cannot be chosen', async ({ page }) => {
@@ -1783,7 +1782,7 @@ for (const viewport of [
       await handle(page).press('ArrowDown')
       await expectHeight(page, SMALL)
       await page.keyboard.press('Escape')
-      await expect(panel(page)).toHaveCount(0)
+      await expectOverview(page, 'D Blok')
       await choose(page, 'Blok', 'H Blok')
       await expectHeight(page, SMALL)
       await page.reload()

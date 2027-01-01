@@ -50,6 +50,8 @@ watch(size, () => scroller.value?.scrollTo(0, 0))
           :aria-label="size === 'full' ? copy.shrink : copy.grow"
           v-on="handle"
         ></button>
+        <!-- After the handle, and so over it. -->
+        <slot name="close" />
       </div>
       <div ref="scroller" class="content" :class="{ scrolls: size === 'full' }">
         <slot :dragging="dragging" />
