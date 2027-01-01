@@ -401,11 +401,19 @@ test.describe('mobile, 390 px', () => {
     }
   }
 
-  test('the view of the summary is 358×216 at 390×675', async ({ page }) => {
+  test('the view of the summary is 358×204 at 390×675', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 675 })
     await openSummary(page, 2, { seat: 'C8-11' })
     const { width, height } = await boxOf(page.locator('.choice .view'))
-    expect([width, Math.round(height)]).toEqual([358, 216])
+    expect([width, Math.round(height)]).toEqual([358, 204])
+    // Three groups: the place, the event, and the price under its line.
+    const [place, night, price] = [
+      await boxOf(page.locator('.choice .card > :first-child')),
+      await boxOf(page.locator('.choice .night')),
+      await boxOf(page.locator('.choice .price')),
+    ]
+    expect(Math.round(night.y - place.y - place.height)).toBe(22)
+    expect(price.y).toBeGreaterThan(night.y + night.height)
   })
 
   test('the summary has the size of the group under the place, and one line for the date', async ({
