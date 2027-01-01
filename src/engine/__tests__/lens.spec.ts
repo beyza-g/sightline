@@ -109,6 +109,34 @@ describe('the lens for the whole stage', () => {
     expect(covered).toEqual([])
   })
 
+  it('shows less of the ground with a tilt, through the same lens, and keeps the band', () => {
+    const wrong: string[] = []
+    for (const [width, height] of [
+      [824, 515],
+      [808, 435],
+    ] as const) {
+      for (const [x, y] of [-9, -5, 0, 5, 9].flatMap((a) =>
+        [1.6, 3, 5, 8, 12].map((b) => [a, b]),
+      )) {
+        const place = engine.standingGroup(2, x!, y!)
+        const cam = { ...place, reach: reachOf(place) }
+        const [usual, tilted] = [
+          shot(width, height, cam),
+          shot(width, height, { ...cam, drop: 0.12 }),
+        ]
+        if (tilted.focal !== usual.focal) wrong.push(`${place.key}: another lens`)
+        const moved = tilted.horizonY - usual.horizonY
+        if (Math.abs(moved - height * 0.12) > 0.01) wrong.push(`${place.key}: ${moved}`)
+        // The singer, from the feet to the head.
+        for (const z of [1.5, 3.4]) {
+          const at = tilted.project([0, -2.5, z])[1]
+          if (at < 0 || at > height) wrong.push(`${place.key}: ${at} of ${height}`)
+        }
+      }
+    }
+    expect(wrong).toEqual([])
+  })
+
   it('is one lens for the three views of Compare on desktop, with the whole stage from every seat', () => {
     // An own limit of 90 degrees. The seats of a group are beside each other, so one stands for it.
     const missing: string[] = []

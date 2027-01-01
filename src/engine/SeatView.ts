@@ -20,6 +20,8 @@ export interface SeatViewOptions {
   centred?: boolean
   /** With wholeStage: this lens and not the one of the place (sharedReach). */
   reach?: number
+  /** With wholeStage: the scene is lower by this share of the height, with the same lens. */
+  tilt?: number
 }
 
 /** What other things cover of the canvas, in CSS pixels. The stage stays beside them. */
@@ -282,6 +284,7 @@ export function createSeatView(
         ...cam,
         reach: this.options.reach ?? stageReach(geometry, cam, this.screens),
         level: this.options.centred ? STAGE_CENTRED : undefined,
+        drop: this.options.tilt,
         frame: {
           left: left * k,
           width: Math.max(1, width - left * k),

@@ -21,6 +21,8 @@ const props = defineProps<{
   centred?: boolean
   /** With wholeStage: the lens that views beside each other share. */
   reach?: number
+  /** The camera looks up, and the scene is lower in the picture by this share of its height. */
+  tilt?: number
   covered?: Covered
   /** The LED wall plays for a moment after each arrival. */
   live?: boolean
@@ -78,6 +80,7 @@ onMounted(() => {
     wholeStage: props.wholeStage,
     centred: props.centred,
     reach: props.reach,
+    tilt: props.tilt,
   })
   if (props.covered) view.setCovered(props.covered)
   view.setShowLines(!!props.showLines)

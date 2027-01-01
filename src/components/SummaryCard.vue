@@ -28,6 +28,11 @@ const previewLabel = computed(() =>
     ...view.value.chips.map((chip) => chip.text),
   ]),
 )
+/**
+ * Among the crowd the lower part of a high picture is only dark backs. Every other place looks
+ * straight ahead.
+ */
+const tilt = computed(() => (hasCard.value && props.place.pit ? 0.12 : 0))
 /** One column has no room for what its view shows anyway. */
 const chips = computed(() =>
   hasCard.value ? view.value.chips : view.value.chips.filter(({ text }) => text !== copy.shown),
@@ -38,7 +43,7 @@ const chips = computed(() =>
   <article class="choice">
     <div class="place">
       <div class="view">
-        <SeatViewCanvas :place="place" :label="previewLabel" whole-stage />
+        <SeatViewCanvas :key="tilt" :place="place" :label="previewLabel" :tilt="tilt" whole-stage />
       </div>
       <div class="facts">
         <div>
@@ -65,21 +70,20 @@ const chips = computed(() =>
 </template>
 
 <style scoped>
+/* Up to the end of the screen: the view takes what the words leave, and the card is as high. */
 .choice {
   display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
   grid-template-columns: minmax(0, 1fr) 384px;
-  align-items: start;
-  gap: 32px;
+  column-gap: 32px;
+  height: max(440px, 100dvh - 185px);
 }
-/* Up to the end of the screen: the view takes what the words leave. */
 .place {
-  display: flex;
-  flex-direction: column;
-  height: max(380px, 100dvh - 185px);
+  display: contents;
 }
 .view {
   position: relative;
-  flex: 1;
+  grid-row: 1;
   overflow: clip;
   border-radius: var(--radius-card);
 }
@@ -88,6 +92,7 @@ const chips = computed(() =>
   inset: 0;
 }
 .facts {
+  grid-row: 2;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -115,7 +120,16 @@ h2 {
   flex: none;
   background: var(--night);
 }
+/* The night at the top, the price and the button at the bottom. */
 .card {
+  --gap: var(--space-16);
+
+  display: flex;
+  grid-row: 1;
+  grid-column: 2;
+  flex-direction: column;
+  align-self: start;
+  min-height: 100%;
   padding: var(--space-24) var(--space-28);
   border-radius: var(--radius-card);
   background: var(--white);
@@ -133,10 +147,15 @@ h2 {
   white-space: nowrap;
 }
 .hours {
-  margin: var(--space-16) 0;
-  padding: var(--space-16) 0;
+  margin: var(--gap) 0;
+  padding-top: var(--gap);
   border: solid var(--line);
-  border-width: 1px 0;
+  border-width: 1px 0 0;
+}
+.card .price {
+  margin-top: auto;
+  padding-top: var(--gap);
+  border-top: 1px solid var(--line);
 }
 .complete {
   width: 100%;
@@ -149,20 +168,37 @@ h2 {
   font-size: 13.5px;
   text-align: center;
 }
+/* A low window: the card still ends with the view. */
+@media (max-height: 760.98px) {
+  .card {
+    --gap: 11px;
+
+    padding-top: 16px;
+    padding-bottom: 15px;
+  }
+  .complete {
+    margin-top: var(--space-10);
+  }
+  .note {
+    margin-top: var(--space-8);
+    line-height: 1.3;
+  }
+}
 /* One column, as high as the screen. */
 @container app (max-width: 1023.98px) {
   .choice {
     display: flex;
     flex: 1;
     flex-direction: column;
-    align-items: stretch;
-    gap: 0;
-  }
-  .place {
-    flex: 1;
     height: auto;
   }
+  .place {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+  }
   .view {
+    flex: 1;
     min-height: 100px;
     border-radius: var(--radius-button);
   }
@@ -177,6 +213,9 @@ h2 {
     margin-top: 2px;
   }
   .card {
+    display: block;
+    align-self: auto;
+    min-height: 0;
     padding: 0;
     border-radius: 0;
     background: none;
@@ -192,6 +231,12 @@ h2 {
   .hours {
     margin: var(--space-10) 0;
     padding: var(--space-8) 0;
+    border-width: 1px 0;
+  }
+  .card .price {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
   }
   .complete {
     min-height: 50px;

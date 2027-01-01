@@ -179,6 +179,12 @@ test.describe('desktop', () => {
         // The place is one line under the view, and the card starts beside the view.
         expect((await box('.choice h2')).height).toBeLessThan(40)
         expect((await box('.choice .card')).y).toBe((await box('.choice .view')).y)
+        // The card ends with the view: the night at its top, the price and the button at its bottom.
+        expect(Math.abs((await box('.choice .card')).height - view[1])).toBeLessThanOrEqual(0.5)
+        const end = (b: { y: number; height: number }) => b.y + b.height
+        expect(end(await box('.choice .card')) - end(await box('.choice .note'))).toBeLessThan(25)
+        expect((await box('.choice .event')).y - (await box('.choice .card')).y).toBeLessThan(25)
+        expect((await box('.choice .price')).y).toBeGreaterThan(end(await box('.choice .hours')))
         // Every feature of the view, also the ones that a phone leaves out.
         await expect(page.locator('.choice .chips li')).toHaveCount(4)
         // The times are close together, and not spread over the card.
