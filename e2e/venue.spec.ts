@@ -823,7 +823,7 @@ test.describe('suggestions on desktop', () => {
     }
   }
 
-  test('pointer and focus light the same place, and only the button selects', async ({ page }) => {
+  test('pointer and focus light the same place, and the whole card selects', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 800 })
     await openVenue(page, 2)
     await suggest(page).focus()
@@ -832,7 +832,7 @@ test.describe('suggestions on desktop', () => {
     await expect(card(page, 1)).toHaveClass(/active/)
     await glide(page)
 
-    await card(page, 3).locator('h3').hover()
+    await card(page, 3).hover()
     await expect(marker(page, 3)).toHaveAttribute('aria-current', 'true')
     await marker(page, 2).hover()
     await expect(card(page, 2)).toHaveClass(/active/)
@@ -841,12 +841,34 @@ test.describe('suggestions on desktop', () => {
     await marker(page, 3).focus()
     await expect(card(page, 3)).toHaveClass(/active/)
 
-    await card(page, 3).locator('h3').click()
+    // A label only lights its card. Each card has one control, and its area is the whole card.
     await marker(page, 3).click()
     await expect(sheet(page)).toBeVisible()
-    await card(page, 3)
-      .getByRole('button', { name: /^Sol Yan'ı seç/ })
-      .click()
+    await expect(card(page, 3).getByRole('button')).toHaveCount(1)
+    await expect(card(page, 3).getByRole('button')).toHaveText(/^Sol Yan'ı seç/)
+    const { x, y, width, height } = await boxOf(card(page, 3))
+    for (const [a, b] of [
+      [0.02, 0.5],
+      [0.3, 0.9],
+      [0.6, 0.1],
+      [0.98, 0.5],
+    ] as const) {
+      const cursor = await page.evaluate(
+        ([left, top]) => getComputedStyle(document.elementFromPoint(left, top)!).cursor,
+        [x + width * a, y + height * b] as const,
+      )
+      expect(cursor).toBe('pointer')
+    }
+    // Hover shows on the card.
+    await card(page, 1).getByRole('button').hover()
+    const colour = (n: number) =>
+      card(page, n).evaluate((element) => getComputedStyle(element).backgroundColor)
+    await expect.poll(async () => (await colour(1)) === (await colour(2))).toBe(false)
+    // A real press takes a moment, on the view and not on the button.
+    await page.mouse.move(x + 60, y + 90)
+    await page.mouse.down()
+    await glide(page)
+    await page.mouse.up()
     await expect(title(page)).toHaveText('Sol Yan, sıra 1, koltuk 10–11')
 
     // The current place is one of the three: active first, with its frame and its own button.
@@ -855,9 +877,31 @@ test.describe('suggestions on desktop', () => {
     await expect(card(page, 3)).toContainText('Şu anki seçimin')
     await expect(card(page, 3).getByRole('button')).toHaveText(/^Bununla kal/)
     await expect(card(page, 1).getByRole('button')).toHaveText(/^C Blok'a geç/)
-    await card(page, 1).locator('h3').hover()
+    await card(page, 1).hover()
     await expect(card(page, 1)).toHaveClass(/active/)
     await expect(card(page, 3)).toHaveClass(/chosen/)
+
+    // The card of the current place keeps it, as its button does.
+    await card(page, 3).click({ position: { x: 60, y: 90 } })
+    await expect(sheet(page)).toHaveCount(0)
+    await expect(title(page)).toHaveText('Sol Yan, sıra 1, koltuk 10–11')
+
+    // By keyboard the one button does it.
+    await suggest(page).click()
+    await card(page, 1).getByRole('button').focus()
+    await page.keyboard.press('Enter')
+    await expect(title(page)).toHaveText('C Blok, sıra 8, koltuk 11–12')
+  })
+
+  test('on a phone only the button of a card selects', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 675 })
+    await openVenue(page, 2)
+    await suggest(page).click()
+    await card(page, 1).locator('h3').click()
+    await card(page, 1).locator('.preview').click()
+    await expect(sheet(page)).toBeVisible()
+    await card(page, 1).getByRole('button').click()
+    await expect(sheet(page)).toHaveCount(0)
   })
 
   test('the selectors and the group size stay in use', async ({ page }) => {

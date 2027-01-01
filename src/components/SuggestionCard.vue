@@ -70,7 +70,7 @@ const alt = computed(() =>
       {{ isCurrent ? compare.keep : copy.choose }}<span class="sr-only">: {{ place }}</span>
     </AppButton>
   </li>
-  <!-- Beside the map: the view on the left. Only the button selects. -->
+  <!-- Beside the map: the view on the left. The click area of the button is the whole card. -->
   <li
     v-else
     class="card beside"
@@ -138,6 +138,7 @@ h3 {
   border-radius: var(--radius-card);
   background: var(--white);
   color: var(--card-ink);
+  transition: background-color var(--time-button) ease;
 }
 /* The frame lies over the view, and only its opacity changes. */
 .beside::after {
@@ -196,6 +197,21 @@ h3 {
   margin-top: auto;
   padding: 0;
   font-size: 15px;
+}
+/* One control for the whole card: over everything in it. */
+.beside .choose::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+/* Pressed, a button shrinks. Here its area would then leave the pointer, and the click be lost. */
+.beside .text .choose:active:not(:disabled) {
+  transform: none;
+}
+@media (hover: hover) {
+  .beside:hover {
+    background: var(--white-hover);
+  }
 }
 /* A narrow panel: the labels stay inside the view. */
 @container app (max-width: 960px) {
