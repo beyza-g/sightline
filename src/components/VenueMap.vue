@@ -26,6 +26,10 @@ const STANDING_START = [0, 5] as const
 /** The box of the seat panel, while it is open. On a phone never the full sheet. */
 const props = defineProps<{
   panel?: { width: number; height: number } | null
+  /** On a phone the bar of a seat in another section, at the bottom. */
+  bar?: { width: number; height: number } | null
+  /** On desktop the card of a seat that has no panel, at the bottom right. */
+  card?: { width: number; height: number } | null
   /** With the suggestions open: their places, and the box that covers the map, under or beside it. */
   suggested?: {
     groups: Group[]
@@ -60,6 +64,12 @@ const DESKTOP_OVERVIEW = 80
 const NARROW_OVERVIEW = 180
 /** The actions above the seat sheet, which must not cover the selected seat. */
 const PHONE_ACTIONS = 72
+/** The price of the section and the actions, without the seat legend. */
+const NO_LEGEND = 128
+/** The zoom buttons side by side, above the price. */
+const ZOOM_ROW = 54
+/** On both sides of the card of the selected seat. */
+const CARD_SIDES = 24 + 16
 /** The title and the buttons over the map of the suggestions. */
 const SUGGEST_TOP = 56
 /** The selectors over it, and air for the labels, on desktop. */
@@ -74,7 +84,7 @@ const insets = computed<MapInsets>(() => {
   // Phones: the price of the section is above the actions, and the seat legend between them, which
   // the standing area does not have. On the overview the key, "Bana öner" and its hint.
   // Desktop: the legend and the actions are at the bottom left.
-  const open = !ui.isMobile ? 130 : flow.sectionId === 'P' ? 128 : 166
+  const open = !ui.isMobile ? 130 : flow.sectionId === 'P' ? NO_LEGEND : 166
   const bottom = flow.sectionId
     ? open
     : ui.isMobile
@@ -82,7 +92,7 @@ const insets = computed<MapInsets>(() => {
       : ui.isNarrow
         ? NARROW_OVERVIEW
         : DESKTOP_OVERVIEW
-  const { panel, suggested } = props
+  const { panel, bar, card, suggested } = props
   if (suggested?.beside) {
     const { top, bottom } = SUGGEST_BESIDE
     return { left: 0, right: suggested.box.width, top, bottom }
@@ -90,6 +100,12 @@ const insets = computed<MapInsets>(() => {
   if (suggested) return { left: 6, right: 6, top: SUGGEST_TOP, bottom: suggested.box.height }
   if (panel && ui.isMobile) {
     return { left: side, right: side, top: 64, bottom: panel.height + PHONE_ACTIONS }
+  }
+  // The bar takes the room of the seat legend. It lifts the zoom buttons, which cover no seat either.
+  if (bar) return { left: side, right: side, top: 64, bottom: NO_LEGEND + ZOOM_ROW + bar.height }
+  if (card) {
+    const bottom = flow.sectionId ? open : DESKTOP_OVERVIEW
+    return { left: 0, right: card.width + CARD_SIDES, top: 64, bottom }
   }
   return { left: side, right: side + (panel?.width ?? 0), top: 64, bottom }
 })
@@ -201,7 +217,12 @@ const state = () => ({
   suggested: props.suggested ? { ...props.suggested, drawn: props.suggested.beside } : null,
   zoom: ui.isMobile ? PHONE_ZOOM : DESKTOP_ZOOM,
   insets: insets.value,
-  overviewInsets: ui.isMobile ? { left: 6, right: 6, top: 64, bottom: PHONE_OVERVIEW } : undefined,
+  // In a section the steps do not change with the seat sheet. On the overview the first step is what
+  // shows, which the small sheet makes smaller.
+  overviewInsets:
+    ui.isMobile && flow.sectionId
+      ? { left: 6, right: 6, top: 64, bottom: PHONE_OVERVIEW }
+      : insets.value,
 })
 
 onMounted(() => {

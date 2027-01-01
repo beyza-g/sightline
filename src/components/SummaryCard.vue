@@ -242,7 +242,8 @@ h2 {
     margin-top: 2px;
   }
   .night {
-    margin: var(--space-10) 0 var(--space-12);
+    /* As far from the place as from the price, with its line: three groups. */
+    margin: 22px 0 var(--space-12);
   }
   .alone {
     display: block;
@@ -265,6 +266,12 @@ h2 {
     margin-top: var(--space-8);
     font-size: 13px;
     line-height: 1.3;
+  }
+  /* A short phone: the view needs the height more. */
+  @media (max-height: 639.98px) {
+    .night {
+      margin-top: var(--space-12);
+    }
   }
 }
 </style>

@@ -77,12 +77,17 @@ export const useFlowStore = defineStore('flow', () => {
   function select(group: Group) {
     changed.value = changedChips(selection.value, group)
     selection.value = markRaw(group)
+  }
+
+  /** Selects a place and opens its section. */
+  function enter(group: Group) {
+    select(group)
     sectionId.value = group.section.id
   }
 
   /** A place chosen on the map, in the suggestions or in Compare. */
   function pick(group: Group) {
-    select(group)
+    enter(group)
     suggestions.value = false
     compare.value = null
     message.value = null
@@ -113,6 +118,7 @@ export const useFlowStore = defineStore('flow', () => {
    * Spec §7: a selection is refitted around its middle seat. When the new size does not fit there,
    * it moves to the nearest place, in the same section if possible. A toast says where it is now, but
    * not over the suggestions: their cards change with the size, and they say so themselves.
+   * The overview and another open section stay as they are (ADR-19).
    */
   function setSize(next: number) {
     asked.value = true
@@ -125,11 +131,12 @@ export const useFlowStore = defineStore('flow', () => {
     const old = selection.value
     if (!old) return
     const engine = useEngine()
+    const place = sectionId.value === old.section.id ? enter : select
     const refit = old.pit
       ? engine.standingGroup(value, old.x, old.y)
       : engine.fitGroup(old.seats[(old.size - 1) >> 1]!, value)
     if (refit) {
-      select(refit)
+      place(refit)
       if (!suggestions.value) {
         message.value = { text: toast.refitted(value, engine.placeLabel(refit)) }
       }
@@ -143,13 +150,13 @@ export const useFlowStore = defineStore('flow', () => {
       changed.value = []
       return
     }
-    select(nearest)
+    place(nearest)
     if (!suggestions.value) {
       message.value = { text: toast.movedForSize(value, engine.placeLabel(nearest)) }
     }
   }
 
-  /** The ✕ of the seat panel. */
+  /** The ✕ of the seat panel, and of the seat on the overview. Zooming out never does this. */
   function closeSelection() {
     selection.value = null
     changed.value = []
@@ -173,7 +180,7 @@ export const useFlowStore = defineStore('flow', () => {
     message.value = null
   }
 
-  /** null = back to the overview. A sold-out section opens too, with a toast that suggests another. */
+  /** null = back to the overview, where the selection stays (ADR-19). A sold-out section opens too, with a toast that suggests another. */
   function openSection(id: string | null) {
     message.value = null
     if (id === null || id === 'P') {

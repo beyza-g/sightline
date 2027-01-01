@@ -194,6 +194,44 @@ describe('useFlowStore', () => {
     }
   })
 
+  it('zooming out keeps the selection, and only closeSelection or reset clears it', () => {
+    const flow = useFlowStore()
+    flow.setSize(3)
+    flow.chooseSection('D')
+    const place = flow.selection!
+    flow.openSection(null)
+    expect(flow.selection).toBe(place)
+    flow.chooseSection('D') // back to the seat, and not to the middle of the block
+    flow.closeLayer()
+    expect(flow.sectionId).toBeNull()
+    expect(flow.selection).toBe(place)
+    flow.closeSelection()
+    expect(flow.selection).toBeNull()
+    expect(flow.sectionId).toBeNull()
+  })
+
+  it('a new size refits the place on the overview without opening its section', () => {
+    const flow = useFlowStore()
+    flow.setSize(3)
+    flow.chooseSection('D')
+    flow.openSection(null)
+    flow.setSize(4)
+    expect(flow.selection!.size).toBe(4)
+    expect(flow.sectionId).toBeNull()
+    expect(flow.message).not.toBeNull()
+  })
+
+  it('a new size refits a place elsewhere without leaving the open section', () => {
+    const flow = useFlowStore()
+    flow.setSize(3)
+    flow.chooseSection('D')
+    flow.openSection('C')
+    flow.setSize(4)
+    expect(flow.selection!.size).toBe(4)
+    expect(flow.selection!.section.id).toBe('D')
+    expect(flow.sectionId).toBe('C')
+  })
+
   it('openSection enters a sold-out section and suggests the one opposite', () => {
     const flow = useFlowStore()
     flow.openSection('B')

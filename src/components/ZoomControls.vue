@@ -71,7 +71,17 @@ svg {
   stroke-width: 1.8;
   stroke-linecap: round;
 }
-/* On the overview of a short phone, a column would cover the price of J. */
+/* On the overview of a short phone, a column would cover the price of J. With a seat the sheet makes
+   every phone short, and so does the bar of a seat in another section. */
+.zoom:is(.seated:not(.open), .barred) {
+  display: flex;
+  width: auto;
+}
+.zoom:is(.seated:not(.open), .barred) button + button::before {
+  inset: 10px auto 10px 50%;
+  width: 1px;
+  height: auto;
+}
 @media (max-height: 700px) {
   .zoom:not(.open, .desktop) {
     display: flex;

@@ -5,7 +5,11 @@ import { computed } from 'vue'
 import { useEngine } from '@/composables/useEngine'
 import { venue } from '@/copy'
 
-const props = defineProps<{ sectionId: string }>()
+const props = defineProps<{
+  sectionId: string
+  /** The seat legend is not there. */
+  noLegend?: boolean
+}>()
 
 const engine = useEngine()
 const section = computed(() =>
@@ -14,7 +18,7 @@ const section = computed(() =>
 </script>
 
 <template>
-  <p v-if="section" class="price" :class="{ alone: sectionId === 'P' }">
+  <p v-if="section" class="price" :class="{ alone: noLegend || sectionId === 'P' }">
     <span v-if="section.soldOut">{{ venue.soldOut }}</span>
     <template v-else>
       <span>{{ venue.perPerson(engine.formatPrice(section.price)) }}</span>
@@ -43,7 +47,7 @@ const section = computed(() =>
   color: var(--map-key-text);
   font-weight: 500;
 }
-/* Above the seat legend, or in its place in the standing area, which has none. */
+/* Above the seat legend, or in its place in the standing area and over the bar of a seat. */
 @container app (max-width: 760px) {
   .price {
     position: absolute;
@@ -51,6 +55,7 @@ const section = computed(() =>
     bottom: calc(122px + env(safe-area-inset-bottom));
     left: var(--pad-venue);
     z-index: var(--z-legend);
+    transform: translateY(calc(-1 * var(--sheet-height, 0px)));
     justify-content: space-between;
     padding: 0 var(--space-12);
     pointer-events: none;

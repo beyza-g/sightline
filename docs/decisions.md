@@ -218,7 +218,7 @@ The canvas cameras keep the engine's own tweens (ADR-5), with these curves and t
 - Each open layer has its own history entry, with the same address `/mekan`. The entry's state lists the layers open there. `useLayerHistory` writes it through the router (`push` with `state` and `force`).
 - The store leads: a button or Esc closes the layer at once, and the history then goes back by as many entries. On Back, Forward and a reload the entry leads, and the store follows.
 - A layer that is replaced (another section, or a suggestion instead of the sheet) goes back first and then adds the new entry, so Forward never opens something from an abandoned path.
-- Intended difference: the ✕ of the seat panel (desktop only since session 6) removes the seat and leaves the section open, while Back, Esc and ← close a layer, here the section with its seat. The seat alone is no layer.
+- (Changed below, "the selection on the overview".) Intended difference: the ✕ of the seat panel (desktop only since session 6) removes the seat and leaves the section open, while Back, Esc and ← close a layer, here the section with its seat. The seat alone is no layer.
 - On a phone the ← of the header closes the open section too. On the overview, and on desktop at any time, it leads to the event page.
 
 **Decision: selectors on a phone.** (session 3) The top bar has ←, "Blok ▾ · Sıra ▾ · Koltuk ▾" and "2 kişi ▾" instead of the breadcrumb and the stepper. Desktop got the same selectors in session 10, with its stepper.
@@ -227,7 +227,7 @@ The canvas cameras keep the engine's own tweens (ADR-5), with these curves and t
 - Sıra and Koltuk only show for a selected seat, so choosing a block has to select one: the place nearest to the middle of the block. A seat that is already in the block stays. When the group does not fit in the block, it opens empty and the toast offers the nearest place elsewhere.
 - In the standing area Blok ▾ only opens it: the tapped point is the place.
 - Wheelchair seats are in the lists by name. A new row avoids them unless the group has one already or the row has no other room.
-- On a phone the seat panel only shows for a seat in the open section. Opening another section used to leave the old seat's panel over the new section's map.
+- (Changed below, "the selection on the overview".) On a phone the seat panel only shows for a seat in the open section. Opening another section used to leave the old seat's panel over the new section's map.
 - Each list is a button with an ARIA listbox (`SelectMenu.vue`). Esc closes it before any layer. After a choice the focus goes back to its button and not to the panel, because the next selector is the next step.
 
 **Decision: the map on a phone.** (session 4, backlog 5 and 6)
@@ -259,7 +259,7 @@ The canvas cameras keep the engine's own tweens (ADR-5), with these curves and t
 - The handle is a button over the head of the sheet. A drag settles at the nearest height, or after a flick faster than 0.5 px/ms at the next one. A tap goes small, half, full, half. ↑ ↓ on it go one height, because a tap alone never reaches small.
 - The sheet always has its full height and moves with a `transform`, as do the actions and zoom buttons above it. While it is dragged the LED wall waits, or the drag falls to 43 frames per second on a CPU slowed 4 times.
 - The map camera follows small and half. The full sheet covers the map, so it leaves the camera alone, and the map and its actions are `inert`.
-- There is no ✕ and no plan inset on a phone: ← closes the section with its seat, and the map shows the place. Closing only the seat is left to desktop.
+- (Changed below, "the selection on the overview".) There is no ✕ and no plan inset on a phone: ← closes the section with its seat, and the map shows the place. Closing only the seat is left to desktop.
 
 **Decision: swipe to the next seat on a phone.** (session 7, backlog 3)
 
@@ -337,11 +337,27 @@ The canvas cameras keep the engine's own tweens (ADR-5), with these curves and t
 - Below 1,280 px the price is under the name, and below 1,024 px Compare shows the cards of a phone.
 - The confirmation is the view from the seat over the whole width, and the ticket of the phone under the stage, 580 × 220 px for any group. The blue page, the tilted ticket and the sentence about the demo are gone; the ticket itself says that it is a demo. It lands without a turn. Below 1,024 px the title is over the ticket and the button under it.
 - The summary answers one question: the right place, the right date, the right price? It has the view, the place, the size of the group ("5 kişi, yan yana"), the event with its date and venue, the price, and the button. The standing area has the size in its title and not again. The rating and the features of the view are gone: they helped to choose. Only a restricted place has a line, with its bars and what the view hides (`warningOf`).
-- On desktop the view takes the whole height, and the card beside it is as high. It also has the plan and the four times of the night, one under the other; a phone has only the hour of the show, in the line of the date. The spare height is the same between all groups of the card. In a low window the plan shrinks first and goes under 60 px, and then the times go, so that the price and the button stay. The start is always there: without the times it is in the line of the date, as on a phone. Below 1,024 px everything is one column without the plan and the times. Nothing scrolls down to 375×600: the view takes what the words leave.
+- On desktop the view takes the whole height, and the card beside it is as high. It also has the plan and the four times of the night, one under the other; a phone has only the hour of the show, in the line of the date. The spare height is the same between all groups of the card. In a low window the plan shrinks first and goes under 60 px, and then the times go, so that the price and the button stay. The start is always there: without the times it is in the line of the date, as on a phone. Below 1,024 px everything is one column without the plan and the times, and 22 px are between the place and the event, so that three groups are clear: place, event and price. In a window under 640 px high it is 12 px, and the view gets the difference. Nothing scrolls down to 375×600: the view takes what the words leave.
 - For the standing area the picture of the summary looks up a little: the scene is lower by up to 12% of the height, through the same lens, so less of the dark backs is in it. In a low picture it is less, so that the band stays in it.
 - In the seat panel "Karşılaştır" is an outlined button as high as "Devam et", and "Detaylar" stays a word. The rating has its bars, and the features are on a pale blue. The layout and the lens of its view are as before.
-- On the map of an open section "Bana öner" has an icon and is the button that stands out, on desktop and on a phone: blue without a seat, and white with one, because "devam et" is then the only blue button. "Tüm mekân" is always dark. The card of the overview is unchanged.
+- On the map of an open section "Bana öner" has an icon and is the button that stands out, on desktop and on a phone: blue without a seat, and white with one, because "devam et" is then the only blue button. "Tüm mekân" is always dark. The card of the overview is unchanged (with a seat there is another one: "the selection on the overview", below).
 - On the flat map of a phone "Sahne" is in the middle of the stage. The cone of a seat beside the stage ends on a line across it; then the word is in the free back corner on the far side.
+
+**Decision: the selection on the overview.** (v1.5) Zooming out used to leave the seat on the map while the selectors, the price and "Devam et" were gone, so nobody could tell whether it was still selected.
+
+- The rule: zooming out never cancels the selection, whether by "Tüm mekân", −, the wheel, a pinch, ←, Esc or Back. Only ✕, another seat or "Baştan başla" changes it. A new group size refits it, as everywhere.
+- So the section is a layer of its own, without its seat. Back and ← close the section; Forward opens it again with the seat that is selected then. A reload and the way back from the summary show the overview with its seat.
+- The seat and its cone stay on the map and the selectors show the place. Blok ▾ with the same block, a tap on the seat, and the ways below go back to it. A new group size stays on the overview.
+- On a phone the seat sheet is small there, with a ✕ that only the overview has. Opening the sheet goes back to the seat. The height from the section is kept for the way back. The legend, the hint and the name of the event beside ← make room.
+- On desktop the seat panel stays closed, so that the map is visible. A card takes the place of "Nereden izlemek istersin?": the place, its rating with bars, the price, "Bu 2 yerle devam et", "Koltuğa dön" and ✕.
+- "Bana öner" is white, as with any selected seat. On desktop it is above the legend, where an open section has it.
+- The map fits what the sheet or the card leaves, so neither covers a price. Beside the card nothing of the venue runs off, and on a phone it gets smaller when the seat is in the outer part of F or K, which is off the screen otherwise. The first step of + and − is this map.
+- A label that would cover the selected seat moves the shortest way off it (`labelShift.ts`). The other labels stay, and without a seat nothing moves. In the front corners of A and E two labels of the desktop can touch by up to 15 px at 1280×720, where some do without a seat too.
+- After ✕ the seat, its cone and the place in the selectors are gone, and the usual overview returns. The focus goes to Blok ▾.
+- A screen reader hears "Tüm mekân" with the selected place on the way out.
+- "Devam et" is there whenever a seat is selected, also while another section is open. A phone then has a slim bar at the bottom (`SeatBar.vue`) with the place, its price, "Devam et" and ✕; the place leads back to the seat. Its room is that of the seat legend, and the price line of the open section stays. Desktop has the card of the overview, and the seat panel is closed.
+- The selectors show the open section there, without a row and a seat. A seat chosen in it replaces the selection and opens the sheet or panel. ✕ clears only the selection; the section stays open. A new group size refits the seat without leaving the open section.
+- The camera fits the open section into what the bar or card leaves, so none of its seats starts behind them, or behind the zoom buttons, which are side by side over the bar. After a zoom or a drag by hand it can.
 
 **Consequences.** Back returns to the event page only from the overview. Forward and a reload open the suggestions and Compare again; the places in them are calculated, not kept. While "Kaç kişisiniz?" is unanswered no layer is opened from the history. The cross-fade compares paths, so it does not run between layers.
 

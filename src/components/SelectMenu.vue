@@ -46,6 +46,7 @@ function show() {
   open.value = true
   document.addEventListener('keydown', onKeydown, true)
   document.addEventListener('pointerdown', onPointerdown, true)
+  window.addEventListener('popstate', onBack)
   void nextTick(() => {
     place()
     goTo(current >= 0 ? current : Math.max(0, first))
@@ -66,6 +67,7 @@ function hide() {
   typed = ''
   document.removeEventListener('keydown', onKeydown, true)
   document.removeEventListener('pointerdown', onPointerdown, true)
+  window.removeEventListener('popstate', onBack)
 }
 onBeforeUnmount(hide)
 
@@ -131,6 +133,13 @@ function onKeydown(e: KeyboardEvent) {
   else return
   e.preventDefault()
   e.stopPropagation()
+}
+
+/** Back takes the list along with the section, also when the button stays (ADR-19). */
+function onBack() {
+  const hadFocus = !!root.value?.contains(document.activeElement)
+  hide()
+  if (hadFocus) focusTrigger()
 }
 
 function onPointerdown(e: PointerEvent) {

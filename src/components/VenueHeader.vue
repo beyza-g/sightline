@@ -11,8 +11,9 @@ import SeatSelectors from './SeatSelectors.vue'
 defineProps<{
   /** The name of the open section. */
   section: string | null
+  /** For the selectors: the open section, or on the overview that of the selected place. */
   sectionId: string | null
-  /** The selected place in the open section. */
+  /** The selected place, if it is in that section. */
   place: Group | null
   size: number
 }>()
@@ -33,7 +34,7 @@ defineExpose({
 </script>
 
 <template>
-  <header ref="root" class="header" :class="{ seated: place && !place.pit }">
+  <header ref="root" class="header" :class="{ placed: place, seated: place && !place.pit }">
     <!-- On a phone ← goes back one layer first, as the Back button does (ADR-19). Desktop has
          SiteHeader above this. -->
     <template v-if="ui.isMobile">
@@ -135,6 +136,10 @@ defineExpose({
   .event {
     font-size: 14px;
     font-weight: 750;
+  }
+  /* The overview with a seat: the selectors need its room. */
+  .placed .event {
+    display: none;
   }
   .plate {
     flex: none;

@@ -1,8 +1,9 @@
 <script setup lang="ts">
 // The selected place on desktop: its view, the steps to the next one, its words and its price.
 // Phones have SeatSheet.vue.
-import { computed, onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
+import { computed, useTemplateRef } from 'vue'
 
+import { useBox, type Box } from '@/composables/useBox'
 import { useEngine } from '@/composables/useEngine'
 import { priceNoteOf, useSeatPanel, type SeatPanelProps } from '@/composables/useSeatPanel'
 import { useSlideIn } from '@/composables/useSlideIn'
@@ -19,7 +20,7 @@ const props = defineProps<SeatPanelProps>()
 const emit = defineEmits<{
   proceed: []
   /** The box, for the map camera and the controls around it; null when it closes. */
-  box: [box: { width: number; height: number } | null]
+  box: [box: Box | null]
 }>()
 
 const flow = useFlowStore()
@@ -34,23 +35,7 @@ const priceNote = computed(() => priceNoteOf(props.place))
 
 useSlideIn(root, () => ({ xPercent: 12 }), 0.38)
 
-let observer: ResizeObserver | null = null
-onMounted(() => {
-  const element = root.value!
-  // offsetWidth and not the bounding box: the panel is still sliding in.
-  // Hidden behind the suggestions it has no size, and the map must not move for that.
-  const measure = () => {
-    const { offsetWidth: width, offsetHeight: height } = element
-    if (width) emit('box', { width, height })
-  }
-  observer = new ResizeObserver(measure)
-  observer.observe(element)
-  measure()
-})
-onBeforeUnmount(() => {
-  observer?.disconnect()
-  emit('box', null)
-})
+useBox(root, (box) => emit('box', box))
 </script>
 
 <template>

@@ -148,6 +148,8 @@ export const venue = {
   /** new */
   row: (row: number) => `Sıra ${row}`,
   selected: 'Seçili yer',
+  /** new, on the overview with a selected seat (ADR-19) */
+  toSeat: 'Koltuğa dön',
 }
 
 /** The top bar of the venue on a phone (docs/v1.2-design.md). */

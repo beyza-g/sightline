@@ -4,6 +4,7 @@ import { expect, test, type Page } from '@playwright/test'
 
 import {
   choose,
+  enterSection,
   menu,
   openVenue,
   PHONE_B,
@@ -60,6 +61,17 @@ for (const [name, viewport] of Object.entries(SIZES)) {
         }
       })
     }
+
+    test('a selected seat on the overview, and with another section open', async ({ page }) => {
+      await openVenue(page)
+      await choose(page, 'Blok', 'D Blok')
+      await page.keyboard.press('Escape')
+      await settle(page)
+      await check(page, 'overview')
+      await enterSection(page, 'C')
+      await expect(page.locator('.seat-bar, .seat-card')).toBeVisible()
+      await check(page, 'another section')
+    })
 
     test('venue, summary and confirmation', async ({ page }) => {
       await page.goto('/mekan')

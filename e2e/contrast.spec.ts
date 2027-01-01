@@ -2,7 +2,7 @@
 // canvas through, so the contrast depends on what is drawn behind them. axe cannot see a canvas.
 import { expect, test, type Page } from '@playwright/test'
 
-import { choose, enterSection } from './helpers'
+import { choose, enterSection, glide, openVenue } from './helpers'
 
 /** The worst contrast of each text over the canvas, for the lightest and darkest pixel behind it. */
 const readContrast = (page: Page) =>
@@ -35,6 +35,8 @@ const readContrast = (page: Page) =>
       // White on the dark disc of the active label, which is a pseudo-element.
       if (element.matches('.on .number')) continue
       if (!text || element.closest('[aria-disabled=true], :disabled, dialog, [role=grid]')) continue
+      // Under the edge of the small seat sheet.
+      if (element.closest('.bottom-sheet [inert]')) continue
       if (!element.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
       const range = document.createRange()
       range.selectNodeContents(walker.currentNode)
@@ -122,6 +124,23 @@ test('text over the map beside the suggestions is at least 4.5:1', async ({ page
   await expect(page.locator('.marker')).toHaveCount(3)
   await expectReadable(page, ['Sol Yan', 'Blok'])
 })
+
+for (const [width, height] of [
+  [1280, 720],
+  [375, 600],
+] as const) {
+  // eslint-disable-next-line playwright/expect-expect
+  test(`text over the overview with a selected seat is at least 4.5:1, ${width} px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height })
+    await openVenue(page)
+    await choose(page, 'Blok', 'D Blok')
+    await page.keyboard.press('Escape')
+    await glide(page)
+    await expectReadable(page, ['D Blok', 'Sıra 6', 'Bana öner'])
+  })
+}
 
 for (const [width, height] of [
   [1440, 900],
