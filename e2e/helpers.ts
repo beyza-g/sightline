@@ -1,5 +1,5 @@
 // Steps that the venue tests share. A change to the controls of the venue changes only this file.
-import { expect, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 
 export const DESKTOP = { width: 1440, height: 900 }
 
@@ -79,6 +79,13 @@ export async function enterSection(page: Page, id: string) {
   await page.waitForLoadState('networkidle') // eslint-disable-line playwright/no-networkidle
   await expectSection(page, `${id} Blok`)
   await glide(page)
+}
+
+/** The box of an element. Firefox adds 0.00003 px to some sizes, so hundredths are enough. */
+export async function boxOf(locator: Locator) {
+  const { x, y, width, height } = (await locator.boundingBox())!
+  const round = (n: number) => Math.round(n * 100) / 100
+  return { x: round(x), y: round(y), width: round(width), height: round(height) }
 }
 
 /** The seat that Tab reaches in the open section. */

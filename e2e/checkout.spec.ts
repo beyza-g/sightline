@@ -5,6 +5,7 @@ import { PNG } from 'pngjs'
 
 import {
   answerSize,
+  boxOf,
   choose,
   expectSection,
   glide,
@@ -169,7 +170,7 @@ test.describe('desktop', () => {
       test(`the summary fits ${width}×${height}, ${name}`, async ({ page }) => {
         await page.setViewportSize({ width, height })
         await openSummary(page, size, place)
-        const box = async (selector: string) => (await page.locator(selector).boundingBox())!
+        const box = (selector: string) => boxOf(page.locator(selector))
         const { width: w, height: h } = await box('.choice .view')
         expect([Math.round(w), Math.round(h)]).toEqual(view)
         expect((await box('.choice .card')).width).toBe(384)
@@ -220,7 +221,7 @@ test.describe('desktop', () => {
         await proceed(page)
         await page.getByRole('button', { name: 'Demoyu tamamla' }).click()
 
-        const box = async (selector: string) => (await page.locator(selector).boundingBox())!
+        const box = (selector: string) => boxOf(page.locator(selector))
         expect(await box('.scene .view')).toMatchObject({ y: 32, width })
         expect(Math.abs((await box('.scene .view')).height - view)).toBeLessThan(1)
         expect(await box('.pass')).toMatchObject({ y: top, width: 580, height: 220 })
@@ -335,7 +336,7 @@ test.describe('mobile, 390 px', () => {
           await expect(page.locator(`.choice ${part}`)).toBeInViewport({ ratio: 1 })
         }
         expect(await problems(page)).toEqual({ scroll: [0, 0], cut: [] })
-        const box = async (selector: string) => (await page.locator(selector).boundingBox())!
+        const box = (selector: string) => boxOf(page.locator(selector))
         expect(await box('.choice .complete')).toMatchObject({ width: width - 32, height: 50 })
       })
     }

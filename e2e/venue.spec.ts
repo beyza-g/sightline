@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 
 import {
   answerSize,
+  boxOf,
   choose,
   DESKTOP,
   enterSection,
@@ -447,7 +448,7 @@ test.describe('panel, suggestions, compare', () => {
           expect(Math.abs((await column.boundingBox())!.width - card)).toBeLessThanOrEqual(1)
           const box = (await column.locator('.view').boundingBox())!
           expect(Math.abs(box.height - view)).toBeLessThanOrEqual(1)
-          expect((await column.getByRole('button').boundingBox())!.height).toBe(56)
+          expect((await boxOf(column.getByRole('button'))).height).toBe(56)
           const wide = await column
             .locator('.title, .facts, .text')
             .evaluateAll((all) => all.map((e) => e.scrollWidth - e.clientWidth))
@@ -459,13 +460,13 @@ test.describe('panel, suggestions, compare', () => {
         }
         // Wide and high windows: at most 1,400 px, and only the views grow.
         await page.setViewportSize({ width: 1920, height: 1000 })
-        await expect.poll(async () => (await columns.nth(2).boundingBox())!.x).toBeGreaterThan(1200)
-        const [first, last] = [
-          await columns.nth(0).boundingBox(),
-          await columns.nth(2).boundingBox(),
-        ]
-        expect(Math.round(last!.x + last!.width - first!.x)).toBe(1400)
-        expect((await columns.nth(0).locator('.view').boundingBox())!.height).toBe(522)
+        // A slow machine may still end the slide-in.
+        const span = async () => {
+          const [first, last] = [await boxOf(columns.nth(0)), await boxOf(columns.nth(2))]
+          return Math.round(last.x + last.width - first.x)
+        }
+        await expect.poll(span).toBe(1400)
+        expect((await boxOf(columns.nth(0).locator('.view'))).height).toBe(522)
       })
     }
   }
@@ -488,14 +489,13 @@ test.describe('panel, suggestions, compare', () => {
       await answerSize(page, 8)
       await page.getByRole('button', { name: 'Bana öner' }).click()
       await suggestion(page, 'En iyi görüş').click()
-      const box = async (name: string) =>
-        (await panel(page).getByRole('button', { name, exact: true }).boundingBox())!
+      const box = (name: string) => boxOf(panel(page).getByRole('button', { name, exact: true }))
       const [details, compareBox] = [await box('Detaylar'), await box('Karşılaştır')]
       expect(compareBox.height).toBe(52)
       expect(details.height).toBeGreaterThanOrEqual(44)
       expect(compareBox.x).toBeGreaterThan(details.x + details.width)
       expect(compareBox.y + 26).toBeCloseTo(details.y + details.height / 2, 0)
-      expect((await proceedButton(page).boundingBox())!.height).toBe(52)
+      expect((await boxOf(proceedButton(page))).height).toBe(52)
       await expect(proceedButton(page)).toBeInViewport({ ratio: 1 })
       // The rating has its bars before the words.
       await expect(panel(page).locator('.name .rating')).toHaveText('Mükemmel görüş')
@@ -923,10 +923,10 @@ test.describe('suggestions on desktop', () => {
     await openVenue(page, 2)
     await suggest(page).click()
     await expect(marker(page, 3)).toBeVisible()
-    expect((await page.locator('.sheet').boundingBox())!).toMatchObject({ x: 480, width: 400 })
+    expect(await boxOf(page.locator('.sheet'))).toMatchObject({ x: 480, width: 400 })
     await page.setViewportSize({ width: 879, height: 720 })
     await expect(page.locator('.header')).toBeHidden()
-    expect((await page.locator('.sheet').boundingBox())!).toMatchObject({ x: 0, width: 879 })
+    expect(await boxOf(page.locator('.sheet'))).toMatchObject({ x: 0, width: 879 })
     await expect(marker(page, 3)).toBeVisible()
     await suggestion(page, 'En iyi görüş').click()
     await expect(title(page)).toHaveText('C Blok, sıra 8, koltuk 11–12')
