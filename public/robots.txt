@@ -1,2 +1,4 @@
 User-agent: *
-Disallow: /
+Allow: /
+
+Sitemap: https://sightline-five-tawny.vercel.app/sitemap.xml

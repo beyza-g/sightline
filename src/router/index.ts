@@ -1,4 +1,4 @@
-import { PRODUCT } from '@/brand'
+import { PRODUCT, SITE_TITLE } from '@/brand'
 import { loadCode, missing, onLoaded, onMissing } from '@/missingCode'
 import { createRouter, createWebHistory, type RouteRecordRaw, type RouterHistory } from 'vue-router'
 
@@ -10,7 +10,7 @@ declare module 'vue-router' {
     step?: 'event' | 'venue' | 'sum' | 'done'
     /** Opening it without a selection redirects to /mekan. */
     needsSelection?: boolean
-    /** The tab title, before the product name. */
+    /** The tab title, before the product name. Without one, the site's title. */
     title?: string
     /** Without the app frame (development pages). */
     bare?: boolean
@@ -66,7 +66,7 @@ export function createAppRouter(history: RouterHistory) {
     if (failure) return
     onLoaded(to.path)
     missing.value = null
-    document.title = to.meta.title ? `${to.meta.title} · ${PRODUCT}` : PRODUCT
+    document.title = to.meta.title ? `${to.meta.title} · ${PRODUCT}` : SITE_TITLE
   })
 
   // The code of a screen, or what it imports, did not load.

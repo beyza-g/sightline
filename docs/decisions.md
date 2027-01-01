@@ -105,6 +105,8 @@ Short ADRs for the Sightline build. Status is "Accepted" unless noted. Reference
 
 ## ADR-12: The site is not indexed
 
+**Status.** Replaced by ADR-23.
+
 **Context.** Sightline is an unofficial concept that uses another company's brand name, with a fictional event and demo prices. A search result could pass for a real ticket page.
 **Decision.** `public/robots.txt` disallows everything, and `index.html` carries `<meta name="robots" content="noindex, nofollow">`. The meta description stays, for the preview of a shared link.
 **Consequences.** `indexing.spec.ts` checks both. A crawler that obeys `robots.txt` never reads the `noindex`, so an address linked from elsewhere can still be listed, without a text from the page. An `X-Robots-Tag` header would not change that; only letting crawlers in to read the `noindex` would.
@@ -124,11 +126,12 @@ Short ADRs for the Sightline build. Status is "Accepted" unless noted. Reference
 
 **Consequences.** The oracle gets the same difference in its data: `repriced.ts` reprices the seats that `design/engine.js` itself rates "Kısıtlı", so the unit and drawing parity stay exact for everything else. A group is rated from its middle, so a group rated "İyi" can hold a seat at the restricted price.
 
-## ADR-14: No image credits; modified photos used in a non-commercial demo with a removal note; site stays noindex
+## ADR-14: No image credits; modified photos used in a non-commercial demo with a removal note
 
 **Context.** The images are made from photos whose photographers and sources are not recorded. Sightline is a non-commercial portfolio demo.
-**Decision.** No per-image credits or table of rights. The README says that the photos are modified, that rights stay with their owners, and that an owner can open an issue to have one removed. The site stays noindex (ADR-12). `design/assets.md` keeps which photo each file comes from and how it was edited.
-**Consequences.** The note and noindex give no permission to use the photos; an owner can still object. A removal means replacing every file made from that photo, listed in `design/assets.md`.
+**Decision.** No per-image credits or table of rights. The README says that the photos are modified, that rights stay with their owners, and that an owner can open an issue to have one removed. `design/assets.md` keeps which photo each file comes from and how it was edited.
+**Consequences.** The note gives no permission to use the photos; an owner can still object. A removal means replacing every file made from that photo, listed in `design/assets.md`.
+**Change (ADR-23).** The site is no longer noindex, so search engines can find the photos too.
 
 ## ADR-15: The view cache key holds every input
 
@@ -400,3 +403,16 @@ The canvas cameras keep the engine's own tweens (ADR-5), with these curves and t
 - The outline drawing shows only while "Çizim" is on. It no longer fades in when the seat changes.
 
 **Consequences.** Seat to seat keeps its times (ADR-17). The flow store remembers that the flight was used, but it is not saved for the tab: a new page load without a saved seat has one again.
+
+## ADR-23: The site is open to search engines, and says it is a concept
+
+**Context.** This replaces ADR-12. Search engines, AI assistants and link previews should be able to find and describe the project. The risk of ADR-12 stays: the site uses another company's brand name, with a fictional event and demo prices.
+**Decision.**
+
+- `public/robots.txt` allows everything and links `public/sitemap.xml`, which lists the home page only. There is no robots meta tag.
+- The title ends in "(concept)". The description, also of the share card, says that this is an independent concept, not affiliated with Biletix, with a fictional event and no ticket sales. The event page keeps the title in the running app.
+- The canonical address is the home page. `/mekan`, `/ozet` and `/onay` stay reachable and are served the same HTML.
+- The structured data is a `WebSite` entry. There is no `Event`, `Offer` or `Product`, so that the concert cannot be listed as a real one.
+- `index.html` describes the project in a `noscript` block, for readers that don't run JavaScript.
+
+**Consequences.** `indexing.spec.ts` and `shell.spec.ts` check this. A canonical address is a hint, which a search engine may not follow. Some tools that turn a page into text drop `noscript`; they still get the title and the description. The photos of ADR-14 can now be found through the site.

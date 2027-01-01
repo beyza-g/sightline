@@ -53,11 +53,36 @@ test('Archivo comes from our own server', async ({ page, baseURL }) => {
   expect(elsewhere).toEqual([])
 })
 
-test('the page describes itself and has a robots.txt', async ({ page, request }) => {
+test('the site can be crawled, and keeps its title in the running app', async ({
+  page,
+  request,
+}) => {
   await page.goto('/')
-  await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /Demo data/)
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await expect(page).toHaveTitle(/see the stage before you buy the seat \(concept\)$/)
+  // The text for readers without JavaScript is not on the screen.
+  await expect(page.locator('body')).not.toContainText('independent concept for choosing', {
+    useInnerText: true,
+  })
+
   const robots = await request.get('/robots.txt')
-  expect(await robots.text()).toMatch(/^User-agent: \*$/m)
+  expect(await robots.text()).toMatch(/^Allow: \/$/m)
+  // A file of its own, not the app's page that every unknown address gets.
+  const sitemap = await request.get('/sitemap.xml')
+  expect(await sitemap.text()).toMatch(/^<\?xml/)
+})
+
+test.describe('without JavaScript', () => {
+  test.use({ javaScriptEnabled: false })
+
+  test('the page says what the project is', async ({ page }) => {
+    await page.goto('/')
+    // Not getByText, which skips everything inside noscript.
+    const text = page.locator('.no-script')
+    await expect(text).toBeVisible()
+    await expect(text).toContainText('independent concept for choosing', { useInnerText: true })
+    await expect(text).toContainText('there are no ticket sales', { useInnerText: true })
+  })
 })
 
 test('the ribbon has one text: on one line at 390 px, and nothing cut at 320', async ({ page }) => {

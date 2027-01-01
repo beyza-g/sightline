@@ -30,7 +30,7 @@ describe('router', () => {
   })
 
   it.each([
-    ['/', 'Sightline'],
+    ['/', 'Sightline: see the stage before you buy the seat (concept)'],
     ['/mekan', 'Venue · Sightline'],
     ['/ozet', 'Summary · Sightline'],
     ['/onay', 'Confirmation · Sightline'],
