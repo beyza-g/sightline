@@ -21,6 +21,22 @@ export interface ViewCamera {
   frame?: { left: number; width: number; height: number }
 }
 
+/** The feet of the singer stay above this part of the picture. */
+const LOWEST_FEET = 0.95
+
+/** The drop for a look up by `tilt`: less where the band already stands near the lower edge. */
+export function dropFor(
+  tilt: number,
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  cam: ViewCamera,
+) {
+  if (!tilt) return 0
+  const feet = createShot(ctx, width, height, cam).project([0, -2.5, 1.5])[1]
+  return Math.max(0, Math.min(tilt, LOWEST_FEET - feet / (cam.frame?.height ?? height)))
+}
+
 export function createShot(
   ctx: CanvasRenderingContext2D,
   width: number,

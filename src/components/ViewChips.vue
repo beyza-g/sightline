@@ -1,15 +1,12 @@
 <script setup lang="ts">
 import { panel } from '@/copy'
-import type { Chip, Rating } from '@/engine'
-import RatingChip from './RatingChip.vue'
+import type { Chip } from '@/engine'
 
-/** With a rating, it is the first chip of the row. Plain: a line of words with dots between. */
-defineProps<{ chips: Chip[]; changed?: Chip['key'][]; rating?: Rating; plain?: boolean }>()
+defineProps<{ chips: Chip[]; changed?: Chip['key'][] }>()
 </script>
 
 <template>
-  <ul class="chips" :class="{ plain }" :aria-label="panel.view">
-    <li v-if="rating" class="first"><RatingChip :rating="rating" /></li>
+  <ul class="chips" :aria-label="panel.view">
     <!-- A new text is a new element, so the flash starts again. -->
     <li
       v-for="chip in chips"
@@ -38,9 +35,6 @@ li {
   font-size: 14px;
   font-weight: 600;
 }
-li .rating {
-  font-size: inherit;
-}
 li.warn {
   background: var(--warn-bg);
   color: var(--warn-text);
@@ -53,27 +47,6 @@ li.warn {
     font-size: var(--size-chip);
     font-weight: 550;
   }
-}
-.plain {
-  gap: 0;
-}
-.plain li {
-  display: flex;
-  align-items: center;
-  padding: 0;
-  background: none;
-  color: var(--mute);
-  font-weight: 500;
-  line-height: 20px;
-}
-.plain li.warn {
-  color: var(--warn-text);
-  font-weight: 650;
-}
-.plain li:not(:last-child)::after {
-  margin: 0 var(--space-4);
-  color: var(--mute);
-  content: '·';
 }
 li.changed {
   animation: flash var(--time-flash) ease;

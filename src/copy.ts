@@ -307,19 +307,10 @@ export const summary = {
   change: 'Yeri değiştir',
   title: 'Her şey tamam mı?',
   event: 'NOVA ECHO',
+  /** In the header of the site. */
   when: '12 Haziran 2027, Cumartesi · Yamaç Açıkhava',
-  /** new, after the name of the event on a phone */
-  whenShort: '12 Haziran 2027 · Yamaç Açıkhava',
-  /** The words of the view that a phone leaves out: its picture shows the screens. */
-  shown: 'Ekranlar net',
-  /** new, for screen readers */
-  hoursTitle: 'Gecenin saatleri',
-  hours: [
-    ['19.00', 'Kapılar'],
-    ['20.00', 'Ön grup'],
-    ['21.15', 'NOVA ECHO'],
-    ['~23.00', 'Bitiş'],
-  ],
+  date: '12 Haziran 2027, Cumartesi · Sahnede 21.15',
+  venue: 'Yamaç Açıkhava',
   tickets: (size: number) => `${size} bilet`,
   fee: 'Hizmet bedeli',
   total: 'Toplam',
