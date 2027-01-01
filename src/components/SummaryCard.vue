@@ -9,6 +9,7 @@ import { panel, placeTitle, summary as copy } from '@/copy'
 import type { Group } from '@/engine'
 import { SUMMARY_CARD_WIDTH, useUiStore } from '@/stores/ui'
 import AppButton from './AppButton.vue'
+import HoursRow from './HoursRow.vue'
 import PlanInset from './PlanInset.vue'
 import PriceSplit from './PriceSplit.vue'
 import RatingChip from './RatingChip.vue'
@@ -30,6 +31,10 @@ const previewLabel = computed(() =>
 )
 /** Only a restricted place says something about its view here. */
 const warning = computed(() => warningOf(view.value))
+/** The title of the standing area has the number already. */
+const together = computed(() => (props.place.pit ? '' : copy.together(props.place.size)))
+/** The lines under the title: with more of them the plan and the times have less room. */
+const lines = computed(() => [together.value, warning.value].filter(Boolean).length)
 /**
  * Among the crowd the lower part of a high picture is only dark backs. Every other place looks
  * straight ahead.
@@ -42,18 +47,29 @@ const tilt = computed(() => (props.place.pit ? 0.12 : 0))
     <div class="view">
       <SeatViewCanvas :place="place" :label="previewLabel" :tilt="tilt" whole-stage />
     </div>
-    <div class="card">
-      <h2>{{ placeTitle(place, label) }}</h2>
-      <p v-if="warning" class="warning">
-        <RatingChip :rating="view.rating" /><span>· {{ warning }}</span>
-      </p>
+    <div class="card" :data-lines="lines">
+      <div>
+        <h2>{{ placeTitle(place, label) }}</h2>
+        <p v-if="together" class="together">{{ together }}</p>
+        <p v-if="warning" class="warning">
+          <RatingChip :rating="view.rating" /><span>· {{ warning }}</span>
+        </p>
+      </div>
       <PlanInset v-if="hasCard" class="plan" :place="place" />
-      <p class="event wide">{{ copy.event }}</p>
-      <p class="when">{{ copy.date }}</p>
-      <p class="when venue">{{ copy.venue }}</p>
+      <div class="night">
+        <p class="event wide">{{ copy.event }}</p>
+        <p v-if="hasCard" class="when">{{ copy.when }}</p>
+        <template v-else>
+          <p class="when">{{ copy.date }}</p>
+          <p class="when">{{ copy.venue }}</p>
+        </template>
+      </div>
+      <HoursRow v-if="hasCard" />
       <PriceSplit :place="place" />
-      <AppButton class="complete" @click="$emit('complete')">{{ copy.complete }}</AppButton>
-      <p class="note">{{ copy.note }}</p>
+      <div class="end">
+        <AppButton class="complete" @click="$emit('complete')">{{ copy.complete }}</AppButton>
+        <p class="note">{{ copy.note }}</p>
+      </div>
     </div>
   </article>
 </template>
@@ -65,7 +81,7 @@ const tilt = computed(() => (props.place.pit ? 0.12 : 0))
   grid-template-rows: minmax(0, 1fr);
   grid-template-columns: minmax(0, 1fr) 384px;
   gap: 32px;
-  height: max(466px, 100dvh - 185px);
+  height: max(404px, 100dvh - 185px);
 }
 .view {
   position: relative;
@@ -76,24 +92,60 @@ const tilt = computed(() => (props.place.pit ? 0.12 : 0))
   position: absolute;
   inset: 0;
 }
-/* The place and the night at the top, the price and the button at the bottom. */
+/* The spare height is the same between all groups. */
 .card {
   display: flex;
   flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-14);
+  container: summary-card / size;
   padding: var(--space-24) var(--space-28);
   border-radius: var(--radius-card);
   background: var(--white);
 }
-/* In a low window only the plan gets smaller. */
 .card > * {
   flex: none;
 }
+/* In a low window the plan gets smaller first. */
 .card .plan {
   flex: 0 1 176px;
   width: 100%;
-  min-height: 48px;
-  margin-top: var(--space-14);
+  min-height: 0;
   background: var(--night);
+}
+/*
+ * The height inside the card. The groups need 413px with the times and without the plan, and 487px
+ * with a plan of 60px, its least height. Each line under the title needs 24px more.
+ */
+@container summary-card (max-height: 486.98px) {
+  .card[data-lines='0'] .plan {
+    display: none;
+  }
+}
+@container summary-card (max-height: 510.98px) {
+  .card[data-lines='1'] .plan {
+    display: none;
+  }
+}
+@container summary-card (max-height: 534.98px) {
+  .card[data-lines='2'] .plan {
+    display: none;
+  }
+}
+@container summary-card (max-height: 412.98px) {
+  .card[data-lines='0'] .hours {
+    display: none;
+  }
+}
+@container summary-card (max-height: 436.98px) {
+  .card[data-lines='1'] .hours {
+    display: none;
+  }
+}
+@container summary-card (max-height: 460.98px) {
+  .card[data-lines='2'] .hours {
+    display: none;
+  }
 }
 h2,
 p {
@@ -105,22 +157,28 @@ h2 {
   line-height: 1.25;
   letter-spacing: -0.028em;
 }
+.together,
+.warning {
+  margin-top: var(--space-4);
+  font-size: 14.5px;
+  line-height: 20px;
+}
+.together {
+  color: var(--mute);
+}
 .warning {
   display: flex;
   flex-wrap: wrap;
   gap: 0 5px;
-  margin-top: var(--space-4);
   color: var(--low-text);
   font-size: 14px;
   font-weight: 600;
-  line-height: 20px;
 }
 .warning .rating {
   gap: 6px;
   font-size: inherit;
 }
 .event {
-  margin-top: var(--space-18);
   font-size: 21px;
   font-weight: 800;
   line-height: 1.25;
@@ -130,18 +188,13 @@ h2 {
   font-size: 14.5px;
   line-height: 21px;
 }
-.venue {
-  margin-bottom: var(--space-14);
-}
 .card .price {
-  margin-top: auto;
   padding-top: var(--space-14);
   border-top: 1px solid var(--line);
 }
 .complete {
   width: 100%;
   min-height: 56px;
-  margin-top: var(--space-14);
 }
 .note {
   margin-top: var(--space-10);
@@ -164,6 +217,8 @@ h2 {
     border-radius: var(--radius-button);
   }
   .card {
+    display: block;
+    container-type: normal;
     padding: 0;
     border-radius: 0;
     background: none;
@@ -171,22 +226,21 @@ h2 {
   h2 {
     font-size: 21px;
   }
+  .together,
   .warning {
     margin-top: 2px;
   }
+  .night {
+    margin: var(--space-10) 0 var(--space-12);
+  }
   .event {
-    margin-top: var(--space-10);
     font-size: 17px;
   }
   .when {
     font-size: 14px;
     line-height: 20px;
   }
-  .venue {
-    margin-bottom: var(--space-12);
-  }
   .card .price {
-    margin-top: 0;
     padding-top: var(--space-10);
   }
   .complete {

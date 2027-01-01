@@ -311,6 +311,15 @@ export const summary = {
   when: '12 Haziran 2027, Cumartesi · Yamaç Açıkhava',
   date: '12 Haziran 2027, Cumartesi · Sahnede 21.15',
   venue: 'Yamaç Açıkhava',
+  together: (size: number) => (size === 1 ? '1 kişi' : `${size} kişi, yan yana`),
+  /** For screen readers. */
+  hoursTitle: 'Gecenin saatleri',
+  hours: [
+    ['19.00', 'Kapılar'],
+    ['20.00', 'Ön grup'],
+    ['21.15', 'NOVA ECHO'],
+    ['~23.00', 'Bitiş'],
+  ],
   tickets: (size: number) => `${size} bilet`,
   fee: 'Hizmet bedeli',
   total: 'Toplam',

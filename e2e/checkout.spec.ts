@@ -80,6 +80,23 @@ const problems = (page: Page) =>
     }
   })
 
+/** Between the groups of the card that are shown. */
+const gapsOf = (page: Page) =>
+  page.locator('.choice .card > *').evaluateAll((all) => {
+    const shown = all.map((e) => e.getBoundingClientRect()).filter((r) => r.height)
+    return shown.slice(1).map((r, i) => r.top - shown[i]!.bottom)
+  })
+
+/** The parts of the card that a low window can leave out. A plan under 60 px is an error. */
+const shownParts = (page: Page) =>
+  page.evaluate(() => {
+    const height = (part: string) =>
+      document.querySelector(`.choice ${part}`)!.getBoundingClientRect().height
+    const plan = height('.plan')
+    const parts = [plan && (plan > 59 ? 'plan' : `plan of ${plan}px`), height('.hours') && 'times']
+    return parts.filter(Boolean).join(', ')
+  })
+
 const proceed = (page: Page) => proceedButton(page).click()
 
 test.describe('desktop', () => {
@@ -96,8 +113,12 @@ test.describe('desktop', () => {
     await expect(summary.getByRole('img', { name: /sahne görünümü/ })).toBeVisible()
     await expect(summary.getByRole('img', { name: /Mekân planında/ })).toBeVisible()
     await expect(summary).toContainText('NOVA ECHO')
-    await expect(summary).toContainText('12 Haziran 2027, Cumartesi · Sahnede 21.15')
-    await expect(summary).toContainText('Yamaç Açıkhava')
+    await expect(summary).toContainText('3 kişi, yan yana')
+    await expect(summary).toContainText('12 Haziran 2027, Cumartesi · Yamaç Açıkhava')
+    await expect(summary).not.toContainText('Sahnede')
+    await expect(
+      summary.getByRole('list', { name: 'Gecenin saatleri' }).getByRole('listitem'),
+    ).toHaveText([/19\.00\s*Kapılar/, /20\.00\s*Ön grup/, /21\.15\s*NOVA ECHO/, /~23\.00\s*Bitiş/])
     await expect(summary.locator('dl > div')).toHaveText([
       /3 bilet\s*6\.909 ₺/,
       /Hizmet bedeli\s*441 ₺/,
@@ -183,16 +204,36 @@ test.describe('desktop', () => {
         expect((await box('.choice h2')).height).toBeLessThan(40)
         expect((await box('.choice h2')).y - card.y).toBeLessThan(25)
         expect(end(card) - end(await box('.choice .note'))).toBeLessThan(25)
-        expect((await box('.choice .price')).y - end(await box('.choice .venue'))).toBeGreaterThan(
-          13,
-        )
-        const plan = await box('.choice .plan')
-        expect(plan.width).toBe(328)
-        expect(plan.height).toBeGreaterThan(height === 800 ? 175 : 100)
+        const gaps = await gapsOf(page)
+        expect(Math.min(...gaps)).toBeGreaterThan(13)
+        expect(Math.max(...gaps) - Math.min(...gaps)).toBeLessThan(0.5)
+        await expect(page.locator('.choice .hours')).toBeVisible()
         expect(await problems(page)).toEqual({ scroll: [0, 0], cut: [] })
       })
     }
   }
+
+  test('in a low window the plan goes first, then the times, and never the price', async ({
+    page,
+  }) => {
+    for (const [name, size, place] of PLACES) {
+      await page.setViewportSize({ width: 1280, height: 900 })
+      await openSummary(page, size, place)
+      const steps = new Set<string>()
+      for (let height = 900; height >= 592; height -= 14) {
+        await page.setViewportSize({ width: 1280, height })
+        steps.add(await shownParts(page))
+        // The groups never touch, and nothing scrolls, so the price and the button are there.
+        const at = `${name} at ${height}`
+        expect(Math.min(...(await gapsOf(page))), at).toBeGreaterThan(13)
+        expect(await problems(page), at).toEqual({ scroll: [0, 0], cut: [] })
+        for (const part of ['.price', '.complete']) {
+          await expect(page.locator(`.choice ${part}`)).toBeInViewport({ ratio: 1 })
+        }
+      }
+      expect([...steps], name).toEqual(['plan, times', 'times', ''])
+    }
+  })
 
   for (const [width, inColumns] of [
     [1024, true],
@@ -336,7 +377,7 @@ test.describe('mobile, 390 px', () => {
       test(`the summary fits ${width}×${height}, ${name}`, async ({ page }) => {
         await page.setViewportSize({ width, height })
         await openSummary(page, size, place)
-        for (const part of ['.view', 'h2', '.venue', '.price', '.complete', '.note']) {
+        for (const part of ['.view', 'h2', '.night', '.price', '.complete', '.note']) {
           await expect(page.locator(`.choice ${part}`)).toBeInViewport({ ratio: 1 })
         }
         expect(await problems(page)).toEqual({ scroll: [0, 0], cut: [] })
@@ -346,17 +387,34 @@ test.describe('mobile, 390 px', () => {
     }
   }
 
-  test('the view of the summary is 358×238 at 390×675', async ({ page }) => {
+  test('the view of the summary is 358×216 at 390×675', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 675 })
     await openSummary(page, 2, { seat: 'C8-11' })
     const { width, height } = await boxOf(page.locator('.choice .view'))
-    expect([width, Math.round(height)]).toEqual([358, 238])
+    expect([width, Math.round(height)]).toEqual([358, 216])
+  })
+
+  test('the summary has the size of the group under the place, and one line for the date', async ({
+    page,
+  }) => {
+    const summary = page.getByRole('article')
+    const together = summary.locator('h2 + .together')
+    await openSummary(page, 5, { seat: 'I12-5' })
+    await expect(together).toHaveText('5 kişi, yan yana')
+    await openSummary(page, 1, { seat: 'C8-11' })
+    await expect(together).toHaveText('1 kişi')
+    await expect(summary).toContainText('12 Haziran 2027, Cumartesi · Sahnede 21.15')
+    await expect(summary.getByRole('list')).toHaveCount(0)
+    // The title of the standing area has the number already.
+    await openSummary(page, 4, { x: 0, y: 5 })
+    await expect(summary.locator('h2')).toHaveText('Ayakta alan, 4 kişi')
+    await expect(together).toHaveCount(0)
   })
 
   test('the summary says something about the view only when it is restricted', async ({ page }) => {
     const summary = page.getByRole('article')
     await openSummary(page, 2, { seat: 'C8-11' })
-    await expect(summary).not.toContainText(/görüş|mesafe|karşıdan|Ekran|19\.00|Kapılar/)
+    await expect(summary).not.toContainText(/görüş|mesafe|karşıdan|Ekran/)
     await expect(summary.locator('.bars')).toHaveCount(0)
 
     await openSummary(page, 2, { seat: 'L1-8' })
