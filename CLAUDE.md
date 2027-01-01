@@ -36,3 +36,8 @@ GSAP · Vitest · Playwright · plain CSS with tokens as CSS variables.
 - No personal names in docs, ADRs, commits or PR text; write decisions neutrally.
 - Edit existing files with focused diffs. After each task run type-check, lint, format:check,
   unit tests (and e2e when UI changed) and summarize in 5 lines.
+- For small changes, run only the affected e2e tests locally and let CI run the rest. Run
+  the full suite in all three browsers only for large changes or when asked.
+- The baselines workflow also regenerates view-D7-4, view-F11-4, view-H11-12,
+  view-pit-0-5 and view-D7-4-lines with tiny differences within the limit. Don't commit
+  these unless the drawing really changed.
