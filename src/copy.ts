@@ -253,6 +253,8 @@ export const suggestions = {
   sheet: 'Öneriler',
   close: 'Önerileri kapat',
   count: (n: number) => `Sana ${n} öneri`,
+  /** new, for screen readers after a change of the group size */
+  changed: (size: number) => `Öneriler ${venue.people(size)} için yenilendi`,
   choose: 'Bu yeri seç',
   /** new, a numbered label on the map for screen readers */
   marker: (n: number, section: string) => `Öneri ${n}: ${section}`,

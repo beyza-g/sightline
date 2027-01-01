@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // "Bana öner": best view, balanced, best price (spec §5). A panel beside the map, or on a phone and
 // in a window without room for both, a sheet under it.
-import { computed, onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 
 import { useEngine } from '@/composables/useEngine'
 import { useFocusTrap } from '@/composables/useFocusTrap'
@@ -41,7 +41,15 @@ function start() {
   active.value = ui.suggestsBeside ? Math.max(0, current) : 0
 }
 start()
-watch(() => flow.size, start)
+/** For screen readers. Empty until the size changes: the dialog announces itself when it opens. */
+const announcement = ref('')
+watch(
+  () => flow.size,
+  (size) => {
+    start()
+    announcement.value = copy.changed(size)
+  },
+)
 const items = () => [...list.value!.children] as HTMLElement[]
 /** From the start of the list to the start of a card. */
 const offset = (card: HTMLElement) => card.offsetLeft - items()[0]!.offsetLeft
@@ -94,6 +102,7 @@ useSlideIn(sheet, () => (ui.suggestsBeside ? { xPercent: 12 } : { yPercent: 24 }
     :aria-label="copy.sheet"
     tabindex="-1"
   >
+    <p class="sr-only" role="status" data-testid="suggestions-changed">{{ announcement }}</p>
     <!-- A phone: over the map, in the place of the selectors. Desktop: the head of the panel. -->
     <template v-if="!ui.suggestsBeside">
       <header class="top">

@@ -99,6 +99,28 @@ describe('useFlowStore', () => {
     )
   })
 
+  it.each([
+    ['refits', 2],
+    ['moves', 8],
+  ])('setSize %s without a message while the suggestions are open', (_name, size) => {
+    const engine = useEngine()
+    const flow = useFlowStore()
+    flow.setSize(3)
+    const group = engine
+      .allGroups(3)
+      .find((g) => !engine.fitGroup(g.seats[1]!, 8) && g.section.id === 'D')!
+    flow.pick(group)
+    flow.suggestions = true
+    flow.setSize(size)
+    expect(flow.selection!.size).toBe(size)
+    expect(flow.suggestions).toBe(true)
+    expect(flow.message).toBeNull()
+
+    flow.suggestions = false
+    flow.setSize(size - 1)
+    expect(flow.message).not.toBeNull()
+  })
+
   it('setSize keeps a standing point and stays within 1 to 8', () => {
     const flow = useFlowStore()
     flow.pick(useEngine().standingGroup(2, 0, 5))

@@ -111,7 +111,8 @@ export const useFlowStore = defineStore('flow', () => {
 
   /**
    * Spec §7: a selection is refitted around its middle seat. When the new size does not fit there,
-   * it moves to the nearest place, in the same section if possible. A toast says where it is now.
+   * it moves to the nearest place, in the same section if possible. A toast says where it is now, but
+   * not over the suggestions: their cards change with the size, and they say so themselves.
    */
   function setSize(next: number) {
     asked.value = true
@@ -129,7 +130,9 @@ export const useFlowStore = defineStore('flow', () => {
       : engine.fitGroup(old.seats[(old.size - 1) >> 1]!, value)
     if (refit) {
       select(refit)
-      message.value = { text: toast.refitted(value, engine.placeLabel(refit)) }
+      if (!suggestions.value) {
+        message.value = { text: toast.refitted(value, engine.placeLabel(refit)) }
+      }
       return
     }
     if (old.pit) return // for the type: a standing group always fits
@@ -141,7 +144,9 @@ export const useFlowStore = defineStore('flow', () => {
       return
     }
     select(nearest)
-    message.value = { text: toast.movedForSize(value, engine.placeLabel(nearest)) }
+    if (!suggestions.value) {
+      message.value = { text: toast.movedForSize(value, engine.placeLabel(nearest)) }
+    }
   }
 
   /** The ✕ of the seat panel. */

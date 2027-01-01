@@ -895,6 +895,32 @@ test.describe('suggestions on desktop', () => {
     await expect(sheet(page)).toHaveCount(0)
   })
 
+  test('a new group size changes the cards without a message over the map', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await openVenue(page, 2)
+    await choose(page, 'Blok', 'C Blok')
+    await suggest(page).click()
+    const changed = page.getByTestId('suggestions-changed')
+    await expect(changed).toBeEmpty()
+    const before = await card(page, 1).innerText()
+
+    // From 2 to 8: the place is refitted, and somewhere moved.
+    for (let size = 3; size <= 8; size++) {
+      await page.getByRole('button', { name: 'Bir kişi artır' }).click()
+      await expect(changed).toHaveText(`Öneriler ${size} kişi için yenilendi`)
+      await expect(toast(page)).toBeEmpty()
+    }
+    await expect(changed).toHaveRole('status')
+    await expect(card(page, 1)).not.toHaveText(before)
+    await expect(sheet(page)).toBeVisible()
+
+    // Without the suggestions the message is there as before.
+    await sheet(page).getByRole('button', { name: 'Önerileri kapat' }).click()
+    await expect(toast(page)).toBeEmpty()
+    await page.getByRole('button', { name: 'Bir kişi azalt' }).click()
+    await expect(toast(page)).toContainText('7 kişilik yerin')
+  })
+
   test('closing gives back the panel, the camera and the focus', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.setViewportSize({ width: 1440, height: 800 })
