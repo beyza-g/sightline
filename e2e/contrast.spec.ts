@@ -83,13 +83,19 @@ async function expectReadable(page: Page, texts: string[]) {
 /** The controls that must be among the samples. */
 const DESKTOP_TEXTS = {
   'the overview': ['Kategori 1', 'Bana öner'],
-  'an open section': ['Tüm mekân', 'Kişi başı 2.450 ₺'],
-  'the standing area': ['Tüm mekân'],
+  'an open section': ['Tüm mekân', 'Bana öner', 'Kişi başı 2.450 ₺'],
+  'the standing area': ['Tüm mekân', 'Bana öner'],
 }
 const PHONE_TEXTS = {
   'the overview': ['Kategori', 'Kısıtlı', 'Bana öner', 'ya da bir bölüme dokun, yaklaş'],
-  'an open section': ['Kişi başı 2.450 ₺', "Kısıtlı 1.950 ₺'den", 'Kısıtlı', 'Tüm mekân'],
-  'the standing area': ['Kişi başı 1.650 ₺', 'Tüm mekân'],
+  'an open section': [
+    'Kişi başı 2.450 ₺',
+    "Kısıtlı 1.950 ₺'den",
+    'Kısıtlı',
+    'Tüm mekân',
+    'Bana öner',
+  ],
+  'the standing area': ['Kişi başı 1.650 ₺', 'Tüm mekân', 'Bana öner'],
 }
 
 // The map passes under the controls when it is zoomed (ADR-19).

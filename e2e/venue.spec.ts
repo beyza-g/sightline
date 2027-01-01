@@ -904,6 +904,32 @@ test.describe('suggestions on desktop', () => {
     await expect(sheet(page)).toHaveCount(0)
   })
 
+  for (const [width, height] of [
+    [1440, 800],
+    [390, 675],
+  ] as const) {
+    test(`"Bana öner" stands out on the map, ${width} px`, async ({ page }) => {
+      const [blue, white, dark] = ['rgb(2, 77, 223)', 'rgb(255, 255, 255)', 'rgb(11, 16, 32)']
+      await page.setViewportSize({ width, height })
+      await openVenue(page, 2)
+      await enterSection(page, 'C')
+      const overview = page.locator('.actions').getByRole('button', { name: 'Tüm mekân' })
+      const glass = await overview.evaluate((e) => getComputedStyle(e).backgroundColor)
+      expect(glass).toBe('rgba(12, 19, 40, 0.92)')
+      await expect(suggest(page)).toHaveCSS('background-color', blue)
+      await expect(suggest(page)).toHaveCSS('color', white)
+      await expect(suggest(page).locator('svg')).toBeVisible()
+      expect((await boxOf(suggest(page))).height).toBe((await boxOf(overview)).height)
+
+      // With a seat the only blue button is "devam et".
+      await choose(page, 'Blok', 'D Blok')
+      await expect(suggest(page)).toHaveCSS('background-color', white)
+      await expect(suggest(page)).toHaveCSS('color', dark)
+      await expect(overview).toHaveCSS('background-color', glass)
+      await expect(proceedButton(page)).toHaveCSS('background-color', blue)
+    })
+  }
+
   test('the selectors and the group size stay in use', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 720 })
     await openVenue(page, 2)

@@ -234,6 +234,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
           <BottomActions
             v-if="ui.isMobile || flow.sectionId"
             ref="actions"
+            :seated="!!place"
             :inert="covered"
             @overview="back"
           />

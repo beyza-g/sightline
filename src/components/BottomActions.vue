@@ -1,40 +1,42 @@
 <script setup lang="ts">
-import { computed, useTemplateRef } from 'vue'
+import { useTemplateRef } from 'vue'
 
 import { venue } from '@/copy'
 import { useFlowStore } from '@/stores/flow'
 import { useUiStore } from '@/stores/ui'
 import AppButton from './AppButton.vue'
 
+defineProps<{
+  /** The seat panel is open. Its "devam et" is then the only blue button. */
+  seated?: boolean
+}>()
 defineEmits<{ overview: [] }>()
 
 const flow = useFlowStore()
 const ui = useUiStore()
-/** The seat panel is open: only for a seat in the open section, as in VenueView. */
-const isOver = computed(() => !!flow.sectionId && flow.selection?.section.id === flow.sectionId)
 const root = useTemplateRef('root')
 defineExpose({ suggestButton: () => root.value?.querySelector<HTMLElement>('[aria-haspopup]') })
 </script>
 
 <template>
-  <div ref="root" class="actions" :class="{ over: isOver }">
+  <div ref="root" class="actions" :class="{ over: seated }">
     <!-- On the overview "Tüm mekân" leads nowhere: a phone has only "Bana öner" there, and desktop
          has OverviewCard. VenueView moves the focus when the button goes. -->
-    <AppButton
-      v-if="flow.sectionId"
-      :variant="ui.isMobile ? 'white' : 'glass'"
-      class="action"
-      @click="$emit('overview')"
-    >
+    <AppButton v-if="flow.sectionId" variant="glass" class="action" @click="$emit('overview')">
       {{ venue.overview }}
     </AppButton>
     <AppButton
-      :variant="flow.sectionId ? 'glass' : 'primary'"
-      class="action"
+      :variant="seated ? 'white' : 'primary'"
+      class="action suggest"
       aria-haspopup="dialog"
       :aria-expanded="flow.suggestions"
       @click="flow.suggestions = true"
     >
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <path
+          d="M8 1.5C8.6 5.4 10.6 7.4 14.5 8 10.6 8.6 8.6 10.6 8 14.5 7.4 10.6 5.4 8.6 1.5 8 5.4 7.4 7.4 5.4 8 1.5Z"
+        />
+      </svg>
       {{ venue.suggest }}
     </AppButton>
     <p v-if="ui.isMobile && !flow.sectionId" class="hint">{{ venue.suggestHint }}</p>
@@ -51,6 +53,23 @@ defineExpose({ suggestButton: () => root.value?.querySelector<HTMLElement>('[ari
   padding: 0 var(--space-16);
   font-size: 15px;
   font-weight: 600;
+}
+.suggest {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-8);
+  min-height: var(--chip-height);
+  border-radius: var(--radius-chip);
+}
+svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
 }
 @container app (max-width: 760px) {
   .actions {
@@ -71,7 +90,7 @@ defineExpose({ suggestButton: () => root.value?.querySelector<HTMLElement>('[ari
     font-size: var(--size-button);
     font-weight: 400;
   }
-  .actions .primary {
+  .actions .suggest {
     font-weight: 650;
   }
   /* The hint takes a line of its own under the button. */
