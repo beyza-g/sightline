@@ -1,8 +1,10 @@
 <script setup lang="ts">
-// The selected place on the overview of desktop, in the place of OverviewCard: the seat panel is
-// closed there, so that the map is visible (ADR-19). A phone has its small sheet.
-import { computed, onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
+// The selected place of desktop on the overview, in the place of OverviewCard, and while another
+// section is open: the seat panel is closed then, so that the map is visible (ADR-19). A phone has
+// its small sheet, and SeatBar.
+import { computed, useTemplateRef } from 'vue'
 
+import { useBox, type Box } from '@/composables/useBox'
 import { useEngine } from '@/composables/useEngine'
 import { priceNoteOf } from '@/composables/useSeatPanel'
 import { panel as copy, placeTitle, venue } from '@/copy'
@@ -18,7 +20,7 @@ const emit = defineEmits<{
   /** ✕: the seat is no longer selected. */
   close: []
   /** What the map leaves free; null when it closes. */
-  box: [box: { width: number; height: number } | null]
+  box: [box: Box | null]
 }>()
 
 const engine = useEngine()
@@ -26,22 +28,7 @@ const root = useTemplateRef('root')
 const title = computed(() => placeTitle(props.place, engine.placeLabel(props.place)))
 const rating = computed(() => engine.describeView(props.place).rating)
 
-let observer: ResizeObserver | null = null
-onMounted(() => {
-  const element = root.value!
-  // Hidden behind the suggestions it has no size, and the map must not move for that.
-  const measure = () => {
-    const { offsetWidth: width, offsetHeight: height } = element
-    if (width) emit('box', { width, height })
-  }
-  observer = new ResizeObserver(measure)
-  observer.observe(element)
-  measure()
-})
-onBeforeUnmount(() => {
-  observer?.disconnect()
-  emit('box', null)
-})
+useBox(root, (box) => emit('box', box))
 </script>
 
 <template>

@@ -7,6 +7,7 @@ import {
   enterSection,
   expectOverview,
   expectSection,
+  focusSeats,
   glide,
   handle,
   menu,
@@ -283,17 +284,6 @@ test.describe('the sheet on a phone', () => {
     await expect(overviewButton(page)).toBeVisible()
     await expect(title(page)).toHaveText(SEAT)
   })
-
-  test('another open section has no sheet, and zooming out of it shows the seat again', async ({
-    page,
-  }) => {
-    await selectSeat(page)
-    await enterSection(page, 'C')
-    await expect(panel(page)).toHaveCount(0)
-    await overviewButton(page).click()
-    await expectOverview(page, 'D Blok')
-    await expect(title(page)).toHaveText(SEAT)
-  })
 })
 
 test.describe('the card on desktop', () => {
@@ -316,3 +306,124 @@ test.describe('the card on desktop', () => {
     await expect(title(page)).toHaveText(SEAT)
   })
 })
+
+// "Devam et" is there whenever a seat is selected.
+for (const viewport of [
+  { width: 390, height: 675 },
+  { width: 375, height: 600 },
+  { width: 320, height: 568 },
+  { width: 1440, height: 800 },
+  { width: 1280, height: 720 },
+  { width: 780, height: 700 },
+]) {
+  const isPhone = viewport.width <= 760
+
+  test.describe(`another open section, ${viewport.width} px`, () => {
+    test.use({ viewport, hasTouch: isPhone })
+    const holder = (page: Page) => page.locator(isPhone ? '.seat-bar' : '.seat-card')
+    const back = (page: Page) => holder(page).getByRole('button', { name: /^Koltuğa dön/ })
+
+    /** A seat in D, and C open. */
+    async function openC(page: Page) {
+      await selectSeat(page)
+      await enterSection(page, 'C')
+      await expect(holder(page)).toBeVisible()
+    }
+
+    test('the bar or card has the place, and covers no control', async ({ page }) => {
+      await openC(page)
+      await page.mouse.move(viewport.width / 2, 100)
+      await expect(page.locator('.bottom-sheet, .panel')).toHaveCount(0)
+      await expect(holder(page)).toContainText(/D Blok.*4\.900 ₺/)
+      await expect(holder(page)).toContainText(/Sıra 6, koltuk 9–10/i)
+      await expect(page.locator('p.price')).toContainText('Kişi başı 2.450 ₺')
+      await expect(page.locator('.legend')).toHaveCount(isPhone ? 0 : 1)
+      await expect(suggest(page)).toHaveCSS('background-color', WHITE)
+      await expect(page.getByTestId('selected-place')).toHaveText(
+        `C Blok. Seçili yer: ${SEAT}, 4.900 ₺`,
+      )
+      const problems = await page.evaluate(() => {
+        const boxes = [
+          ...document.querySelectorAll(
+            '.seat-bar, .seat-card, .header > *, .zoom, .actions > *, p.price, .legend',
+          ),
+        ].map((e) => ({ name: e.className, box: e.getBoundingClientRect() }))
+        const overlaps = boxes.flatMap((a, i) =>
+          boxes
+            .slice(i + 1)
+            .filter(
+              ({ box }) =>
+                box.left < a.box.right &&
+                a.box.left < box.right &&
+                box.top < a.box.bottom &&
+                a.box.top < box.bottom,
+            )
+            .map((b) => `${a.name} / ${b.name}`),
+        )
+        const cut = [
+          ...document.querySelectorAll(
+            '.seat-bar :is(button, span, strong), .seat-card :is(h2, p, button)',
+          ),
+        ]
+          .filter((e) => !e.closest('.sr-only') && e.clientWidth && e.scrollWidth > e.clientWidth)
+          .map((e) => `cut: ${e.className}`)
+        return [...overlaps, ...cut]
+      })
+      expect(problems).toEqual([])
+      await expect(proceedButton(page)).toBeInViewport({ ratio: 1 })
+      // The camera leaves 64 px for the bar (mapView.spec.ts) or the width of the card.
+      const box = await boxOf(holder(page))
+
+      expect(isPhone ? box.height : box.width).toBeLessThanOrEqual(isPhone ? 64 : 335)
+    })
+
+    test('leads on, and back to the seat', async ({ page }) => {
+      await openC(page)
+      await proceedButton(page).click()
+      await expect(page).toHaveURL('/ozet')
+      await page.goBack()
+      await expectSection(page, 'C Blok')
+      await expect(holder(page)).toBeVisible()
+      await back(page).focus()
+      await page.keyboard.press('Enter')
+      await expectSection(page, 'D Blok')
+      await expect(holder(page)).toHaveCount(0)
+      await expect(title(page)).toHaveText(SEAT)
+      await expect(panel(page)).toBeFocused()
+      // C was replaced: Back zooms out.
+      await page.goBack()
+      await expectOverview(page, 'D Blok')
+    })
+
+    test('✕ clears only the selection', async ({ page }) => {
+      await openC(page)
+      await clear(page).focus()
+      await page.keyboard.press('Enter')
+      await expect(holder(page)).toHaveCount(0)
+      await expectSection(page, 'C Blok')
+      await expect(menu(page, 'Blok')).toBeFocused()
+      await expect(page.locator('.legend')).toBeVisible()
+      await expect(suggest(page)).not.toHaveCSS('background-color', WHITE)
+      await expect(page.getByTestId('selected-place')).toBeEmpty()
+      await overviewButton(page).click()
+      await expectOverview(page)
+    })
+
+    test('a seat chosen there replaces it, and zooming out keeps it', async ({ page }) => {
+      await openC(page)
+      await overviewButton(page).click()
+      await expectOverview(page, 'D Blok')
+      await expect(title(page)).toHaveText(SEAT)
+      await enterSection(page, 'C')
+      // By keyboard, to the first place that fits.
+      await focusSeats(page)
+      await expect(async () => {
+        await page.keyboard.press('ArrowRight')
+        await page.keyboard.press('Enter')
+        await expect(holder(page)).toHaveCount(0, { timeout: 200 })
+      }).toPass()
+      await expect(title(page)).toContainText('C Blok')
+      await expect(page.locator('.bottom-sheet, .panel')).toBeVisible()
+    })
+  })
+}

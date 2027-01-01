@@ -118,7 +118,7 @@ export const useFlowStore = defineStore('flow', () => {
    * Spec §7: a selection is refitted around its middle seat. When the new size does not fit there,
    * it moves to the nearest place, in the same section if possible. A toast says where it is now, but
    * not over the suggestions: their cards change with the size, and they say so themselves.
-   * The overview stays open (ADR-19).
+   * The overview and another open section stay as they are (ADR-19).
    */
   function setSize(next: number) {
     asked.value = true
@@ -131,7 +131,7 @@ export const useFlowStore = defineStore('flow', () => {
     const old = selection.value
     if (!old) return
     const engine = useEngine()
-    const place = sectionId.value ? enter : select
+    const place = sectionId.value === old.section.id ? enter : select
     const refit = old.pit
       ? engine.standingGroup(value, old.x, old.y)
       : engine.fitGroup(old.seats[(old.size - 1) >> 1]!, value)

@@ -221,6 +221,17 @@ describe('useFlowStore', () => {
     expect(flow.message).not.toBeNull()
   })
 
+  it('a new size refits a place elsewhere without leaving the open section', () => {
+    const flow = useFlowStore()
+    flow.setSize(3)
+    flow.chooseSection('D')
+    flow.openSection('C')
+    flow.setSize(4)
+    expect(flow.selection!.size).toBe(4)
+    expect(flow.selection!.section.id).toBe('D')
+    expect(flow.sectionId).toBe('C')
+  })
+
   it('openSection enters a sold-out section and suggests the one opposite', () => {
     const flow = useFlowStore()
     flow.openSection('B')

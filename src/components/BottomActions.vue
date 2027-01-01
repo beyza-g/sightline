@@ -9,6 +9,8 @@ import AppButton from './AppButton.vue'
 defineProps<{
   /** A place is selected. Its "devam et" is then the only blue button. */
   seated?: boolean
+  /** On a phone: the zoom buttons are not beside them, but above. */
+  alone?: boolean
 }>()
 defineEmits<{ overview: [] }>()
 
@@ -19,7 +21,7 @@ defineExpose({ suggestButton: () => root.value?.querySelector<HTMLElement>('[ari
 </script>
 
 <template>
-  <div ref="root" class="actions" :class="{ over: seated, whole: !flow.sectionId }">
+  <div ref="root" class="actions" :class="{ over: seated && !alone, whole: !flow.sectionId }">
     <!-- On the overview "Tüm mekân" leads nowhere: a phone has only "Bana öner" there, and desktop
          has it with a selected seat, else OverviewCard. VenueView moves the focus when the button goes. -->
     <AppButton v-if="flow.sectionId" variant="glass" class="action" @click="$emit('overview')">

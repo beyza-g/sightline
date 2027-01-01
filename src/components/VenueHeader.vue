@@ -13,7 +13,7 @@ defineProps<{
   section: string | null
   /** For the selectors: the open section, or on the overview that of the selected place. */
   sectionId: string | null
-  /** The selected place. */
+  /** The selected place, if it is in that section. */
   place: Group | null
   size: number
 }>()

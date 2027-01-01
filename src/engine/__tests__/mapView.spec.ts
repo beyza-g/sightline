@@ -692,6 +692,43 @@ describe('on a phone', () => {
     },
   )
 
+  // A seat is selected elsewhere (ADR-19): over the bar of a phone, or beside the card of the desktop.
+  it.each([
+    [390, 643, { left: 6, right: 6, top: 64, bottom: 246 }],
+    [375, 568, { left: 6, right: 6, top: 64, bottom: 246 }],
+    [320, 536, { left: 6, right: 6, top: 64, bottom: 246 }],
+    [1440, 702, { left: 0, right: 375, top: 64, bottom: 130 }],
+    [1280, 622, { left: 0, right: 375, top: 64, bottom: 130 }],
+    [780, 574, { left: 0, right: 320, top: 64, bottom: 130 }],
+  ])('%i×%i: every seat of another open section is free', (width, height, insets) => {
+    const { engine, map } = measured(width, height, { insets })
+    const hidden = engine.geometry.sections.flatMap((section) => {
+      const other = engine.sectionsById[section.id === 'D' ? 'C' : 'D']!
+      map.set({
+        sectionId: section.id,
+        selection: engine.placeInSection(other, 2),
+        insets,
+        duration: 0,
+      })
+      tick()
+      const { seats } = map['hits']!
+      return section.rows
+        .flatMap((row) => row.seats)
+        .filter((seat) => {
+          const [x, y, metre] = seats.get(seat)!
+          const r = metre * 0.3
+          return (
+            x - r < insets.left ||
+            x + r > width - insets.right ||
+            y - r < insets.top ||
+            y + r > height - insets.bottom
+          )
+        })
+        .map((seat) => seat.id)
+    })
+    expect(hidden).toEqual([])
+  })
+
   it.each(SIZES)('%i×%i: no label is left in the open standing area', (width, height) => {
     const { map, drawn } = measured(width, height, { sectionId: 'P', insets: STANDING })
     expect(map['hits']!.labels).toEqual([])

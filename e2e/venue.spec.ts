@@ -1635,7 +1635,7 @@ for (const width of [390, 320]) {
       await expect(panel(page)).toBeVisible()
       await enterSection(page, 'C')
       await expectSection(page, 'C Blok')
-      await expect(panel(page)).toHaveCount(0)
+      await expect(page.locator('.bottom-sheet')).toHaveCount(0)
       await expect(menu(page, 'Sıra')).toHaveCount(0)
     })
   })

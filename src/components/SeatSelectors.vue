@@ -44,7 +44,7 @@ const sectionText = computed(
   () => sections.find(({ value }) => value === props.sectionId)?.label ?? selectors.section,
 )
 
-/** Only a seat of the open section: the desktop panel may still show one of another. */
+/** Only a seat of the open section. */
 const seated = computed(() => {
   const { place, sectionId } = props
   return place && !place.pit && place.section.id === sectionId ? place : null
