@@ -6,6 +6,9 @@ import type { Vec3 } from './project3d'
 const ARC_STEPS = 14
 const ROW_DEPTH = 0.86 // of the last row; the others reach under the next one
 
+/** Half the width of the stage, in metres. */
+export const STAGE_X = 11
+
 /** Points on a circle around the stage front, from angle a0 to a1 in degrees. */
 export function arcPoints(radius: number, a0: number, a1: number, z: number, steps: number) {
   const points: Vec3[] = []

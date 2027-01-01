@@ -32,6 +32,8 @@ const readContrast = (page: Page) =>
     while (walker.nextNode()) {
       const text = walker.currentNode.textContent!.trim()
       const element = walker.currentNode.parentElement!
+      // White on the dark disc of the active label, which is a pseudo-element.
+      if (element.matches('.on .number')) continue
       if (!text || element.closest('[aria-disabled=true], :disabled, dialog, [role=grid]')) continue
       if (!element.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
       const range = document.createRange()
@@ -81,13 +83,19 @@ async function expectReadable(page: Page, texts: string[]) {
 /** The controls that must be among the samples. */
 const DESKTOP_TEXTS = {
   'the overview': ['Kategori 1', 'Bana öner'],
-  'an open section': ['Tüm mekân', 'Kişi başı 2.450 ₺'],
-  'the standing area': ['Tüm mekân'],
+  'an open section': ['Tüm mekân', 'Bana öner', 'Kişi başı 2.450 ₺'],
+  'the standing area': ['Tüm mekân', 'Bana öner'],
 }
 const PHONE_TEXTS = {
   'the overview': ['Kategori', 'Kısıtlı', 'Bana öner', 'ya da bir bölüme dokun, yaklaş'],
-  'an open section': ['Kişi başı 2.450 ₺', "Kısıtlı 1.950 ₺'den", 'Kısıtlı', 'Tüm mekân'],
-  'the standing area': ['Kişi başı 1.650 ₺', 'Tüm mekân'],
+  'an open section': [
+    'Kişi başı 2.450 ₺',
+    "Kısıtlı 1.950 ₺'den",
+    'Kısıtlı',
+    'Tüm mekân',
+    'Bana öner',
+  ],
+  'the standing area': ['Kişi başı 1.650 ₺', 'Tüm mekân', 'Bana öner'],
 }
 
 // The map passes under the controls when it is zoomed (ADR-19).
@@ -102,6 +110,17 @@ test('text over the zoomed overview of a phone is at least 4.5:1', async ({ page
     await page.waitForTimeout(500) // eslint-disable-line playwright/no-wait-for-timeout
     await expectReadable(page, PHONE_TEXTS['the overview'])
   }
+})
+
+test('text over the map beside the suggestions is at least 4.5:1', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 800 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/mekan')
+  await page.getByRole('button', { name: '2 kişi', exact: true }).click()
+  await page.waitForLoadState('networkidle') // eslint-disable-line playwright/no-networkidle
+  await page.getByRole('button', { name: 'Bana öner' }).click()
+  await expect(page.locator('.marker')).toHaveCount(3)
+  await expectReadable(page, ['Sol Yan', 'Blok'])
 })
 
 for (const [width, height] of [

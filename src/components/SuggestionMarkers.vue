@@ -16,7 +16,11 @@ import { suggestions as copy } from '@/copy'
 import { lineEnd } from '@/engine'
 
 defineProps<{ marks: Mark[]; active: number }>()
-defineEmits<{ show: [index: number] }>()
+defineEmits<{
+  show: [index: number]
+  /** The pointer or the focus came to a label. */
+  reach: [index: number]
+}>()
 </script>
 
 <template>
@@ -48,6 +52,8 @@ defineEmits<{ show: [index: number] }>()
       :aria-label="copy.marker(i + 1, mark.name)"
       :aria-current="i === active"
       @click="$emit('show', i)"
+      @pointerenter="$emit('reach', i)"
+      @focus="$emit('reach', i)"
     >
       <span class="pill" aria-hidden="true">
         <span class="number">{{ i + 1 }}</span>

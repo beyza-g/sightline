@@ -1,15 +1,12 @@
 <script setup lang="ts">
 import { panel } from '@/copy'
-import type { Chip, Rating } from '@/engine'
-import RatingChip from './RatingChip.vue'
+import type { Chip } from '@/engine'
 
-/** With a rating, it is the first chip of the row. Plain: a line of words with dots between. */
-defineProps<{ chips: Chip[]; changed?: Chip['key'][]; rating?: Rating; plain?: boolean }>()
+defineProps<{ chips: Chip[]; changed?: Chip['key'][] }>()
 </script>
 
 <template>
-  <ul class="chips" :class="{ plain }" :aria-label="panel.view">
-    <li v-if="rating" class="first"><RatingChip :rating="rating" /></li>
+  <ul class="chips" :aria-label="panel.view">
     <!-- A new text is a new element, so the flash starts again. -->
     <li
       v-for="chip in chips"
@@ -31,34 +28,25 @@ defineProps<{ chips: Chip[]; changed?: Chip['key'][]; rating?: Rating; plain?: b
   list-style: none;
 }
 li {
-  padding: var(--space-4) var(--space-10);
+  padding: 6px var(--space-14);
   border-radius: var(--radius-view-chip);
-  background: var(--chip);
+  background: var(--number-bg);
   color: var(--ink);
-  font-size: var(--size-chip);
-  font-weight: 550;
+  font-size: 14px;
+  font-weight: 600;
 }
 li.warn {
   background: var(--warn-bg);
   color: var(--warn-text);
 }
-.plain {
-  gap: 0;
-}
-.plain li {
-  padding: 0;
-  background: none;
-  color: var(--mute);
-  font-weight: 500;
-}
-.plain li.warn {
-  color: var(--warn-text);
-  font-weight: 650;
-}
-.plain li + li::before {
-  margin: 0 var(--space-4);
-  color: var(--mute);
-  content: '·';
+/* The seat sheet of a phone. */
+@container app (max-width: 760px) {
+  li {
+    padding: var(--space-4) var(--space-10);
+    background: var(--chip);
+    font-size: var(--size-chip);
+    font-weight: 550;
+  }
 }
 li.changed {
   animation: flash var(--time-flash) ease;

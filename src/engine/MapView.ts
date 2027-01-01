@@ -36,10 +36,30 @@ export interface MapState {
   overviewInsets?: MapInsets
   /** The zoom buttons of desktop. Default: the steps of a phone, counted from the overview. */
   zoom?: ZoomSteps
-  /** The suggestions, on a flat map of the whole venue; null when they are closed. */
-  suggested?: { groups: readonly Group[]; active: number } | null
+  /**
+   * The suggestions, on a map of the whole venue; null when they are closed. Drawn: on the usual
+   * picture of it, and the camera comes back to where it was. Default: on a flat one.
+   */
+  suggested?: Suggested | null
   /** Of the glide, in ms. Default: by what changed (MOTIONS); 0 = jump. */
   duration?: number
+}
+
+interface Suggested {
+  groups: readonly Group[]
+  active: number
+  drawn?: boolean
+}
+
+/** The camera before the suggestions, and what it was made for. */
+interface KeptCamera {
+  cam: MapCamera
+  roaming: boolean
+  sectionId: string | null
+  selectionKey: string | undefined
+  insets: MapInsets
+  width: number
+  height: number
 }
 
 export interface ZoomSteps {
@@ -108,7 +128,8 @@ export function createMapView(
     private selection: Group | null = null
     private groupSize = 2
     private steps = PHONE_STEPS
-    private suggested: { groups: readonly Group[]; active: number } | null = null
+    private suggested: Suggested | null = null
+    private kept: KeptCamera | null = null
     private cones: number[] = []
     private coneFrame = 0
     private ghost: Ghost | null = null
@@ -281,6 +302,7 @@ export function createMapView(
       if (this.dead) return
       const { sectionId, selection, groupSize, insets, overviewInsets, duration } = next
       const opened = next.suggested !== undefined && !next.suggested !== !this.suggested
+      if (opened && next.suggested) this.keepCamera(next.suggested)
       if (next.suggested !== undefined) this.suggest(next.suggested)
       if (next.zoom) this.steps = next.zoom
       const cameraChanged =
@@ -304,10 +326,38 @@ export function createMapView(
         if (sectionChanged) this.motion = this.sectionId ? MOTIONS.section : MOTIONS.overview
         else if (selected || !this.flying) this.motion = MOTIONS.settle
         if (selected) this.selectedAt = performance.now()
-        this.fly({ ...this.motion, duration: duration ?? this.motion.duration })
+        const motion = { ...this.motion, duration: duration ?? this.motion.duration }
+        const kept = opened && !this.suggested ? this.takeKept() : null
+        this.roaming = !!kept?.roaming
+        this.fly(motion, kept?.cam)
       } else {
         this.redraw()
       }
+    }
+
+    /** Before the suggestions take the whole venue. A phone always returns to the usual camera. */
+    private keepCamera({ drawn }: Suggested) {
+      const cam = this.flying ? this.goal : this.cam
+      const { insets, roaming, sectionId, selection } = this
+      const { width, height } = this.size()
+      this.kept =
+        drawn && cam
+          ? { cam, roaming, sectionId, selectionKey: selection?.key, insets, width, height }
+          : null
+    }
+
+    /** The kept camera, if the map shows the same place in the same room as before. */
+    private takeKept() {
+      const { kept, insets, sectionId, selection } = this
+      this.kept = null
+      const { width, height } = this.size()
+      const isSame =
+        kept?.sectionId === sectionId &&
+        kept.selectionKey === selection?.key &&
+        kept.width === width &&
+        kept.height === height &&
+        sameInsets(kept.insets, insets)
+      return isSame ? kept : null
     }
 
     /** The camera is on its way, so the places on the screen are not their last ones. */
@@ -566,7 +616,11 @@ export function createMapView(
           : 1,
         ghost: this.ghost,
         groupSize: this.groupSize,
-        suggested: this.suggested && { groups: this.suggested.groups, cones: this.cones },
+        suggested: this.suggested && {
+          groups: this.suggested.groups,
+          cones: this.cones,
+          drawn: this.suggested.drawn,
+        },
       })
       this.handlers.drawn?.()
     }

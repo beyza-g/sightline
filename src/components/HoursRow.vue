@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The four times of the night.
+// The four times of the night, one under the other.
 import { summary as copy } from '@/copy'
 </script>
 
@@ -15,27 +15,24 @@ import { summary as copy } from '@/copy'
 <style scoped>
 .hours {
   display: flex;
-  justify-content: space-between;
-  gap: var(--space-8);
+  flex-direction: column;
+  gap: var(--space-4);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 li {
   display: grid;
-  gap: var(--space-4);
+  grid-template-columns: 68px 1fr;
+  align-items: baseline;
+  line-height: 20px;
 }
 strong {
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 700;
 }
 span {
   color: var(--mute);
-  font-size: var(--size-small);
-}
-@container app (max-width: 760px) {
-  strong {
-    font-size: 16px;
-  }
+  font-size: 15px;
 }
 </style>

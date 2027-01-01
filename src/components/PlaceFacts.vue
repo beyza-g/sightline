@@ -17,9 +17,7 @@ const category = computed(() => props.place.section.categoryInfo)
     ></i>
     <span>{{ category.name }}</span>
     <span aria-hidden="true">·</span>
-    <!-- A restricted view has bars and a colour of its own, everywhere (backlog 7). -->
-    <RatingChip v-if="rating === 'Kısıtlı'" :rating="rating" />
-    <strong v-else>{{ rating }} görüş</strong>
+    <RatingChip :rating="rating" />
   </p>
 </template>
 
@@ -38,8 +36,5 @@ i {
   height: 11px;
   border: 1px solid var(--sold-seat-edge);
   border-radius: 50%;
-}
-strong {
-  color: var(--blue);
 }
 </style>

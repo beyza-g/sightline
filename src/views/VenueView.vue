@@ -77,21 +77,27 @@ watch(
 const covered = computed(() => ui.isMobile && !!place.value && flow.sheet === 'full')
 const panelBox = shallowRef<{ width: number; height: number } | null>(null)
 
-/** On a phone the map shows the suggested places above their sheet. */
-const sheetHeight = shallowRef<number | null>(null)
+/** The map shows the suggested places above their sheet, or on desktop beside their panel. */
+const sheetBox = shallowRef<{ width: number; height: number } | null>(null)
 const marks = shallowRef<Mark[]>([])
-/** The suggestion in view, which is amber on the map. */
+/** The suggestion that is amber on the map. */
 const active = shallowRef(0)
-const suggesting = computed(() => ui.isMobile && flow.suggestions)
 const suggested = computed(() =>
-  suggesting.value && sheetHeight.value !== null
+  flow.suggestions && sheetBox.value
     ? {
         groups: recommend(flow.size).map((card) => card.group),
         active: active.value,
-        height: sheetHeight.value,
+        beside: ui.suggestsBeside,
+        box: sheetBox.value,
       }
     : null,
 )
+/** On desktop the panel of the suggestions has the place of the seat panel. */
+const rightPanel = computed(() => {
+  if (ui.isMobile) return 0
+  if (flow.suggestions) return ui.suggestsBeside ? (sheetBox.value?.width ?? 0) : 0
+  return panelBox.value?.width ?? 0
+})
 
 /** For screen readers: the selected place after each change, with the chips that differ. */
 const announcement = computed(() => {
@@ -172,12 +178,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
         class="layer"
         :inert="!flow.asked"
         :style="{
-          '--panel-width': `${ui.isMobile ? 0 : (panelBox?.width ?? 0)}px`,
-          '--sheet-height': `${ui.isMobile && !suggesting ? (panelBox?.height ?? 0) : 0}px`,
+          '--panel-width': `${rightPanel}px`,
+          '--sheet-height': `${ui.isMobile && !flow.suggestions ? (panelBox?.height ?? 0) : 0}px`,
         }"
       >
         <VenueHeader
-          v-show="!suggesting"
+          v-show="!flow.suggestions || ui.suggestsBeside"
           ref="header"
           :section="sectionName"
           :section-id="flow.sectionId"
@@ -192,12 +198,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
           ref="map"
           :panel="panelBox"
           :suggested="suggested"
-          :inert="covered || suggesting"
+          :inert="covered || flow.suggestions"
           @marks="marks = $event"
         />
         <AppToast @acted="afterToast" />
         <ZoomControls
-          v-show="!suggesting"
+          v-show="!flow.suggestions"
           :class="{
             desktop: !ui.isMobile,
             open: flow.sectionId,
@@ -212,7 +218,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
         <component
           :is="ui.isMobile ? SeatSheet : SeatPanel"
           v-if="place"
-          v-show="!suggesting"
+          v-show="!flow.suggestions"
           ref="panel"
           :place="place"
           @box="panelBox = $event"
@@ -220,28 +226,34 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
           @proceed="router.push('/ozet')"
         />
         <!-- On desktop a column at the bottom left; on a phone each of them places itself. -->
-        <div class="dock">
-          <template v-if="flow.asked && !suggesting">
+        <!-- "away" and not v-show: "Bana öner" gets the focus back in the update that shows it. -->
+        <div class="dock" :class="{ away: flow.suggestions && !ui.isMobile }">
+          <template v-if="flow.asked && !flow.suggestions">
             <SectionPrice v-if="flow.sectionId && !place" :section-id="flow.sectionId" />
           </template>
           <BottomActions
             v-if="ui.isMobile || flow.sectionId"
             ref="actions"
+            :seated="!!place"
             :inert="covered"
             @overview="back"
           />
-          <template v-if="flow.asked && !suggesting">
+          <template v-if="flow.asked && !flow.suggestions">
             <MapKey v-if="!flow.sectionId" />
             <SeatLegend v-else-if="seatsOpen && (!ui.isMobile || !place)" />
           </template>
         </div>
-        <OverviewCard v-if="!ui.isMobile && !flow.sectionId" ref="card" />
+        <OverviewCard
+          v-if="!ui.isMobile && !flow.sectionId"
+          ref="card"
+          :class="{ away: flow.suggestions }"
+        />
         <SuggestionsSheet
           v-if="flow.suggestions"
           :return-focus="() => card?.suggestButton() ?? actions?.suggestButton()"
           v-model:active="active"
           :marks="suggested ? marks : undefined"
-          @box="sheetHeight = $event"
+          @box="sheetBox = $event"
           @choose="choose"
         />
       </div>
@@ -303,6 +315,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
   align-items: flex-start;
   gap: var(--space-8);
   pointer-events: none;
+}
+.away {
+  display: none;
 }
 @container app (max-width: 760px) {
   .dock {

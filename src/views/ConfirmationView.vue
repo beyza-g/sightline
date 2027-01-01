@@ -4,17 +4,14 @@ import { computed, onBeforeUnmount, shallowRef, useTemplateRef, watch } from 'vu
 import { useRouter } from 'vue-router'
 
 import AppButton from '@/components/AppButton.vue'
-import DemoTicket from '@/components/DemoTicket.vue'
 import SeatViewCanvas from '@/components/SeatViewCanvas.vue'
 import TicketPass from '@/components/TicketPass.vue'
 import { useEngine } from '@/composables/useEngine'
 import { confirmation as copy, panel, placeTitle } from '@/copy'
 import type { Covered } from '@/engine'
 import { useFlowStore } from '@/stores/flow'
-import { useUiStore } from '@/stores/ui'
 
 const flow = useFlowStore()
-const ui = useUiStore()
 const router = useRouter()
 const engine = useEngine()
 
@@ -28,18 +25,21 @@ const previewLabel = computed(() => {
   ])
 })
 
-/** The stage stays above the title and the ticket. */
+/** The stage stays above the title and the ticket, which stand in front of the view's lower part. */
+const view = useTemplateRef('view')
 const front = useTemplateRef('front')
 const covered = shallowRef<Covered>()
 let observer: ResizeObserver | null = null
 watch(
-  front,
-  (element) => {
+  [view, front],
+  ([back, element]) => {
     observer?.disconnect()
-    if (!element) return
-    const measure = () => (covered.value = { bottom: element.offsetHeight })
+    if (!back || !element) return
+    const measure = () =>
+      (covered.value = { bottom: Math.max(0, back.offsetHeight - element.offsetTop) })
     measure()
     observer = new ResizeObserver(measure)
+    observer.observe(back)
     observer.observe(element)
   },
   { flush: 'post' },
@@ -54,10 +54,10 @@ async function restart() {
 </script>
 
 <template>
-  <!-- A phone: the view from the seat, and the ticket in front of it. -->
-  <main v-if="ui.isMobile" class="scene">
+  <!-- The view from the seat, and the ticket in front of it. -->
+  <main class="scene">
     <template v-if="flow.selection">
-      <div class="view">
+      <div ref="view" class="view">
         <SeatViewCanvas
           v-if="covered"
           :place="flow.selection"
@@ -65,22 +65,14 @@ async function restart() {
           :covered="covered"
           whole-stage
         />
+        <div class="shade"></div>
       </div>
-      <div class="shade"></div>
       <div ref="front" class="front">
         <h1>{{ copy.title }}</h1>
-        <TicketPass :place="flow.selection" />
+        <TicketPass class="ticket" :place="flow.selection" />
         <AppButton class="again" @click="restart">{{ copy.restart }}</AppButton>
       </div>
     </template>
-  </main>
-  <main v-else class="confirmation">
-    <DemoTicket v-if="flow.selection" :place="flow.selection" />
-    <div class="words">
-      <h1 class="wide">{{ copy.title }}</h1>
-      <p>{{ copy.text }}</p>
-      <AppButton variant="white" class="restart" @click="restart">{{ copy.restart }}</AppButton>
-    </div>
   </main>
 </template>
 
@@ -97,58 +89,90 @@ async function restart() {
 }
 .view {
   position: absolute;
-  inset: 0;
+  inset: 0 0 auto;
+  /* As wide as the window, and it reaches a little under the ticket. A higher window gives it more. */
+  height: min(max(35.8cqw, 100dvh - 284px), 100dvh - 262px);
 }
 .shade {
   position: absolute;
   inset: auto 0 0;
-  height: 370px;
-  background: linear-gradient(rgb(var(--night-rgb) / 0), var(--night) 24%);
+  height: 40%;
+  background: linear-gradient(rgb(var(--night-rgb) / 0), var(--night) 92%);
 }
 .front {
+  --pass-height: 220px;
+  --pass-stub: 124px;
+
   position: relative;
-  padding: 0 var(--space-14) calc(var(--space-14) + env(safe-area-inset-bottom));
-}
-.scene h1 {
-  padding: 0 2px var(--space-10);
-  font-size: 20px;
-  font-weight: 700;
-  line-height: 1.3;
-  letter-spacing: -0.02em;
-  white-space: nowrap;
-}
-.again {
-  width: 100%;
-  margin-top: var(--space-14);
-}
-.confirmation {
-  display: flex;
-  flex: 1;
-  flex-wrap: wrap;
-  place-content: center;
-  align-items: center;
-  gap: 84px;
-  padding: var(--pad-event);
-  /* The ticket comes in from below the screen. */
-  overflow: clip;
-  background: var(--blue);
-}
-.words {
-  /* Over the shadow of the ticket. */
-  position: relative;
-  max-width: 500px;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  grid-template-columns: 580px auto;
+  gap: var(--space-20) 48px;
+  align-self: center;
+  margin-bottom: 36px;
 }
 h1 {
+  align-self: end;
+  max-width: 304px;
   margin: 0;
-  font-size: var(--size-confirmation-title);
-  font-weight: 800;
-  line-height: 0.98;
+  font-size: 34px;
+  font-weight: 750;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
 }
-p {
-  margin: var(--space-24) 0 var(--space-28);
-  font-size: 20px;
+.ticket {
+  grid-row: 1 / 3;
+  grid-column: 1;
 }
-.restart {
-  font-weight: 400;
+.again {
+  width: 220px;
+  min-height: 54px;
+}
+/* No room beside the ticket: the title is over it and the button under it, as on a phone. */
+@container app (max-width: 1023.98px) {
+  .view {
+    height: 100%;
+  }
+  .shade {
+    height: 410px;
+    background: linear-gradient(rgb(var(--night-rgb) / 0), var(--night) 24%);
+  }
+  .front {
+    display: block;
+    width: 580px;
+  }
+  h1 {
+    max-width: none;
+    padding: 0 2px var(--space-14);
+    font-size: 28px;
+    line-height: 1.3;
+  }
+  .again {
+    width: 100%;
+    margin-top: var(--space-14);
+  }
+}
+@container app (max-width: 760px) {
+  .shade {
+    height: 370px;
+  }
+  .front {
+    --pass-height: initial;
+    --pass-stub: initial;
+
+    align-self: auto;
+    width: auto;
+    margin: 0;
+    padding: 0 var(--space-14) calc(var(--space-14) + env(safe-area-inset-bottom));
+  }
+  h1 {
+    padding-bottom: var(--space-10);
+    font-size: 20px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .again {
+    min-height: var(--button-height);
+  }
 }
 </style>

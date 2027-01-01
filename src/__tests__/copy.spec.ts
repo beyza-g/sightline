@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { useEngine } from '@/composables/useEngine'
-import { BLOCK_ENDINGS, compare, panel, placeLines, placeTitle, possessive } from '../copy'
+import { BLOCK_ENDINGS, compare, panel, possessive } from '../copy'
 
 describe('Detaylar', () => {
   it.each([
@@ -46,16 +46,5 @@ describe('Compare', () => {
   ])('a difference of %i ₺ is "%s"', (difference, text) => {
     const amount = useEngine().formatPrice(Math.abs(difference))
     expect(compare.price(difference, amount)).toBe(text)
-  })
-})
-
-describe('the place on a ticket', () => {
-  it.each([1, 3, 8])('has the words of the title in two lines, for %i', (size) => {
-    const engine = useEngine()
-    const groups = engine.compareList(null, size)
-    expect(groups.length).toBeGreaterThan(0)
-    for (const group of groups) {
-      expect(placeLines(group).join(' ')).toBe(placeTitle(group, engine.placeLabel(group)))
-    }
   })
 })

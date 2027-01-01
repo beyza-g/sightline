@@ -85,10 +85,7 @@ body {
   .app-root {
     --size-event-name: 23.5cqw;
     --size-timeline-hour: 21.5cqw;
-    --size-confirmation-title: 38px;
-    --size-summary-title: 29px;
     --size-group-title: 31px;
-    --size-ticket-seats: 72px;
     --size-step-title: 27px;
     --size-total: 23px;
     --size-panel-title: 21px;
@@ -104,15 +101,12 @@ body {
     --pad-venue: 12px;
     --pad-panel: 14px 16px 16px;
     --pad-preview: 10px;
-    --pad-compare: 16px;
-    --pad-ticket: 18px;
     --pad-answers: 72px 20px 130px;
     --radius-sheet: 22px;
     --radius-dialog: 24px;
     --radius-map-label: 7px;
     --inset-width: 104px;
     --inset-height: 78px;
-    --demo-ticket-width: 320px;
   }
 
   .mob {

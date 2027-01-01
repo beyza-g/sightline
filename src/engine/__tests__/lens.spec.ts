@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest'
 
 import geometryJson from '../../../design/venue-geometry.json'
 import { createVenueEngine, type VenueGeometry } from '..'
-import { STAGE_CENTRED, stageReach, WIDEST } from '../lens'
-import { createShot, type ViewCamera } from '../render/shot'
+import { STAGE_CENTRED, sharedReach, stageReach, WIDEST } from '../lens'
+import { createShot, dropFor, type ViewCamera } from '../render/shot'
 
 const engine = createVenueEngine(geometryJson as unknown as VenueGeometry)
 const { geometry, describeView } = engine
@@ -91,5 +91,78 @@ describe('the lens for the whole stage', () => {
       }
     }
     expect(closer).toEqual([])
+  })
+
+  it('keeps the stage above the ticket of the confirmation on desktop, from every seat', () => {
+    const covered: string[] = []
+    for (const [width, height, free] of [
+      [1440, 516, 512],
+      [1280, 458, 432],
+    ] as const) {
+      const frame = { left: 0, width, height: free }
+      for (const seat of engine.allSeats) {
+        const { project } = shot(width, height, { ...seat, reach: reachOf(seat), frame })
+        const front = Math.max(...[-11, 11].map((x) => project([x, 0, 1.5])[1]))
+        if (front > free) covered.push(`${seat.id}: ${front} of ${free}`)
+      }
+    }
+    expect(covered).toEqual([])
+  })
+
+  it('looks up a little in the standing area, through the same lens, and keeps the band', () => {
+    const wrong: string[] = []
+    const places = [-9, -5, 0, 5, 9].flatMap((x) =>
+      [1.6, 3, 5, 8, 12].map((y) => engine.standingGroup(2, x, y)),
+    )
+    for (const [width, height] of [
+      [824, 615],
+      [808, 535],
+      [358, 238],
+      [343, 163],
+      [343, 141],
+    ] as const) {
+      for (const place of places) {
+        const cam = { ...place, reach: reachOf(place) }
+        const drop = dropFor(0.12, {} as CanvasRenderingContext2D, width, height, cam)
+        const [usual, tilted] = [shot(width, height, cam), shot(width, height, { ...cam, drop })]
+        if (tilted.focal !== usual.focal) wrong.push(`${place.key}: another lens`)
+        // Only a low picture has less room than the whole tilt.
+        if (drop < 0 || (height > 500 && drop !== 0.12)) wrong.push(`${place.key}: ${drop}`)
+        // The singer, from the feet to the head.
+        for (const z of [1.5, 3.4]) {
+          const at = tilted.project([0, -2.5, z])[1]
+          if (at < 0 || at > height) wrong.push(`${place.key}: ${at} of ${height}`)
+        }
+      }
+    }
+    expect(wrong).toEqual([])
+  })
+
+  it('is one lens for the three views of Compare on desktop, with the whole stage from every seat', () => {
+    // An own limit of 90 degrees. The seats of a group are beside each other, so one stands for it.
+    const missing: string[] = []
+    const [width, height] = [395, 320]
+    // Within half a pixel: the far corner from L1-8 is exactly on the edge.
+    for (const seat of engine.allSeats) {
+      const current = engine.fitGroup(seat, 1)
+      if (!current) continue
+      const places = engine.compareList(current, 1)
+      const reach = engine.sharedReach(places)
+      expect(reach).toBeLessThanOrEqual(1.0000001)
+      expect(reach).toBeCloseTo(Math.min(1, Math.max(...places.map(reachOf))))
+      const focals = places.map((place) => {
+        const { project, focal } = shot(width, height, { ...place, reach, level: STAGE_CENTRED })
+        for (const x of [-11, 11]) {
+          for (const y of [0, -10]) {
+            const at = project([x, y, 1.5])[0]
+            if (at < -0.5 || at > width + 0.5) missing.push(`${seat.id}, ${place.key}: ${at}`)
+          }
+        }
+        return focal
+      })
+      expect(new Set(focals).size).toBe(1)
+    }
+    expect(missing).toEqual([])
+    expect(sharedReach([0.4, 5])).toBeCloseTo(1)
   })
 })

@@ -25,7 +25,7 @@ Short ADRs for the Sightline build. Status is "Accepted" unless noted. Reference
 ## ADR-4: Breakpoints follow container width
 
 **Context.** The spec defines its type and breakpoints in `cqw` and container widths (≤ 1180, ≤ 760), not window widths.
-**Decision.** CSS container queries on the app container. `useUiStore` mirrors them with a ResizeObserver for logic that needs them (e.g. "tıkla" vs "dokun", label sizes).
+**Decision.** CSS container queries on the app container. `useUiStore` mirrors them with a ResizeObserver for logic that needs them (e.g. "tıkla" vs "dokun", label sizes). Some screens have a limit of their own: the suggestions are beside the map from 880 px (ADR-19).
 **Consequences.** Layout works when embedded or resized. Tests set the container size, not only the viewport.
 
 ## ADR-5: GSAP animates the DOM only
@@ -286,7 +286,7 @@ The canvas cameras keep the engine's own tweens (ADR-5), with these curves and t
 - (Replaced below, "three phone screens".) Compare is a tab list with one card. The view is one canvas, so it stays where it is and its camera moves to the place of the tab. The plan inset is left out, as in the seat sheet.
 - A tab is named "C · 9", "Sağ Yan" or "Ayakta"; two places of one side block also get their row.
 - The button is "Bununla kal" or "Bu yere geç", and "Bu yeri seç" when nothing is selected.
-- The summary view is 240 px high, without the plan inset. The total and "Demoyu tamamla" are a row that sticks to the bottom; the split above it has no total.
+- (Replaced below, "the desktop screens".) The summary view is 240 px high, without the plan inset. The total and "Demoyu tamamla" are a row that sticks to the bottom; the split above it has no total.
 
 **Decision: the desktop shell.** (session 10, backlog 6)
 
@@ -300,9 +300,9 @@ The canvas cameras keep the engine's own tweens (ADR-5), with these curves and t
 **Decision: the desktop panel.** (session 11, backlog 7)
 
 - The view takes what the text under it leaves: 835×566 px at 1440×900.
-- The category and rating are under the title, and the chips no longer hold the rating. "Devam et" is the only filled button; "Detaylar" and "Karşılaştır" are words.
-- "Kısıtlı görüş" has the bars and colour of `RatingChip` in the panel, the suggestions and Compare.
-- In Compare the button of the current place is faded.
+- The category and rating are under the title, and the chips no longer hold the rating. "Devam et" is the only filled button; "Detaylar" and "Karşılaştır" are words. (Changed below, "the desktop screens": "Karşılaştır" is an outlined button.)
+- "Kısıtlı görüş" has the bars and colour of `RatingChip` in the panel, the suggestions and Compare. (Now every rating has its bars, on every screen.)
+- (Changed below, "the desktop screens".) In Compare the button of the current place is faded.
 
 **Decision: the event page.** (sessions 12 and 13, backlog 9)
 
@@ -318,12 +318,30 @@ The canvas cameras keep the engine's own tweens (ADR-5), with these curves and t
 - Each place has a numbered label at the side of the map (`tags.ts`). It takes the shortest lines for which two labels on one side are 44 px apart, and none covers a place or the stage.
 - Compare shows every place at once, without tabs: the reference on top, the two others under it. The current place is always the reference, with an amber frame and "Şu anki seçimin". Without a selection it is "En iyi görüş", and nothing is amber.
 - The others have exactly two difference lines, which never wrap: the bars of the place with "Daha iyi görüş", "Aynı görüş" or "Daha zayıf görüş", by the level of the rating, and the price difference or "Aynı fiyat". The words are in the ink of the card; only the bars have the colour of the rating. A screen reader also hears the place's own rating. The reference has its rating in full.
-- Which places Compare shows is unchanged (`compareList`, in parity with the prototype): the suggestion most like the current place is left out, so the cheapest one can still show. The words of `compareDifferences` stay in the engine for the parity test; a phone does not show them.
+- Which places Compare shows is unchanged (`compareList`, in parity with the prototype): the suggestion most like the current place is left out, so the cheapest one can still show. The words of `compareDifferences` stay in the engine for the parity test; no screen shows them.
 - A view is never closer than the seat is. In Compare, on the cards of the suggestions and behind the ticket, the lens gets wider until the whole stage is in the picture, with each side screen of which the seat sees 8% or more, the limit of the chips (`lens.ts`). A taller box shows more sky and crowd. In Compare the middle of the stage is halfway up the picture, so there is less dark ground below it; the lens is the same. The other views keep their lens.
 - That lens stops at 110°, because a flat picture stretches at its edges. Every seat has the whole stage. Of 2,012 seats, 124 in the front rows of A, D and E lose the outer part of a side screen, and close to the stage the standing area loses the ends of the stage.
 - A restricted view says on the picture what it hides, with the words of its chip.
 - "Bununla kal" is white with a dark border: faded, it looked switched off. The buttons in Compare name their block, with endings written out by block ("C Blok'a geç").
 - The end of the flow is the view from the seat with a ticket in front of it, 196 px high for any group. Its barcode means nothing and is hidden from screen readers.
+
+**Decision: the desktop screens.** (v1.5: the design of the phone screens on desktop)
+
+- The suggestions are a panel in the place of the seat panel, instead of a sheet at the bottom: three cards, 520 px wide, and down to 400 px in a narrow window. Below 880 px the map beside it would be under 480 px, so the screen of a phone shows there.
+- The map is the drawn venue with its stage, so it does not need the word "Sahne". Only the three suggested blocks have a colour, and as on a phone there are no names and prices on it: each card has its price, and the overview is not in use. The labels are beside their places (`placeNearTags`), off the suggested blocks, the sight cones and the stage.
+- The pointer or the focus on a card or a label makes that place active. The current place is active first if it is a suggestion. It keeps its amber frame when another card is active. A click anywhere on a card selects its place, or keeps the current one: the click area of its button is the whole card, so a card still has one control. On a phone only the button selects, because the cards are swiped.
+- The panel is not modal: the selectors and the group size stay in use. A new size gives new suggestions, without the toast about the refitted place, which would cover the map; a screen reader hears that they changed. A block, row or seat closes the panel. The seat panel, the zoom buttons, the legend and the actions are hidden.
+- On close the map returns to the camera it had, also after a zoom by hand. A phone returns to the usual camera of the section.
+- Compare has three equal cards with the parts of the phone: the current place first with an amber frame, or "En iyi görüş" without a selection, and two difference lines on the others. The category and the chips are gone, and the plan is beside the lines.
+- The three views share one lens, so a farther seat shows a smaller stage. It is the widest that one of them needs, at most 90° (`sharedReach`). Every numbered seat has the whole stage in it. Where it stops at 90°, a close seat can lose the outer part of a side screen; for one person that is so for 214 of 1,100 selections.
+- Below 1,280 px the price is under the name, and below 1,024 px Compare shows the cards of a phone.
+- The confirmation is the view from the seat over the whole width, and the ticket of the phone under the stage, 580 × 220 px for any group. The blue page, the tilted ticket and the sentence about the demo are gone; the ticket itself says that it is a demo. It lands without a turn. Below 1,024 px the title is over the ticket and the button under it.
+- The summary answers one question: the right place, the right date, the right price? It has the view, the place, the size of the group ("5 kişi, yan yana"), the event with its date and venue, the price, and the button. The standing area has the size in its title and not again. The rating and the features of the view are gone: they helped to choose. Only a restricted place has a line, with its bars and what the view hides (`warningOf`).
+- On desktop the view takes the whole height, and the card beside it is as high. It also has the plan and the four times of the night, one under the other; a phone has only the hour of the show, in the line of the date. The spare height is the same between all groups of the card. In a low window the plan shrinks first and goes under 60 px, and then the times go, so that the price and the button stay. The start is always there: without the times it is in the line of the date, as on a phone. Below 1,024 px everything is one column without the plan and the times. Nothing scrolls down to 375×600: the view takes what the words leave.
+- For the standing area the picture of the summary looks up a little: the scene is lower by up to 12% of the height, through the same lens, so less of the dark backs is in it. In a low picture it is less, so that the band stays in it.
+- In the seat panel "Karşılaştır" is an outlined button as high as "Devam et", and "Detaylar" stays a word. The rating has its bars, and the features are on a pale blue. The layout and the lens of its view are as before.
+- On the map of an open section "Bana öner" has an icon and is the button that stands out, on desktop and on a phone: blue without a seat, and white with one, because "devam et" is then the only blue button. "Tüm mekân" is always dark. The card of the overview is unchanged.
+- On the flat map of a phone "Sahne" is in the middle of the stage. The cone of a seat beside the stage ends on a line across it; then the word is in the free back corner on the far side.
 
 **Consequences.** Back returns to the event page only from the overview. Forward and a reload open the suggestions and Compare again; the places in them are calculated, not kept. While "Kaç kişisiniz?" is unanswered no layer is opened from the history. The cross-fade compares paths, so it does not run between layers.
 

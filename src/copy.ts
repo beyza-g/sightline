@@ -185,12 +185,6 @@ export const seatNumbers = ({ seats }: Group) =>
 export const placeTitle = (group: Group, label: string) =>
   group.pit ? `${label}, ${venue.people(group.size)}` : label
 
-/** The same title in two lines for a ticket: where, and the large numbers under it. */
-export const placeLines = (group: Group): [string, string] =>
-  group.pit
-    ? ['Ayakta alan,', venue.people(group.size)]
-    : [`${group.section.name}, sıra ${group.row.row}, koltuk`, seatNumbers(group)]
-
 /**
  * The possessive ending of a number from 0 to 100, as it is read: "%100'ü", "%96'sı". It follows
  * the last word: the unit, else the ten, else "yüz" or "sıfır".
@@ -256,11 +250,11 @@ export const step: Record<'seats' | 'standing', Record<Direction, [string, strin
 }
 
 export const suggestions = {
-  title: (size: number) => (size > 1 ? `${size} kişi, yan yana` : 'Tek kişilik öneriler'),
   sheet: 'Öneriler',
   close: 'Önerileri kapat',
-  /** The title on a phone (docs/v1.2-design.md). */
   count: (n: number) => `Sana ${n} öneri`,
+  /** new, for screen readers after a change of the group size */
+  changed: (size: number) => `Öneriler ${venue.people(size)} için yenilendi`,
   choose: 'Bu yeri seç',
   /** new, a numbered label on the map for screen readers */
   marker: (n: number, section: string) => `Öneri ${n}: ${section}`,
@@ -288,9 +282,7 @@ export const compare = {
   screen: 'Karşılaştırma',
   close: 'Kapat',
   current: 'Şu anki seçimin',
-  base: 'Karşılaştırma buna göre',
   keep: 'Bununla kal',
-  choose: 'Bunu seç',
   /** Over the two other places: with a selection, and without one. */
   others: (hasSelection: boolean) =>
     hasSelection ? 'Ya da bunlardan birine geç' : 'Diğer iki öneri',
@@ -315,8 +307,12 @@ export const summary = {
   change: 'Yeri değiştir',
   title: 'Her şey tamam mı?',
   event: 'NOVA ECHO',
+  /** In the header of the site. */
   when: '12 Haziran 2027, Cumartesi · Yamaç Açıkhava',
-  /** new, for screen readers */
+  date: '12 Haziran 2027, Cumartesi · Sahnede 21.15',
+  venue: 'Yamaç Açıkhava',
+  together: (size: number) => (size === 1 ? '1 kişi' : `${size} kişi, yan yana`),
+  /** For screen readers. */
   hoursTitle: 'Gecenin saatleri',
   hours: [
     ['19.00', 'Kapılar'],
@@ -333,18 +329,12 @@ export const summary = {
 
 export const confirmation = {
   title: 'Artık ne göreceğini biliyorsun.',
-  text: 'Bu bir tasarım demosu. Gerçek bir bilet düzenlenmedi, ödeme alınmadı.',
   restart: 'Baştan başla',
   /** new, the name of the ticket for screen readers */
   ticket: 'Demo bilet',
   event: 'NOVA ECHO',
   note: 'Demo bilet, girişte geçerli değildir',
-  /** The label and value of each field on the ticket, under the place. */
-  fields: [
-    ['Tarih', '12 Haziran 2027'],
-    ['Sahnede', '21.15'],
-  ],
-  /** The line under the name, and the names of the places' fields (the ticket of a phone). */
+  /** The line under the name, and the names of the places' fields. */
   when: '12 Haziran 2027 · Sahnede 21.15',
   place: { section: 'Blok', row: 'Sıra', seats: 'Koltuk' },
 }

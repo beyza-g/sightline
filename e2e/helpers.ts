@@ -1,5 +1,5 @@
 // Steps that the venue tests share. A change to the controls of the venue changes only this file.
-import { expect, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 
 export const DESKTOP = { width: 1440, height: 900 }
 
@@ -27,13 +27,13 @@ export async function showDetails(page: Page) {
 }
 export const title = (page: Page) => panel(page).getByRole('heading', { level: 2 })
 
-/** The button of a suggestion, by its kind. On desktop it covers the whole card. */
-export const suggestion = (page: Page, kind: 'En iyi görüş' | 'Dengeli' | 'En uygun fiyat') => {
-  const sheet = page.getByRole('dialog', { name: 'Öneriler' })
-  return isPhone(page)
-    ? sheet.getByRole('listitem').filter({ hasText: kind }).getByRole('button')
-    : sheet.getByRole('button', { name: new RegExp(`^${kind}`) })
-}
+/** The button of a suggestion, by its kind. */
+export const suggestion = (page: Page, kind: 'En iyi görüş' | 'Dengeli' | 'En uygun fiyat') =>
+  page
+    .getByRole('dialog', { name: 'Öneriler' })
+    .getByRole('listitem')
+    .filter({ hasText: kind })
+    .getByRole('button')
 
 /** One of the lists of the top bar on a phone, by the start of its button's name. */
 export const menu = (page: Page, name: 'Blok' | 'Sıra' | 'Koltuk' | 'Kişi sayısı') =>
@@ -79,6 +79,13 @@ export async function enterSection(page: Page, id: string) {
   await page.waitForLoadState('networkidle') // eslint-disable-line playwright/no-networkidle
   await expectSection(page, `${id} Blok`)
   await glide(page)
+}
+
+/** The box of an element. Firefox adds 0.00003 px to some sizes, so hundredths are enough. */
+export async function boxOf(locator: Locator) {
+  const { x, y, width, height } = (await locator.boundingBox())!
+  const round = (n: number) => Math.round(n * 100) / 100
+  return { x: round(x), y: round(y), width: round(width), height: round(height) }
 }
 
 /** The seat that Tab reaches in the open section. */

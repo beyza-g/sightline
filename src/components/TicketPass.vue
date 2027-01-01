@@ -133,6 +133,37 @@ svg {
   width: 46px;
   min-height: 0;
 }
+/* Desktop: the same ticket, larger. */
+@container app (min-width: 760.02px) {
+  .body {
+    padding: var(--space-20) var(--space-12) var(--space-18) 26px;
+  }
+  h2 {
+    font-size: 42px;
+    line-height: 1.05;
+  }
+  .when {
+    font-size: 17px;
+  }
+  dl {
+    gap: var(--space-40);
+  }
+  dt,
+  .note {
+    font-size: 13.5px;
+  }
+  dd {
+    font-size: 30px;
+  }
+  .stub {
+    gap: var(--space-14);
+    padding: var(--space-20) var(--space-8) var(--space-14);
+    font-size: 17px;
+  }
+  svg {
+    width: 74px;
+  }
+}
 @container app (max-width: 365px) {
   h2 {
     font-size: 25px;

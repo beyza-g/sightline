@@ -10,16 +10,18 @@ const FOCUSABLE = [
   '[tabindex]:not([tabindex="-1"])',
 ].join(',')
 
-/** The open traps, newest last: only that one holds Tab, as with Compare over the suggestions. */
+/** The open ones, newest last: only that one holds Tab, as with Compare over the suggestions. */
 const stack: symbol[] = []
 
 /**
  * Active while `container` is in the DOM. The container needs tabindex="-1".
  * `fallback` gets the focus on close when nothing had it before, as after opening a page.
+ * While `isModal` is false, Tab may leave, and the focus only returns on close if it is still inside.
  */
 export function useFocusTrap(
   container: Ref<HTMLElement | null>,
   fallback?: () => HTMLElement | null | undefined,
+  isModal: () => boolean = () => true,
 ) {
   let active: HTMLElement | null = null
   let returnTo: HTMLElement | null = null
@@ -28,7 +30,7 @@ export function useFocusTrap(
   const focusable = () => [...active!.querySelectorAll<HTMLElement>(FOCUSABLE)]
 
   function onKeydown(e: KeyboardEvent) {
-    if (e.key !== 'Tab' || !active || stack.at(-1) !== id) return
+    if (e.key !== 'Tab' || !active || stack.at(-1) !== id || !isModal()) return
     const items = focusable()
     const first = items[0]
     const last = items[items.length - 1]
@@ -47,8 +49,11 @@ export function useFocusTrap(
   function release() {
     if (!active) return
     document.removeEventListener('keydown', onKeydown)
+    const current = document.activeElement
+    const isElsewhere = current !== document.body && !active.contains(current)
     active = null
     stack.splice(stack.indexOf(id), 1)
+    if (isElsewhere && !isModal()) return
     const hadFocus = returnTo?.isConnected && returnTo !== document.body
     ;(hadFocus ? returnTo : fallback?.())?.focus()
   }

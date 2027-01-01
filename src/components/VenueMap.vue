@@ -5,7 +5,15 @@ import { computed, onBeforeUnmount, onMounted, shallowRef, useTemplateRef, watch
 import { useEngine } from '@/composables/useEngine'
 import { useImagesReady } from '@/composables/useImagesReady'
 import { placeTitle, venue } from '@/copy'
-import { placeTags, type Group, type MapInsets, type MapView, type Seat } from '@/engine'
+import {
+  coneEnds,
+  placeNearTags,
+  placeTags,
+  type Group,
+  type MapInsets,
+  type MapView,
+  type Seat,
+} from '@/engine'
 import { useFlowStore } from '@/stores/flow'
 import { useUiStore } from '@/stores/ui'
 import LoadingNote from './LoadingNote.vue'
@@ -18,8 +26,13 @@ const STANDING_START = [0, 5] as const
 /** The box of the seat panel, while it is open. On a phone never the full sheet. */
 const props = defineProps<{
   panel?: { width: number; height: number } | null
-  /** On a phone with the suggestions open: their places, and the height of their sheet. */
-  suggested?: { groups: Group[]; active: number; height: number } | null
+  /** With the suggestions open: their places, and the box that covers the map, under or beside it. */
+  suggested?: {
+    groups: Group[]
+    active: number
+    beside: boolean
+    box: { width: number; height: number }
+  } | null
 }>()
 const emit = defineEmits<{ marks: [marks: Mark[]] }>()
 
@@ -49,6 +62,8 @@ const NARROW_OVERVIEW = 180
 const PHONE_ACTIONS = 72
 /** The title and the buttons over the map of the suggestions. */
 const SUGGEST_TOP = 56
+/** The selectors over it, and air for the labels, on desktop. */
+const SUGGEST_BESIDE = { top: 76, bottom: 20, edge: 16 }
 /** Metres from the middle to the outer edge of F and K. */
 const VENUE_HALF = 35
 /** The zoom buttons of desktop: multiples of the overview, or of the open section. */
@@ -68,7 +83,11 @@ const insets = computed<MapInsets>(() => {
         ? NARROW_OVERVIEW
         : DESKTOP_OVERVIEW
   const { panel, suggested } = props
-  if (suggested) return { left: side, right: side, top: SUGGEST_TOP, bottom: suggested.height }
+  if (suggested?.beside) {
+    const { top, bottom } = SUGGEST_BESIDE
+    return { left: 0, right: suggested.box.width, top, bottom }
+  }
+  if (suggested) return { left: 6, right: 6, top: SUGGEST_TOP, bottom: suggested.box.height }
   if (panel && ui.isMobile) {
     return { left: side, right: side, top: 64, bottom: panel.height + PHONE_ACTIONS }
   }
@@ -94,28 +113,66 @@ function placeMarks() {
   if (!map?.camera || !props.suggested) return void (marked = '')
   if (map.isFlying) return
   const { clientWidth: width, clientHeight: height } = canvas.value!
-  const { top, bottom } = insets.value
+  const { top, right, bottom } = insets.value
+  const { beside } = props.suggested
   const project = map.projection()
   const places = props.suggested.groups.map((group) => {
     const [x, y] = project(group.x, group.y, group.pit ? 0.1 : group.z)
     const { name } = group.section
     return { x: Math.round(x), y: Math.round(y), name, width: 48 + 8 * name.length }
   })
-  const key = JSON.stringify([places, width, height, top, bottom])
+  const key = JSON.stringify([places, width, height, top, right, bottom])
   if (key === marked) return
   marked = key
   const [middle, , metre] = project(0, 12, 0)
   const half = Math.min(width / 2 - 10, VENUE_HALF * metre + 36)
   const [stageLeft, stageTop] = project(-11, -10, 1.5)
   const [stageRight, stageBottom] = project(11, 0, 1.5)
-  const tags = placeTags(
-    places,
-    { left: middle - half, right: middle + half, top, bottom: height - bottom - 4 },
-    { left: stageLeft - 4, right: stageRight + 4, top: stageTop, bottom: stageBottom },
-  )
+  const tags = beside
+    ? nearTags(places, props.suggested.groups, width - right)
+    : placeTags(
+        places,
+        { left: middle - half, right: middle + half, top, bottom: height - bottom - 4 },
+        { left: stageLeft - 4, right: stageRight + 4, top: stageTop, bottom: stageBottom },
+      )
   emit(
     'marks',
     places.map((place, i) => ({ ...place, tag: tags[i]! })),
+  )
+}
+
+/** The labels on the drawn venue: off the suggested blocks, the sight cones and the stage. */
+function nearTags(places: Parameters<typeof placeNearTags>[0], groups: Group[], width: number) {
+  const project = map!.projection()
+  const { screens } = engine.geometry
+  const [left, right] = [
+    Math.min(...screens.map(({ x }) => project(x[0], -2, 4)[0])),
+    Math.max(...screens.map(({ x }) => project(x[1], -2, 4)[0])),
+  ]
+  const shares = Array.from({ length: 21 }, (_, i) => i / 20)
+  const cones = groups.flatMap((group) => {
+    const [a, b] = coneEnds(group).map(([x, y]) => project(x, y, 1.5))
+    const [x, y] = project(group.x, group.y, group.z)
+    return shares.slice(2).flatMap((far) =>
+      shares.map((across) => ({
+        x: x + (a![0] + (b![0] - a![0]) * across - x) * far,
+        y: y + (a![1] + (b![1] - a![1]) * across - y) * far,
+      })),
+    )
+  })
+  const { top, bottom, edge } = SUGGEST_BESIDE
+  const seats = groups.flatMap(({ section }) => ('rows' in section ? section.rows : []))
+  const blocks = seats.flatMap((row) =>
+    row.seats.map((seat) => {
+      const [x, y] = project(seat.x, seat.y, seat.z)
+      return { x, y }
+    }),
+  )
+  return placeNearTags(
+    places,
+    { left: edge, right: width - edge, top, bottom: canvas.value!.clientHeight - bottom },
+    { left, right, top: project(0, -9, 11.4)[1], bottom: project(0, 0, 0)[1] },
+    [...blocks, ...cones],
   )
 }
 
@@ -136,12 +193,12 @@ function preview(seat: Seat | null) {
   placeSpot()
 }
 
-// With the suggestions of a phone the whole venue shows, with only their numbers on it.
+// With the suggestions the whole venue shows, with only their numbers on it.
 const state = () => ({
   sectionId: props.suggested ? null : flow.sectionId,
   selection: props.suggested ? null : flow.selection,
   groupSize: flow.size,
-  suggested: props.suggested ?? null,
+  suggested: props.suggested ? { ...props.suggested, drawn: props.suggested.beside } : null,
   zoom: ui.isMobile ? PHONE_ZOOM : DESKTOP_ZOOM,
   insets: insets.value,
   overviewInsets: ui.isMobile ? { left: 6, right: 6, top: 64, bottom: PHONE_OVERVIEW } : undefined,

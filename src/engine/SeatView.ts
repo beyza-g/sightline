@@ -1,6 +1,7 @@
 import { FLIGHT_TIME, flightCamera, type FlightStart } from './flight'
 import type { Images } from './images'
 import { clamp, easeInOutCubic, easeOutPower2, lerp, prefersReducedMotion } from './math'
+import { dropFor } from './render/shot'
 import { ViewLayers, type createViewRenderer, type ViewCamera } from './render/view'
 import { STAGE_CENTRED, stageReach, type SeenScreens } from './lens'
 import type { Sight } from './sight'
@@ -18,6 +19,10 @@ export interface SeatViewOptions {
   wholeStage?: boolean
   /** With wholeStage: the stage is halfway up the picture, with less of the dark ground below it. */
   centred?: boolean
+  /** With wholeStage: this lens and not the one of the place (sharedReach). */
+  reach?: number
+  /** With wholeStage: the scene is lower by up to this share of the height, with the same lens. */
+  tilt?: number
 }
 
 /** What other things cover of the canvas, in CSS pixels. The stage stays beside them. */
@@ -276,9 +281,9 @@ export function createSeatView(
       if (!this.options.wholeStage) return cam
       const k = width / this.canvas.clientWidth
       const { left = 0, bottom = 0 } = this.covered
-      return {
+      const usual: ViewCamera = {
         ...cam,
-        reach: stageReach(geometry, cam, this.screens),
+        reach: this.options.reach ?? stageReach(geometry, cam, this.screens),
         level: this.options.centred ? STAGE_CENTRED : undefined,
         frame: {
           left: left * k,
@@ -287,6 +292,7 @@ export function createSeatView(
           height: Math.max(height * 0.3, height - bottom * k),
         },
       }
+      return { ...usual, drop: dropFor(this.options.tilt ?? 0, this.ctx, width, height, usual) }
     }
 
     /** The box changed. */

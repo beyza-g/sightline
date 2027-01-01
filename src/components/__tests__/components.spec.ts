@@ -152,9 +152,10 @@ describe('shared components', () => {
 
 describe('useFocusTrap', () => {
   const Dialog = defineComponent({
-    setup() {
+    props: { modal: { type: Boolean, default: true } },
+    setup(props) {
       const open = ref(false)
-      useFocusTrap(useTemplateRef('box'))
+      useFocusTrap(useTemplateRef('box'), undefined, () => props.modal)
       return { open }
     },
     template: `
@@ -182,6 +183,32 @@ describe('useFocusTrap', () => {
     ;(wrapper.vm as unknown as { open: boolean }).open = false
     await nextTick()
     expect(focused()).toBe('opener')
+    wrapper.unmount()
+  })
+
+  it('lets Tab leave when it is not modal, and takes the focus back only from inside', async () => {
+    const wrapper = mount(Dialog, { attachTo: document.body, props: { modal: false } })
+    const opener = wrapper.get<HTMLButtonElement>('#opener')
+    const dialog = wrapper.vm as unknown as { open: boolean }
+    const outside = document.body.appendChild(document.createElement('button'))
+    outside.id = 'outside'
+    for (const [leaves, after] of [
+      [false, 'opener'],
+      [true, 'outside'],
+    ] as const) {
+      opener.element.focus()
+      dialog.open = true
+      await nextTick()
+      await nextTick()
+      expect(focused()).toBe('first')
+      tab(true)
+      expect(focused()).toBe('first') // left to the browser
+      if (leaves) outside.focus()
+      dialog.open = false
+      await nextTick()
+      expect(focused()).toBe(after)
+    }
+    outside.remove()
     wrapper.unmount()
   })
 })

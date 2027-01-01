@@ -47,14 +47,33 @@ const rows = computed(() => {
 dd {
   margin: 0;
 }
+.whole {
+  gap: 2px;
+  margin-top: 0;
+  font-size: 15px;
+}
 .whole > div:last-child {
+  align-items: baseline;
+  margin-top: var(--space-4);
   color: var(--ink);
-  font-size: 25px;
+  font-size: 20px;
   font-weight: 750;
+  line-height: 1.3;
   letter-spacing: -0.02em;
 }
-@container app (max-width: 760px) {
+.whole > div:last-child dd {
+  font-size: 28px;
+}
+@container app (max-width: 1023.98px) {
+  .whole {
+    gap: 0;
+    font-size: 14px;
+  }
   .whole > div:last-child {
+    margin-top: 0;
+    font-size: 18px;
+  }
+  .whole > div:last-child dd {
     font-size: 22px;
   }
 }

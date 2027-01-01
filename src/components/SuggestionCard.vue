@@ -12,8 +12,17 @@ import PlaceTag from './PlaceTag.vue'
 import RatingChip from './RatingChip.vue'
 import SeatViewCanvas from './SeatViewCanvas.vue'
 
-const props = defineProps<{ suggestion: Suggestion; number: number }>()
-defineEmits<{ choose: [] }>()
+const props = defineProps<{
+  suggestion: Suggestion
+  number: number
+  /** Amber on the map, beside it. A phone marks no card: only one is in view. */
+  active?: boolean
+}>()
+defineEmits<{
+  choose: []
+  /** The pointer or the focus came to the card. */
+  reach: []
+}>()
 
 const ui = useUiStore()
 const flow = useFlowStore()
@@ -22,6 +31,15 @@ const view = computed(() => describeView(props.suggestion.group))
 const place = computed(() => placeLabel(props.suggestion.group))
 const warning = computed(() => warningOf(view.value))
 const isCurrent = computed(() => props.suggestion.group.key === flow.selection?.key)
+/** Not for a card that opened under a pointer at rest. */
+const hasMoved = ({ movementX, movementY }: PointerEvent) => !!(movementX || movementY)
+
+/** "C Blok'u seç", or "C Blok'a geç" from another place. No suggestion is in the standing area. */
+const action = computed(() => {
+  const { id } = props.suggestion.group.section
+  if (isCurrent.value) return compare.keep
+  return flow.selection ? compare.moveTo(id) : compare.pick(id)
+})
 const alt = computed(() =>
   panel.preview(place.value, [
     `${view.value.rating} görüş`,
@@ -32,7 +50,7 @@ const alt = computed(() =>
 
 <template>
   <!-- A phone: a card with one button. -->
-  <li v-if="ui.isMobile" class="card">
+  <li v-if="!ui.suggestsBeside" class="card">
     <div class="preview">
       <SeatViewCanvas :place="suggestion.group" :label="alt" thumb whole-stage />
       <span class="number" aria-hidden="true">{{ number }}</span>
@@ -52,115 +70,177 @@ const alt = computed(() =>
       {{ isCurrent ? compare.keep : copy.choose }}<span class="sr-only">: {{ place }}</span>
     </AppButton>
   </li>
-  <li v-else class="card">
+  <!-- Beside the map: the view on the left. The click area of the button is the whole card. -->
+  <li
+    v-else
+    class="card beside"
+    :class="{ active, chosen: isCurrent }"
+    @pointermove="hasMoved($event) && $emit('reach')"
+    @focusin="$emit('reach')"
+  >
     <div class="preview">
-      <SeatViewCanvas :place="suggestion.group" :label="alt" thumb />
+      <SeatViewCanvas :place="suggestion.group" :label="alt" thumb whole-stage />
+      <span class="number" :class="{ on: active }" aria-hidden="true">{{ number }}</span>
+      <PlaceTag v-if="isCurrent" class="current" tone="you">{{ compare.current }}</PlaceTag>
+      <PlaceTag v-if="warning" class="bottom-right" tone="warning">{{ warning }}</PlaceTag>
     </div>
-    <!-- The button covers the whole card (::after), so one tap anywhere chooses it. -->
-    <button type="button" class="whole" @click="$emit('choose')">
-      <span class="name">{{ suggestion.title }}</span>
-      <span class="price">{{ formatPrice(suggestion.group.total) }}</span>
-      <span class="place">{{ place }}</span>
-      <RatingChip v-if="view.rating === 'Kısıtlı'" class="score" :rating="view.rating" />
-      <span v-else class="score">{{ view.rating }} görüş</span>
-    </button>
+    <div class="text">
+      <span class="kind">{{ suggestion.title }}</span>
+      <h3>{{ place }}</h3>
+      <strong>{{ formatPrice(suggestion.group.total) }}</strong>
+      <RatingChip :rating="view.rating" />
+      <AppButton class="choose" :variant="isCurrent ? 'keep' : 'primary'" @click="$emit('choose')">
+        {{ action }}<span class="sr-only">: {{ place }}</span>
+      </AppButton>
+    </div>
   </li>
 </template>
 
 <style scoped>
-.card {
-  position: relative;
-  overflow: clip;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-}
-.card:hover {
-  border-color: var(--blue);
-}
-.card:focus-within {
-  outline: 3px solid var(--focus);
-  outline-offset: 2px;
-}
 .preview {
   position: relative;
-  height: 190px;
 }
-.whole {
+.preview > canvas {
+  position: absolute;
+  inset: 0;
+}
+.number {
+  position: absolute;
+  top: var(--space-10);
+  left: var(--space-10);
   display: grid;
-  grid-template-columns: 1fr auto;
-  width: 100%;
-  padding: var(--space-14) var(--space-18) var(--space-16);
-  border: 0;
-  background: none;
-  color: var(--ink);
-  font: var(--size-small) / var(--leading) var(--font);
-  text-align: left;
-  cursor: pointer;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--white);
+  font-size: 14px;
+  font-weight: 750;
 }
-.whole::after {
+.bottom-right {
+  position: absolute;
+  right: var(--space-10);
+  bottom: var(--space-10);
+}
+.kind {
+  color: var(--blue);
+  font-size: 14px;
+  font-weight: 650;
+}
+h3 {
+  margin: 0;
+}
+.beside {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 226px;
+  overflow: clip;
+  border-radius: var(--radius-card);
+  background: var(--white);
+  color: var(--card-ink);
+  transition: background-color var(--time-button) ease;
+}
+/* The frame lies over the view, and only its opacity changes. */
+.beside::after {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border: 2px solid var(--card-ink);
+  border-radius: inherit;
+  pointer-events: none;
+  content: '';
+  opacity: 0;
+  transition: opacity var(--time-button) ease;
+}
+.beside.active::after {
+  opacity: 1;
+}
+/* The current place keeps its frame, whichever card is active. */
+.beside.chosen::after {
+  border: 4px solid var(--amber);
+  opacity: 1;
+}
+.beside .number.on {
+  background: var(--amber);
+}
+.beside .current {
+  position: absolute;
+  top: 11px;
+  left: 46px;
+}
+.text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: var(--space-12) 13px var(--space-14);
+  line-height: 1.4;
+}
+.text h3 {
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  white-space: nowrap;
+}
+.text strong {
+  font-size: 20px;
+  font-weight: 750;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+.text .rating {
+  gap: 6px;
+  font-size: 14px;
+}
+.text .choose {
+  width: 200px;
+  min-height: var(--chip-height);
+  margin-top: auto;
+  padding: 0;
+  font-size: 15px;
+}
+/* One control for the whole card: over everything in it. */
+.beside .choose::after {
   position: absolute;
   inset: 0;
   content: '';
 }
-.whole:focus-visible {
-  outline: none;
+/* Pressed, a button shrinks. Here its area would then leave the pointer, and the click be lost. */
+.beside .text .choose:active:not(:disabled) {
+  transform: none;
 }
-.name,
-.price {
-  font-size: 18px;
-  font-weight: 700;
+@media (hover: hover) {
+  .beside:hover {
+    background: var(--white-hover);
+  }
 }
-.price,
-.score {
-  justify-self: end;
+/* A narrow panel: the labels stay inside the view. */
+@container app (max-width: 960px) {
+  .beside .current {
+    top: 44px;
+    left: var(--space-10);
+  }
+  .beside .bottom-right {
+    max-width: calc(100% - 2 * var(--space-10));
+    border-radius: 12px;
+    text-align: center;
+    white-space: normal;
+  }
 }
-.place,
-span.score:not(.low) {
-  color: var(--mute);
-}
-@container app (max-width: 760px) {
+@container app (max-width: 879.98px) {
   .card {
+    position: relative;
     display: flex;
     flex: 0 0 min(324px, 100% - 24px);
     flex-direction: column;
-    overflow: visible;
-    border: 0;
-    border-radius: 0;
     color: var(--card-ink);
     scroll-snap-align: start;
   }
-  .card:focus-within {
-    outline: none;
-  }
   .preview {
     flex: 1 1 0;
-    height: auto;
     min-height: 60px;
     margin-bottom: var(--space-8);
     overflow: clip;
     border-radius: var(--radius-card);
-  }
-  .preview > canvas {
-    position: absolute;
-    inset: 0;
-  }
-  .number {
-    position: absolute;
-    top: var(--space-10);
-    left: var(--space-10);
-    display: grid;
-    place-items: center;
-    width: 28px;
-    height: 28px;
-    border-radius: 50%;
-    background: var(--white);
-    font-size: 14px;
-    font-weight: 750;
-  }
-  .bottom-right {
-    position: absolute;
-    right: var(--space-10);
-    bottom: var(--space-10);
   }
   .line {
     display: flex;
@@ -168,11 +248,6 @@ span.score:not(.low) {
     gap: var(--space-8);
     height: 25px;
     white-space: nowrap;
-  }
-  .kind {
-    color: var(--blue);
-    font-size: 14px;
-    font-weight: 650;
   }
   .line .current {
     padding: 3px var(--space-8);
@@ -184,7 +259,6 @@ span.score:not(.low) {
     font-weight: 750;
     letter-spacing: -0.02em;
   }
-  h3,
   .facts {
     margin: 0;
   }

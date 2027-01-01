@@ -4,7 +4,7 @@
 import { computed, onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
 
 import { useEngine } from '@/composables/useEngine'
-import { useSeatPanel, type SeatPanelProps } from '@/composables/useSeatPanel'
+import { priceNoteOf, useSeatPanel, type SeatPanelProps } from '@/composables/useSeatPanel'
 import { useSlideIn } from '@/composables/useSlideIn'
 import { panel as copy, placeTitle } from '@/copy'
 import { useFlowStore } from '@/stores/flow'
@@ -30,13 +30,7 @@ const root = useTemplateRef('root')
 const { view, label, previewLabel, details, focus } = useSeatPanel(props, () => root.value)
 defineExpose({ focus })
 
-const priceNote = computed(() => {
-  const { pit, seats, size } = props.place
-  const onePrice = new Set(seats.map((seat) => seat.price)).size === 1
-  return !pit && size > 1 && onePrice
-    ? copy.perPerson(engine.formatPrice(seats[0]!.price))
-    : copy.feeIncluded
-})
+const priceNote = computed(() => priceNoteOf(props.place))
 
 useSlideIn(root, () => ({ xPercent: 12 }), 0.38)
 
@@ -44,7 +38,11 @@ let observer: ResizeObserver | null = null
 onMounted(() => {
   const element = root.value!
   // offsetWidth and not the bounding box: the panel is still sliding in.
-  const measure = () => emit('box', { width: element.offsetWidth, height: element.offsetHeight })
+  // Hidden behind the suggestions it has no size, and the map must not move for that.
+  const measure = () => {
+    const { offsetWidth: width, offsetHeight: height } = element
+    if (width) emit('box', { width, height })
+  }
   observer = new ResizeObserver(measure)
   observer.observe(element)
   measure()
@@ -104,15 +102,15 @@ onBeforeUnmount(() => {
       <div class="buttons">
         <button
           type="button"
-          class="secondary"
+          class="details"
           :aria-expanded="flow.details"
           @click="flow.details = !flow.details"
         >
           {{ copy.details }}
         </button>
-        <button type="button" class="secondary" @click="flow.openCompare()">
+        <AppButton variant="outline" class="compare" @click="flow.openCompare()">
           {{ copy.compare }}
-        </button>
+        </AppButton>
         <AppButton class="proceed" @click="$emit('proceed')">{{ copy.proceed(place) }}</AppButton>
       </div>
     </div>
@@ -226,7 +224,7 @@ h2 {
   gap: var(--space-8) var(--space-24);
   margin-top: auto;
 }
-.secondary {
+.details {
   min-height: var(--chip-height);
   padding: 0;
   border: 0;
@@ -235,10 +233,13 @@ h2 {
   font: 650 15px / var(--leading) var(--font);
   cursor: pointer;
 }
-.secondary:hover,
-.secondary[aria-expanded='true'] {
+.details:hover,
+.details[aria-expanded='true'] {
   text-decoration: underline 2px;
   text-underline-offset: 6px;
+}
+.compare {
+  border-color: var(--line-control);
 }
 .proceed {
   margin-left: auto;

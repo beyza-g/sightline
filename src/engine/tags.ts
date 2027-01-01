@@ -4,6 +4,8 @@ export interface Tag {
   x: number
   y: number
   width: number
+  /** Where the line from the place ends. Default: the nearer end of the label. */
+  end?: { x: number; y: number }
 }
 export interface TagSpot {
   x: number
@@ -39,18 +41,17 @@ function cross(a: TagSpot, b: Tag, c: TagSpot, d: Tag) {
 }
 
 /** Where the line from a place meets its label: the end that is nearer. */
-export const lineEnd = (tag: Tag, spot: { x: number }) => ({
-  x: spot.x > tag.x + tag.width / 2 ? tag.x + tag.width - 4 : tag.x + 4,
-  y: tag.y,
-})
+export const lineEnd = (tag: Tag, spot: { x: number }) =>
+  tag.end ?? {
+    x: spot.x > tag.x + tag.width / 2 ? tag.x + tag.width - 4 : tag.x + 4,
+    y: tag.y,
+  }
 
 /**
  * The labels with the shortest lines, on the left or right edge of the box. Two labels on one side
  * are at least TAG_GAP apart. None covers a place or the stage, and no two lines cross.
  */
 export function placeTags(spots: readonly TagSpot[], box: TagBox, stage: TagBox): Tag[] {
-  let best: Tag[] = []
-  let bestCost = Infinity
   const rows: number[] = []
   for (let y = box.top + TAG_GAP / 2; y <= box.bottom - TAG_HEIGHT / 2; y += STEP) rows.push(y)
 
@@ -62,11 +63,7 @@ export function placeTags(spots: readonly TagSpot[], box: TagBox, stage: TagBox)
       ])
       .filter(
         (tag) =>
-          !spots.some(({ x, y }) => covers(tag, x, y, AROUND_SPOT)) &&
-          (tag.x > stage.right ||
-            tag.x + tag.width < stage.left ||
-            tag.y - TAG_HEIGHT / 2 > stage.bottom ||
-            tag.y + TAG_HEIGHT / 2 < stage.top),
+          !spots.some(({ x, y }) => covers(tag, x, y, AROUND_SPOT)) && isOffStage(tag, stage),
       )
       .map((tag) => {
         const end = lineEnd(tag, spot)
@@ -74,7 +71,77 @@ export function placeTags(spots: readonly TagSpot[], box: TagBox, stage: TagBox)
       })
       .sort((a, b) => a.cost - b.cost),
   )
+  return cheapest(spots, options)
+}
 
+const isOffStage = (tag: Tag, stage: TagBox) =>
+  tag.x > stage.right ||
+  tag.x + tag.width < stage.left ||
+  tag.y - TAG_HEIGHT / 2 > stage.bottom ||
+  tag.y + TAG_HEIGHT / 2 < stage.top
+
+const NEAR = 240 // px from a place to the middle of its label, at most
+const NEAR_STEP = 8
+const NEAR_OPTIONS = 60 // for each place; more only cost time
+
+/**
+ * For a large map: each label close to its place, anywhere in the box. None covers the stage or a
+ * point of `keep`, and no line passes under another label.
+ */
+export function placeNearTags(
+  spots: readonly TagSpot[],
+  box: TagBox,
+  stage: TagBox,
+  keep: readonly { x: number; y: number }[],
+): Tag[] {
+  const options = spots.map((spot) => {
+    const all: { tag: Tag; cost: number }[] = []
+    for (let dy = -NEAR; dy <= NEAR; dy += NEAR_STEP) {
+      for (let dx = -NEAR; dx <= NEAR; dx += NEAR_STEP) {
+        const [x, y] = [spot.x + dx - spot.width / 2, spot.y + dy]
+        if (x < box.left || x + spot.width > box.right) continue
+        if (y - TAG_HEIGHT / 2 < box.top || y + TAG_HEIGHT / 2 > box.bottom) continue
+        // Over or under the place the line goes straight up or down.
+        const isAcross = Math.abs(dx) < spot.width / 2 - 8
+        const tag: Tag = { x, y, width: spot.width, ...(isAcross && { end: { x: spot.x, y } }) }
+        if (!isOffStage(tag, stage)) continue
+        const end = lineEnd(tag, spot)
+        const [ex, ey] = [Math.abs(end.x - spot.x), Math.abs(end.y - spot.y)]
+        // Level and upright lines look calmer than slanted ones.
+        all.push({ tag, cost: Math.hypot(ex, ey) + Math.min(ex, ey) + Math.abs(dx) * 0.05 })
+      }
+    }
+    all.sort((a, b) => a.cost - b.cost)
+    const free: typeof all = []
+    for (const option of all) {
+      if (free.length === NEAR_OPTIONS) break
+      const { tag } = option
+      if (spots.some(({ x, y }) => covers(tag, x, y, AROUND_SPOT))) continue
+      if (!keep.some(({ x, y }) => covers(tag, x, y, 4))) free.push(option)
+    }
+    return free
+  })
+  return cheapest(spots, options, true)
+}
+
+/** Does the line from a place to its label pass under another label? */
+const passesUnder = (spot: TagSpot, tag: Tag, other: Tag) => {
+  const end = lineEnd(tag, spot)
+  for (let i = 0; i <= 20; i++) {
+    const [x, y] = [spot.x + ((end.x - spot.x) * i) / 20, spot.y + ((end.y - spot.y) * i) / 20]
+    if (covers(other, x, y, 2)) return true
+  }
+  return false
+}
+
+/** One option for each place, for the lowest cost together. */
+function cheapest(
+  spots: readonly TagSpot[],
+  options: { tag: Tag; cost: number }[][],
+  keepsLinesFree = false,
+) {
+  let best: Tag[] = []
+  let bestCost = Infinity
   const place = (tags: Tag[], cost: number) => {
     const i = tags.length
     if (i === spots.length) {
@@ -90,7 +157,11 @@ export function placeTags(spots: readonly TagSpot[], box: TagBox, stage: TagBox)
         const beside = tag.x + tag.width < other.x || other.x + other.width < tag.x
         return (
           (beside || Math.abs(tag.y - other.y) >= TAG_GAP) &&
-          !cross(spots[i]!, tag, spots[j]!, other)
+          !cross(spots[i]!, tag, spots[j]!, other) &&
+          !(
+            keepsLinesFree &&
+            (passesUnder(spots[i]!, tag, other) || passesUnder(spots[j]!, other, tag))
+          )
         )
       })
       if (fits) place([...tags, tag], cost + option.cost)

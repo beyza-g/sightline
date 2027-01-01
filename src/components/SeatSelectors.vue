@@ -87,7 +87,8 @@ watch(
 
 function chooseRow(rowIndex: number) {
   const { value: current } = seated
-  if (rowIndex === current?.rowIndex) return
+  // The same row again: only the suggestions close.
+  if (current && rowIndex === current.rowIndex) return emit('pick', current)
   const group = current
     ? placeInRow(current, rowIndex)
     : middleOfRow(section.value!, rowIndex, props.size)
@@ -95,7 +96,7 @@ function chooseRow(rowIndex: number) {
 }
 function chooseSeat(key: string) {
   const group = groups.value.find((option) => option.key === key)
-  if (group && key !== seated.value?.key) emit('pick', group)
+  if (group) emit('pick', group)
 }
 </script>
 
