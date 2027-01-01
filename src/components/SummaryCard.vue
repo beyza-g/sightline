@@ -267,5 +267,11 @@ h2 {
     font-size: 13px;
     line-height: 1.3;
   }
+  /* A short phone: the view needs the height more. */
+  @media (max-height: 639.98px) {
+    .night {
+      margin-top: var(--space-12);
+    }
+  }
 }
 </style>

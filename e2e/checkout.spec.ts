@@ -401,20 +401,28 @@ test.describe('mobile, 390 px', () => {
     }
   }
 
-  test('the view of the summary is 358×204 at 390×675', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 675 })
-    await openSummary(page, 2, { seat: 'C8-11' })
-    const { width, height } = await boxOf(page.locator('.choice .view'))
-    expect([width, Math.round(height)]).toEqual([358, 204])
-    // Three groups: the place, the event, and the price under its line.
-    const [place, night, price] = [
-      await boxOf(page.locator('.choice .card > :first-child')),
-      await boxOf(page.locator('.choice .night')),
-      await boxOf(page.locator('.choice .price')),
-    ]
-    expect(Math.round(night.y - place.y - place.height)).toBe(22)
-    expect(price.y).toBeGreaterThan(night.y + night.height)
-  })
+  // On a short phone the view gets 10 px of the gap between the place and the event.
+  for (const { at, view, gap } of [
+    { at: [390, 675], view: [358, 204], gap: 22 },
+    { at: [375, 640], view: [343, 169], gap: 22 },
+    { at: [375, 639], view: [343, 178], gap: 12 },
+    { at: [375, 600], view: [343, 139], gap: 12 },
+  ] as const) {
+    test(`the view of the summary is ${view.join('×')} at ${at.join('×')}`, async ({ page }) => {
+      await page.setViewportSize({ width: at[0], height: at[1] })
+      await openSummary(page, 2, { seat: 'C8-11' })
+      const { width, height } = await boxOf(page.locator('.choice .view'))
+      expect([width, Math.round(height)]).toEqual(view)
+      // Three groups: the place, the event, and the price under its line.
+      const [place, night, price] = [
+        await boxOf(page.locator('.choice .card > :first-child')),
+        await boxOf(page.locator('.choice .night')),
+        await boxOf(page.locator('.choice .price')),
+      ]
+      expect(Math.round(night.y - place.y - place.height)).toBe(gap)
+      expect(price.y).toBeGreaterThan(night.y + night.height)
+    })
+  }
 
   test('the summary has the size of the group under the place, and one line for the date', async ({
     page,
