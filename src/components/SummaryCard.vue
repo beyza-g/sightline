@@ -58,11 +58,10 @@ const tilt = computed(() => (props.place.pit ? 0.12 : 0))
       <PlanInset v-if="hasCard" class="plan" :place="place" />
       <div class="night">
         <p class="event wide">{{ copy.event }}</p>
-        <p v-if="hasCard" class="when">{{ copy.when }}</p>
-        <template v-else>
-          <p class="when">{{ copy.date }}</p>
-          <p class="when">{{ copy.venue }}</p>
-        </template>
+        <!-- The start is in the times. Without them it is in the date. -->
+        <p v-if="hasCard" class="when with-times">{{ copy.when }}</p>
+        <p class="when alone">{{ copy.date }}</p>
+        <p class="when alone">{{ copy.venue }}</p>
       </div>
       <HoursRow v-if="hasCard" />
       <PriceSplit :place="place" />
@@ -81,7 +80,7 @@ const tilt = computed(() => (props.place.pit ? 0.12 : 0))
   grid-template-rows: minmax(0, 1fr);
   grid-template-columns: minmax(0, 1fr) 384px;
   gap: 32px;
-  height: max(404px, 100dvh - 185px);
+  height: max(425px, 100dvh - 185px);
 }
 .view {
   position: relative;
@@ -113,6 +112,9 @@ const tilt = computed(() => (props.place.pit ? 0.12 : 0))
   min-height: 0;
   background: var(--night);
 }
+.alone {
+  display: none;
+}
 /*
  * The height inside the card. The groups need 413px with the times and without the plan, and 487px
  * with a plan of 60px, its least height. Each line under the title needs 24px more.
@@ -133,18 +135,27 @@ const tilt = computed(() => (props.place.pit ? 0.12 : 0))
   }
 }
 @container summary-card (max-height: 412.98px) {
-  .card[data-lines='0'] .hours {
+  .card[data-lines='0'] :is(.hours, .with-times) {
     display: none;
+  }
+  .card[data-lines='0'] .alone {
+    display: block;
   }
 }
 @container summary-card (max-height: 436.98px) {
-  .card[data-lines='1'] .hours {
+  .card[data-lines='1'] :is(.hours, .with-times) {
     display: none;
+  }
+  .card[data-lines='1'] .alone {
+    display: block;
   }
 }
 @container summary-card (max-height: 460.98px) {
-  .card[data-lines='2'] .hours {
+  .card[data-lines='2'] :is(.hours, .with-times) {
     display: none;
+  }
+  .card[data-lines='2'] .alone {
+    display: block;
   }
 }
 h2,
@@ -232,6 +243,9 @@ h2 {
   }
   .night {
     margin: var(--space-10) 0 var(--space-12);
+  }
+  .alone {
+    display: block;
   }
   .event {
     font-size: 17px;

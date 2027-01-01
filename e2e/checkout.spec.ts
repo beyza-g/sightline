@@ -115,7 +115,7 @@ test.describe('desktop', () => {
     await expect(summary).toContainText('NOVA ECHO')
     await expect(summary).toContainText('3 kişi, yan yana')
     await expect(summary).toContainText('12 Haziran 2027, Cumartesi · Yamaç Açıkhava')
-    await expect(summary).not.toContainText('Sahnede')
+    await expect(summary.getByText('Sahnede 21.15')).toBeHidden()
     await expect(
       summary.getByRole('list', { name: 'Gecenin saatleri' }).getByRole('listitem'),
     ).toHaveText([/19\.00\s*Kapılar/, /20\.00\s*Ön grup/, /21\.15\s*NOVA ECHO/, /~23\.00\s*Bitiş/])
@@ -220,9 +220,13 @@ test.describe('desktop', () => {
       await page.setViewportSize({ width: 1280, height: 900 })
       await openSummary(page, size, place)
       const steps = new Set<string>()
-      for (let height = 900; height >= 592; height -= 14) {
+      for (let height = 900; height >= 610; height -= 14) {
         await page.setViewportSize({ width: 1280, height })
         steps.add(await shownParts(page))
+        // The start is there once: in the times, or else in the date.
+        await expect(
+          page.locator('.choice').getByText('21.15').filter({ visible: true }),
+        ).toHaveCount(1)
         // The groups never touch, and nothing scrolls, so the price and the button are there.
         const at = `${name} at ${height}`
         expect(Math.min(...(await gapsOf(page))), at).toBeGreaterThan(13)
@@ -233,6 +237,16 @@ test.describe('desktop', () => {
       }
       expect([...steps], name).toEqual(['plan, times', 'times', ''])
     }
+  })
+
+  test('the date has the start when a low window hides the times', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await openSummary(page, 2, { seat: 'C8-11' })
+    const lines = page.locator('.choice .when').filter({ visible: true })
+    await expect(lines).toHaveText(['12 Haziran 2027, Cumartesi · Yamaç Açıkhava'])
+    await page.setViewportSize({ width: 1280, height: 640 })
+    await expect(page.locator('.choice .hours')).toBeHidden()
+    await expect(lines).toHaveText(['12 Haziran 2027, Cumartesi · Sahnede 21.15', 'Yamaç Açıkhava'])
   })
 
   for (const [width, inColumns] of [
