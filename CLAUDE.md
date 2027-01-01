@@ -26,7 +26,9 @@ GSAP · Vitest · Playwright · plain CSS with tokens as CSS variables.
 - Prices on the venue overview stay visible and include the service fee.
 - Animate transform/opacity only; every animation has a prefers-reduced-motion path.
 - Ribbon "Bağımsız konsept · Biletix ile bağlantılı değildir · Demo veriler" on every screen;
-  plain-text wordmark, no official logo. Site stays noindex.
+  plain-text wordmark, no official logo.
+- The site is indexed (ADR-23): the title and description say it is an independent concept; no
+  Event, Offer or Product structured data.
 - Brand layer (ADR-21): colours and font in src/styles/brand.css and render/palette.ts, brand
   words in src/brand.ts. No colour literals in components or views.
 - Budgets: initial JS ≤ 250 KB gzip.

@@ -4,6 +4,16 @@ body {
   background: var(--night);
 }
 
+/* The text in index.html for readers without JavaScript. */
+.no-script {
+  max-width: 40em;
+  margin: 0 auto;
+  padding: 24px 16px;
+  color: var(--white);
+  font-family: var(--font);
+  line-height: 1.5;
+}
+
 /* The container that all cqw units and breakpoints measure. */
 .app {
   container: app / inline-size;

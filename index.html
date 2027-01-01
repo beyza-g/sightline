@@ -6,15 +6,17 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="robots" content="noindex, nofollow" />
     <meta
       name="description"
-      content="An independent Biletix concept: preview the view from any seat, book side by side, compare places. Demo data."
+      content="An independent concept, not affiliated with Biletix: see the stage from a seat before you buy. A fictional event, with no ticket sales."
     />
-    <meta property="og:title" content="Sightline — See your seat before you buy" />
+    <meta
+      property="og:title"
+      content="Sightline: see the stage before you buy the seat (concept)"
+    />
     <meta
       property="og:description"
-      content="An independent Biletix concept: preview the view from any seat, book side by side, compare places. Demo data."
+      content="An independent concept, not affiliated with Biletix: see the stage from a seat before you buy. A fictional event, with no ticket sales."
     />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://sightline-five-tawny.vercel.app/" />
@@ -22,10 +24,40 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
-    <title>Sightline — See your seat before you buy</title>
+    <title>Sightline: see the stage before you buy the seat (concept)</title>
+    <!-- Every route serves this file, so /mekan, /ozet and /onay point to the event page (ADR-23). -->
+    <link rel="canonical" href="https://sightline-five-tawny.vercel.app/" />
+    <!-- Not Event, Offer or Product: the concert and its prices are not real. -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        "name": "Sightline",
+        "url": "https://sightline-five-tawny.vercel.app/",
+        "description": "An independent concept, not affiliated with Biletix: see the stage from a seat before you buy. A fictional event, with no ticket sales."
+      }
+    </script>
   </head>
   <body>
     <div id="app"></div>
+    <!-- For readers that don't run JavaScript. The app never shows it. -->
+    <noscript>
+      <div class="no-script">
+        <p>Bağımsız konsept · Biletix ile bağlantılı değildir · Demo veriler</p>
+        <div lang="en">
+          <h1>Sightline</h1>
+          <p>
+            Sightline is an independent concept for choosing concert seats, not affiliated with
+            Biletix. It shows the stage as seen from a seat, places a group side by side and
+            compares up to three places.
+          </p>
+          <p>
+            The event, artist, venue, prices and seats are fictional, and there are no ticket sales.
+            The interface is in Turkish and needs JavaScript.
+          </p>
+        </div>
+      </div>
+    </noscript>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
