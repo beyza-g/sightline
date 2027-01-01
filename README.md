@@ -1,158 +1,81 @@
-# Sightline — Biletix, reimagined
+# Sightline
 
-**See your seat before you buy it.**
+See the stage before you buy the seat: a concept for choosing concert seats.
 
-[Live demo](https://sightline-five-tawny.vercel.app) · Independent concept, not affiliated with Biletix. All data is demo data.
+[Live demo](https://sightline-five-tawny.vercel.app) (the interface is in Turkish)
 
-![Sightline: pick a group, see the view from your seat, compare places](docs/hero.gif)
+![Choosing two seats on the venue map; the view flies in from above and lands at the seat](docs/hero.gif)
 
-## The problem
-
-Three buyer complaints, paraphrased:
-
-1. A seat looks available on the map, but when it's your turn the site says the selected seats are not available.[^1]
-2. A group picks seats side by side, but the tickets come out in consecutive rows instead.[^2]
-3. For some events you can only pick a block; the seats are assigned automatically, and buyers say they weren't told before paying.[^3]
-
-Industry research on event ticketing UX (Baymard) finds that key decision information is often shown only after the buyer has invested effort.[^4]
-
-[^1]: Şikayetvar: <https://www.sikayetvar.com/biletix/biletixte-tarkan-konseri-icin-koltuk-secimi-sorunu-ve-magduriyet>
-
-[^2]: Şikayetvar: <https://www.sikayetvar.com/biletix/biletixte-yan-yana-koltuk-seciminde-arka-arkaya-yerlesme-sorunu>
-
-[^3]: Şikayetvar: <https://www.sikayetvar.com/biletix/biletixte-oturma-duzeni-ve-gec-destek-sorunu>
-
-[^4]: Baymard Institute: <https://baymard.com/research-articles/event-ticketing-ux-research-launch>
+> Independent concept, not affiliated with Biletix. The band, the event and the prices are fictional. Nothing is sold.
 
 ## The idea
 
-Put the view next to the price. Choosing a seat shows the stage from that seat, what is in the way, and what your whole group pays.
-
-## The flow
-
-1. **Say how many.** 1 to 8 people.
-2. **Pick a section.** The map shows a price on each one; the camera moves in.
-3. **Place the group.** See the view, a rating and the total. Move it, or compare.
-4. **Check and finish.** A summary, then a demo ticket. No payment, no real ticket.
-
-The interface is in Turkish.
+On a ticket site, the price of a seat is easy to find, and its view is not. Sightline puts the two side by side: the stage from that seat, what stands in the way, and what the whole group pays, service fee included.
 
 ## Features
 
-- **Group seating:** the group is placed as one block. If it does not fit, the nearest place that does is offered.
-- **View preview with plan inset:** the stage as seen from the seat, with a small plan showing where you sit and which way you look. Three short labels describe distance, angle and obstructions or side screens.
-- **Suggestions:** best view, balanced, and lowest price.
-- **Compare:** up to three places at once, with the differences in words.
-- **Made for a phone:** the seat view is a sheet over the map with three heights; a swipe on it goes to the next seat, and Back closes one layer at a time.
-- **Keyboard-only:** sections, seats and the standing area can all be chosen without a pointer.
+- **The view from every seat.** The first choice flies in from above. After that, each move to a seat beside, in front or behind moves the camera there.
+- **Groups of 1 to 8 stay together.** A group is placed as one block. If it does not fit, the nearest place that does is offered.
+- **Suggestions and Compare.** Best view, balanced and lowest price, on the map and then side by side, with the differences in words.
 
-## Engineering
+![Three suggestions beside the map, then the same three places in Compare](docs/compare.gif)
 
-### Architecture
+- **Made for a phone too.** The view is a sheet over the map, and a swipe on it goes to the next seat.
 
-```mermaid
-flowchart TD
-  subgraph vue["Vue"]
-    ui["Views and components"]
-    stores["Pinia stores: plain UI state"]
-  end
-  subgraph wrappers["Canvas wrappers"]
-    cameras["MapView, SeatView: camera, input"]
-  end
-  subgraph engine["Engine: TypeScript, no Vue"]
-    logic["Logic: venue, sight lines, groups, moves"]
-    render["Renderer: Canvas 2D map, seat view, plan"]
-  end
-  geometry[("venue-geometry.json")]
+<img src="docs/phone.gif" width="300" alt="On a phone: choosing a seat, swiping to the next one, the summary and the demo ticket" />
 
-  ui <--> stores
-  ui --> cameras
-  stores --> logic
-  cameras --> logic
-  cameras --> render
-  render --> logic
-  geometry --> logic
-```
+## Engineering decisions
 
-The engine sits outside Vue's reactivity (`markRaw`): its objects are cyclic and compared by identity. GSAP animates the DOM; the canvas cameras use their own tweens. Reasons and trade-offs: [docs/decisions.md](docs/decisions.md).
+The reasons and trade-offs are in [docs/decisions.md](docs/decisions.md).
 
-### The prototype is the test oracle
+- **The engine is separate from Vue.** Geometry, sight lines, group placement and drawing are plain TypeScript in [src/engine/](src/engine/), with no Vue imports. Its objects stay outside Vue's reactivity, because they are cyclic and compared by identity ([ADR-2](docs/decisions.md#adr-2-the-engine-lives-outside-pinia-markraw)).
+- **The view is calculated for all 2,012 seats, with the obstructions of the venue model.** From each seat, lines go to 36 points on the stage and 42 on each side screen, and are checked against the towers, the sound desk and the screens. The share of the stage that a seat sees is part of the venue data.
+- **WebGL was measured and dropped.** A 3D seat view looked almost the same in motion and added 155.9 KB of JavaScript (gzip). The venue stays in Canvas 2D ([ADR-16](docs/decisions.md#adr-16-no-3d-renderer-the-venue-stays-in-canvas-2d)).
+- **A new deploy does not break an open page.** An old page can ask for files that are gone. The app tries again, then reloads once and keeps the chosen seat. If that fails, a message offers another try ([missingCode.ts](src/missingCode.ts)).
 
-The design handoff includes a working engine, [design/engine.js](design/engine.js). Tests import it and compare the TypeScript port against it.
+## Testing
 
-| Parity | How                                                                    | Pass rule   |
-| ------ | ---------------------------------------------------------------------- | ----------- |
-| Logic  | Every seat × group size 1–8, sight lines, standing area, scroll camera | Exact match |
+- **516 unit tests** (Vitest). They include an exact comparison with the prototype's engine, for every seat and every group size from 1 to 8.
+- **297 end-to-end tests** (Playwright), set up for Chromium, Firefox and WebKit. CI runs them in Chromium.
+- **Visual regression tests** compare the drawn map, seat views and plans with committed images.
+- Every pull request also runs type-check, lint, the JavaScript budget and Lighthouse.
 
-Intended differences are written down, for example restricted pricing ([ADR-13](docs/decisions.md#adr-13-every-kısıtlı-seat-has-the-restricted-price)) and the extra price line on map labels ([ADR-10](docs/decisions.md#adr-10-restricted-prices-on-the-labels-and-keyboard-access-to-the-canvas)).
+## Performance
 
-### Visual regression
+The first visit downloads 76.6 KB of JavaScript (gzip). CI fails above 250 KB, or below a Lighthouse performance score of 90.
 
-Thirteen camera positions are compared with committed images; at most 0.1% of pixels may differ, at a per-pixel threshold of 0.05 ([ADR-18](docs/decisions.md#adr-18-pixel-parity-with-the-prototype-is-retired)). To regenerate them after a drawing change, run the **Baselines** workflow on the branch, download its artifact, look at the images and commit them under `e2e/visual/baselines/`.
+| Lighthouse, event page | Score | First Contentful Paint | Largest Contentful Paint | Blocking time | Layout shift |
+| ---------------------- | ----- | ---------------------- | ------------------------ | ------------- | ------------ |
+| Desktop, 1440×900      | 100   | 0.4 s                  | 0.7 s                    | 0 ms          | 0            |
+| Mobile, 390×844        | 91    | 1.7 s                  | 3.3 s                    | 0 ms          | 0            |
 
-### CI
+Three runs each, with the same result, on a local production build on macOS, 2 January 2027.
 
-GitHub Actions runs on every pull request and on `main`:
+## Accessibility
 
-- type-check, lint, format check, unit tests, build
-- end-to-end and visual regression tests (Playwright, Chromium)
-- Lighthouse on desktop and mobile
-- commit message check (pull requests only)
+- axe checks every screen at 1440 and 390 px wide, and fails on serious or critical violations.
+- Sections, rows and seats can be chosen with the keyboard, through DOM controls beside the canvas.
+- Seat states differ by shape as well as colour, and with reduced motion the camera jumps instead of flying.
 
-### Budgets
+## How AI was used
 
-| Budget                                     | Limit    | Measured  |
-| ------------------------------------------ | -------- | --------- |
-| Initial JavaScript, gzip                   | < 250 KB | 75.5 KB   |
-| Lighthouse performance, desktop and mobile | ≥ 90     | see below |
+The design was made with Claude Design and the code was written with Claude Code, using Claude Opus 5.5, Opus 5.6 and Sonnet 5.6. The prototype from the design handoff became the reference that the tests compare the engine with. Decisions are recorded as ADRs.
 
-### Lighthouse
-
-Performance only, event page (`/`), 3 runs each, local production build on macOS, 28 December 2026.
-
-|                   | Score | First Contentful Paint | Largest Contentful Paint | Total Blocking Time | Layout Shift |
-| ----------------- | ----- | ---------------------- | ------------------------ | ------------------- | ------------ |
-| Desktop, 1440×900 | 100   | 0.4 s                  | 0.6–0.7 s                | 0 ms                | 0            |
-| Mobile, 390×844   | 91    | 1.5–1.7 s              | 3.4 s                    | 0 ms                | 0            |
-
-### Accessibility
-
-- An axe test visits every screen at 1440 and 390 wide and fails on serious or critical violations.
-- The canvas map has DOM equivalents: lists of blocks, rows and seats, and a seat grid with arrow-key navigation.
-- Dialogs and sheets trap focus and give it back; Esc closes one layer at a time.
-- Toasts are announced, seat states differ by shape as well as colour, and reduced motion is respected.
-
-## Built with
-
-Vue 3, TypeScript, Pinia, GSAP, Vitest, Playwright.
-
-Designed with Claude Design, built with Claude Code:
-
-| Model             | Work                                                                                                                                                                                                      |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Claude Opus 5.5   | Build plan and architecture decisions                                                                                                                                                                     |
-| Claude Opus 5.6   | Map rendering and input, venue flow, first part of the event page; v1.2: back layers, selectors, mobile map, touch zoom, bottom sheet, swipe, event timeline                                              |
-| Claude Sonnet 5.6 | Engine logic, seat view rendering, app shell and CI, seat panel and compare, summary and confirmation, hardening; v1.2: brand tokens, mobile suggestions and compare, desktop shell and panel, event hero |
-
-## Run it
+## Run locally
 
 Needs Node 22.18+ or 24.12+.
 
 ```sh
 npm install
-npm run dev            # development server
-npm run test:unit      # unit and logic parity tests
+npm run dev
+npm run test:unit
 npx playwright install # once, before the browser tests
-npm run test:e2e       # end-to-end tests
-npm run test:visual    # drawing; the baselines match only in the CI container
+npm run test:e2e
+npm run test:visual    # the images match only in the CI container
 ```
 
 Commit conventions: [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## Disclaimer
+## Photos
 
-Sightline is an independent design concept. It is not affiliated with, endorsed by or connected to Biletix. The event, artist, venue, prices and seats are fictional demo data. Nothing is sold.
-
-## Images
-
-Photos are modified (cropped, recoloured, cut out) and used only in this non-commercial portfolio demo. Rights stay with their owners; if you own one and want it removed, open an issue.
+The photos are modified (cropped, recoloured, cut out) and used only in this non-commercial demo. Rights stay with their owners. To have one removed, open an issue.
