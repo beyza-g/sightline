@@ -134,7 +134,7 @@ export const CAMERAS: Camera[] = [
   },
   { name: 'plan-C8-small', kind: 'plan', place: C8, box: [90, 48] },
   { name: 'view-whole-C8-summary', kind: 'view', place: C8, whole: [824, 615] },
-  { name: 'view-whole-C8-summary-phone', kind: 'view', place: C8, whole: [358, 216] },
+  { name: 'view-whole-C8-summary-phone', kind: 'view', place: C8, whole: [358, 204] },
   { name: 'view-whole-C8-confirm', kind: 'view', place: C8, whole: [1440, 516], coveredBottom: 4 },
   {
     name: 'view-whole-I12-confirm',
