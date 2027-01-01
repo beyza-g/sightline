@@ -621,6 +621,77 @@ describe('on a phone', () => {
     expect(wrong.map(([seat]) => seat.id)).toEqual([])
   })
 
+  // With a selected seat (ADR-19): over the small sheet, or beside the card of the desktop.
+  const WITH_SEAT = [
+    [390, 812, { left: 6, right: 6, top: 64, bottom: 238 }],
+    [390, 643, { left: 6, right: 6, top: 64, bottom: 238 }],
+    [375, 568, { left: 6, right: 6, top: 64, bottom: 238 }],
+    [320, 536, { left: 6, right: 6, top: 64, bottom: 238 }],
+    [1440, 702, { left: 0, right: 375, top: 64, bottom: 80 }],
+    [1280, 622, { left: 0, right: 375, top: 64, bottom: 80 }],
+    [780, 574, { left: 0, right: 320, top: 64, bottom: 80 }],
+  ] as const
+
+  it.each(WITH_SEAT)(
+    '%i×%i: a selected seat is in sight, and a tap finds it',
+    (width, height, insets) => {
+      const { engine, map } = measured(width, height, { insets })
+      // Two labels into each other. The large ones of the desktop are close, so a corner may be.
+      const slack = insets.right > 300 && width > 1000 ? 15 : 3
+      const touching = (labels: typeof plain) =>
+        labels.flatMap((a, i) =>
+          labels.slice(i + 1).flatMap((b) => {
+            const x = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)
+            const y = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y)
+            return Math.min(x, y) > slack ? [a.id + b.id] : []
+          }),
+        )
+      const plain = map['hits']!.labels
+      const before = touching(plain)
+      const places = [2, 8].flatMap((size) => [
+        engine.standingGroup(size, 0, 5),
+        engine.standingGroup(size, 8, 9),
+        ...engine.geometry.sections.flatMap((section) =>
+          section.rows.flatMap((_, row) => {
+            const groups = section.soldOut ? [] : engine.rowGroups(section, row, size)
+            return [groups[0], groups.at(-1)].filter((group) => !!group)
+          }),
+        ),
+      ])
+      expect(places.length).toBeGreaterThan(200)
+      const wrong = places.flatMap((selection) => {
+        map.set({ selection, duration: 0 })
+        tick()
+        const { labels, seats } = map['hits']!
+        const spots = selection.pit
+          ? [map.projection()(selection.x, selection.y, 0.1)]
+          : selection.seats.map((seat) => seats.get(seat)!)
+        const problems: string[] = []
+        for (const [x, y] of spots) {
+          if (
+            x < 9 ||
+            x > width - insets.right - 9 ||
+            y < insets.top ||
+            y > height - insets.bottom
+          ) {
+            problems.push('off the map')
+          }
+          const on = labels.find(
+            (l) => x > l.x && x < l.x + l.width && y > l.y && y < l.y + l.height,
+          )
+          if (on) problems.push(`under ${on.id}`)
+          const at = map.sectionAt([x, y])
+          const id = at === 'P' ? 'P' : at?.id
+          if (id !== selection.section.id) problems.push(`opens ${id}`)
+        }
+        const more = touching(labels).filter((pair) => !before.includes(pair))
+        if (more.length) problems.push(`covers ${more.join()}`)
+        return problems.length ? [`${selection.key}: ${[...new Set(problems)].join(', ')}`] : []
+      })
+      expect(wrong).toEqual([])
+    },
+  )
+
   it.each(SIZES)('%i×%i: no label is left in the open standing area', (width, height) => {
     const { map, drawn } = measured(width, height, { sectionId: 'P', insets: STANDING })
     expect(map['hits']!.labels).toEqual([])
@@ -711,6 +782,23 @@ describe('zoom steps', () => {
     map.set({ selection: group, insets: { ...OVERVIEW, bottom: 576 }, duration: 0 })
     press(map, 1)
     expect(zoom()).toBeCloseTo(7)
+  })
+
+  it('start at what shows on the overview with a selected seat', () => {
+    const { port } = createPair()
+    const { map } = createMap(port, 375, 568)
+    const insets = { left: 6, right: 6, top: 64, bottom: 238 }
+    const selection = port.placeInSection(port.sectionsById.D!, 2)
+    map.set({ selection, insets, overviewInsets: insets, duration: 0 })
+    tick()
+    const { scale } = map.camera!
+    expect(map.canStep(-1)).toBe(false)
+    map.step(1)
+    finishGlide()
+    expect(map.camera!.scale).toBeCloseTo(2 * scale)
+    map.step(-1)
+    finishGlide()
+    expect(map.camera!.scale).toBeCloseTo(scale)
   })
 
   it('never pass 74 px per metre, also where that is under 7 times', () => {

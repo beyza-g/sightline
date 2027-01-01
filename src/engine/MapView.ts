@@ -78,11 +78,13 @@ const MAX_SCALE = 74
 const DRAG_START = 5 // px
 const WHEEL_PAUSE = 200 // ms without wheel events that end a wheel gesture
 const PINCH_OPEN = 1.15 // spread that opens a section on the overview
+const CARD_MIN = 100 // px on the right that are a card, and not the edge of a phone
 const NARROW_CROP = 1.15 // the venue's width in a narrow box, as a share of the box (ADR-19)
 /** The zoom buttons of a phone, as multiples of the overview (ADR-19). */
 const PHONE_STEPS: ZoomSteps = { steps: [1, 2, 4, 7], ofView: false }
 const STEP_SLACK = 1.15 // a step this close to the current zoom would look like no step
 /** Where the middle of the free part may go while the overview is dragged, in metres. */
+const SEAT_EDGE = 20 // px between a selected seat on the overview and the edge of a narrow box
 const ROAM = { x0: -34, x1: 34, y0: -4, y1: 38 }
 const REVEAL_MARGIN = 40 // px between a keyboard seat and the edge of the free part
 
@@ -206,16 +208,25 @@ export function createMapView(
 
     /**
      * Camera for the whole venue. Narrow boxes look more from above, and the outer edges of F and K
-     * run off the screen, so that the rest is larger. The labels stay on it (drawLabels).
+     * run off the screen, so that the rest is larger. The labels stay on it (drawLabels). Nothing runs
+     * off beside a card, and a selected seat stays on the screen too.
      */
     overview(insets = this.insets): MapCamera {
       const { freeWidth, freeHeight } = this.size(insets)
       const narrow = freeWidth < 700
       const pitch = narrow ? 1.42 : 1.0
+      const { selection } = this
+      const isWhole = !this.sectionId && !this.suggested
+      const besideCard = isWhole && insets.right > CARD_MIN
+      const crop = this.suggested || besideCard ? 1 : NARROW_CROP
+      const reach =
+        narrow && isWhole && selection
+          ? Math.max(...[selection, ...selection.seats].map(({ x }) => Math.abs(x)))
+          : 0
       const scale = Math.min(
-        (freeWidth * (narrow ? 0.99 * (this.suggested ? 1 : NARROW_CROP) : 0.93)) /
-          (narrow ? 69.5 : 72),
+        (freeWidth * (narrow ? 0.99 * crop : 0.93)) / (narrow ? 69.5 : 72),
         (freeHeight * 0.98) / (50 * Math.sin(pitch) + (narrow ? 4 : 5)),
+        reach ? (freeWidth / 2 - SEAT_EDGE) / reach : Infinity,
       )
       return { x: 0, y: narrow ? 12.5 : 11.2, z: 3, scale, pitch }
     }
@@ -399,10 +410,9 @@ export function createMapView(
       return clamp((this.cam!.scale / this.overview().scale - 1.15) / range, 0, 1)
     }
 
-    /** From metres to the canvas, with the current camera. */
-    projection(): Project {
+    /** From metres to the canvas, by default with the current camera. */
+    projection(cam = this.cam ?? this.target()): Project {
       const { width, height, freeWidth, freeHeight } = this.size()
-      const cam = this.cam ?? this.target()
       const focal = Math.max(height, width) * 2.1
       const cameraDistance = focal / cam.scale
       const sinPitch = Math.sin(cam.pitch)
@@ -598,6 +608,7 @@ export function createMapView(
         canvas.height = H
       }
       const { scale } = this.cam
+      const overview = this.overview()
       this.hits = drawMap({
         ctx: this.ctx,
         width,
@@ -608,6 +619,7 @@ export function createMapView(
         zoom: this.zoom(),
         labels: Math.max(1 - this.zoom(), this.labels),
         insets: this.insets,
+        overview: { project: this.projection(overview), scale: overview.scale },
         sectionId: this.sectionId,
         hoveredSection: this.hoveredSection,
         selection: this.selection,

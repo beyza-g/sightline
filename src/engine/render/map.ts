@@ -3,6 +3,7 @@ import type { createScene } from '../scene'
 import type { Group, LinkedGeometry, Seat, SeatGroup, SeatState, Section } from '../types'
 import { restrictedFrom } from '../venue'
 import type { Vec3 } from './project3d'
+import { shiftLabels, type LabelBox } from './labelShift'
 import { placeBand } from './band'
 import type { StageArt } from './stageArt'
 import { coneEnds } from './plan'
@@ -57,6 +58,8 @@ export interface MapFrame {
   /** The opacity of the labels, 0 to 1. */
   labels: number
   insets: MapInsets
+  /** The camera of the whole venue, for the labels that make room for the selection. */
+  overview: { project: Project; scale: number }
   sectionId: string | null
   hoveredSection: string | null
   selection: Group | null
@@ -93,6 +96,20 @@ export interface MapDeps {
   art: StageArt
 }
 
+/** What a label on the overview says. */
+interface Label {
+  id: string
+  position: Vec3
+  name: string
+  price: string
+  color: string
+  /** Sold out. */
+  off?: boolean
+  extra?: string | null
+}
+const NONE: ReturnType<typeof shiftLabels> = new Map()
+
+const PIT_MARK = 11 // px, the radius of the standing point with its edge
 const PERSON = 1.85 // metres
 /** Pixels per metre. Above it seats are sprites, below it batched paths. */
 const SPRITE_SCALE = 20
@@ -136,6 +153,8 @@ export function createMapRenderer({ geometry, scene, art: stageArt }: MapDeps) {
   const finish = createFinish()
   const seatSprite = createSeatSprites()
   let art: MapArt | undefined // drawn on first use
+  /** The last shifts of the labels. They only change with the selection and the size. */
+  let shifted: { key: string; shifts: ReturnType<typeof shiftLabels> } | undefined
 
   /** [cos, sin] of the turn that points a seat, drawn facing up, at the stage. */
   const turns = new Map<Seat, [number, number]>()
@@ -930,19 +949,10 @@ export function createMapRenderer({ geometry, scene, art: stageArt }: MapDeps) {
       const extraLine = small ? 11 : narrow ? 12 : 18
       const sign = narrow ? 10 : 0 // room for the ◐ before a restricted price
 
-      const drawLabel = (
-        id: string,
-        position: Vec3,
-        name: string,
-        price: string,
-        color: string,
-        off = false,
-        extra: string | null = null,
-      ) => {
-        const [centre, y] = project(...position)
-        ctx.globalAlpha = opacity
-        ctx.textAlign = 'center'
-        ctx.textBaseline = 'middle'
+      const base = small ? 27 : narrow ? 30 : 46 // name and price
+
+      const boxOf = ({ id, position, name, price, extra }: Label, to: Project, zoomed: number) => {
+        const [centre, y] = to(...position)
         ctx.font = nameFont
         const nameWidth = ctx.measureText(name).width
         ctx.font = priceFont
@@ -956,16 +966,28 @@ export function createMapRenderer({ geometry, scene, art: stageArt }: MapDeps) {
         // On a phone the venue may be wider than the screen; its labels never are.
         // Zoomed in, they leave it with their section.
         const inside = clamp(centre, w / 2 + LABEL_EDGE, width - w / 2 - LABEL_EDGE)
-        const x = narrow ? lerp(inside, centre, zoom) : centre
-        const base = small ? 27 : narrow ? 30 : 46 // name and price
+        const x = narrow ? lerp(inside, centre, zoomed) : centre
         const h = base + (extra ? extraLine : 0)
-        const top = y - h / 2
+        return { id, x: x - w / 2, y: y - h / 2, width: w, height: h, middle: x, extraWidth }
+      }
+
+      const drawLabel = (label: Label) => {
+        const { id, name, price, color, off, extra } = label
+        const box = boxOf(label, project, zoom)
+        const [dx, dy] = shifts.get(id) ?? [0, 0]
+        const further = scale / frame.overview.scale
+        const { width: w, height: h, extraWidth } = box
+        const x = box.middle + dx * further
+        const top = box.y + dy * further
+        ctx.globalAlpha = opacity
+        ctx.textAlign = 'center'
+        ctx.textBaseline = 'middle'
         // A click on a label opens its section, while the label is still easy to see.
         if (opacity > 0.5) {
-          hits.labels.push({ id, x: x - w / 2, y: y - h / 2, width: w, height: h })
+          hits.labels.push({ id, x: x - w / 2, y: top, width: w, height: h })
         }
         ctx.fillStyle = off ? MAP.labelOff : MAP.label
-        roundedRect(x - w / 2, y - h / 2, w, h, narrow ? 7 : 12)
+        roundedRect(x - w / 2, top, w, h, narrow ? 7 : 12)
         ctx.fill()
         ctx.strokeStyle = off ? MAP.labelOffEdge : color
         ctx.lineWidth = 1.5
@@ -997,24 +1019,60 @@ export function createMapRenderer({ geometry, scene, art: stageArt }: MapDeps) {
         ctx.fill()
       }
 
-      for (const section of geometry.sections) {
+      const all = geometry.sections.map((section): Label => {
         const side = narrow ? (section.id === 'L' ? 'Sol' : 'Sağ') : section.name
         // Not in the prototype (spec §9, gap 2). On mobile the labels nearly touch, so ◐ stands for
         // the words, and the ₺ is on the price above it (docs/v1.2-design.md).
         const price = restrictedFrom(section)
         const full = price && formatPrice(price)
         const extra = full ? (narrow ? full.replace(' ₺', '') : `Kısıtlı ${full}'den`) : null
-        drawLabel(
-          section.id,
-          labelPosition(section, narrow),
-          section.shape === 'rect' ? side : section.id,
-          section.soldOut ? 'Tükendi' : formatPrice(section.price),
-          CATEGORY_COLORS[section.category]!,
-          section.soldOut,
+        return {
+          id: section.id,
+          position: labelPosition(section, narrow),
+          name: section.shape === 'rect' ? side : section.id,
+          price: section.soldOut ? 'Tükendi' : formatPrice(section.price),
+          color: CATEGORY_COLORS[section.category]!,
+          off: section.soldOut,
           extra,
-        )
-      }
-      drawLabel('P', [0, 6.4, 0], 'Ayakta', formatPrice(pit.price), MAP.pitLabel)
+        }
+      })
+      all.push({
+        id: 'P',
+        position: [0, 6.4, 0],
+        name: 'Ayakta',
+        price: formatPrice(pit.price),
+        color: MAP.pitLabel,
+      })
+      const shifts = selection
+        ? shiftsFor(selection, (to) => all.map((l) => boxOf(l, to, 0)))
+        : NONE
+      all.forEach(drawLabel)
+    }
+
+    /** Counted on the whole venue, so that a label keeps its side of the seat while the map moves. */
+    function shiftsFor(selection: Group, boxesOn: (project: Project) => LabelBox[]) {
+      const { project } = frame.overview
+      const boxes = boxesOn(project)
+      const key = JSON.stringify([selection.key, selection.x, selection.y, boxes, insets])
+      if (shifted?.key === key) return shifted.shifts
+      const spots = selection.pit
+        ? [[...project(selection.x, selection.y, 0.1).slice(0, 2), PIT_MARK] as Projected]
+        : selection.seats.map((seat): Projected => {
+            const [x, y, k] = project(seat.x, seat.y, seat.z)
+            return [x, y, Math.max(0.3 * k + 4.5, 9)] // as drawCapsule
+          })
+      const shifts = shiftLabels(
+        boxes,
+        spots.map(([x, y, radius]) => ({ x, y, radius: radius + 2 })),
+        {
+          left: insets.left,
+          right: width - insets.right,
+          top: insets.top,
+          bottom: height - insets.bottom,
+        },
+      )
+      shifted = { key, shifts }
+      return shifts
     }
   }
 }
